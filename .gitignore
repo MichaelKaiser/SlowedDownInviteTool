@@ -1,0 +1,49 @@
+# Dokumentation (nicht versioniert)
+/doc/
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# System files
+*.log
+.env
+.env.local
+
+# Testing
+/coverage/
+.nyc_output/
+
+# Temporäre Dateien
+*.tmp
+*.bak
+*~
+
+# WoW-spezifisch
+Logs/
+*.zip
+*.rar
+*.7z
+
+# Node (falls für Builds genutzt)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Git-Dateien
+.git/
+.gitattributes
+
+# Curseforge Credentials (falls lokal)
+.curseforge
+curseforge.auth
+
+# Build Outputs
+/build/
+/dist/
+*.out

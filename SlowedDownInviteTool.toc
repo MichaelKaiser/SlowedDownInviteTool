@@ -1,0 +1,42 @@
+## Interface: 16001
+## Title: SlowedDownInviteTool
+## Version: 0.1.0
+## Author: SlowedDown Dev Team
+## Notes: A powerful group and raid management tool
+## Notes-deDE: Ein mächtiges Gruppen- und Raid-Verwaltungs-Addon
+## SavedVariablesPerCharacter: SDIT_Config, SDIT_Data, SDIT_WindowState
+
+# External Libraries
+libs/LibStub/LibStub.lua
+libs/LibDBIcon-1.0/LibDBIcon-1.0.lua
+libs/LibAceConfig-3.0/LibAceConfig-3.0.lua
+libs/LibAceGUI-3.0/LibAceGUI-3.0.lua
+
+# Core Addon
+src/locales/locale.lua
+src/locales/enUS.lua
+src/locales/deDE.lua
+
+src/utils/logger.lua
+src/utils/json.lua
+src/utils/validator.lua
+src/utils/table_utils.lua
+src/utils/performance.lua
+
+src/core/addon.lua
+src/core/events.lua
+src/core/data.lua
+src/core/config.lua
+
+src/ui/styles.lua
+src/ui/buttons.lua
+src/ui/checkbox.lua
+src/ui/dropdown.lua
+src/ui/category.lua
+src/ui/character_row.lua
+src/ui/table.lua
+src/ui/import_dialog.lua
+src/ui/minimap_button.lua
+src/ui/main_frame.lua
+
+main.lua
