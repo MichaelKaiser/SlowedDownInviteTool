@@ -40,6 +40,8 @@ src/core/slash_commands.lua
 src/core/command_router.lua
 
 src/ui/styles.lua
+src/ui/styles_extended.lua
+src/ui/icon_handler.lua
 src/ui/window_manager.lua
 src/ui/main_window.lua
 src/ui/category_row.lua
