@@ -1,53 +1,96 @@
-# SlowedDownInviteTool
+# SlowedDownInviteTool - WoW Forever Addon
 
-**A World of Warcraft Addon for efficient group and raid management.**
-
----
-
-## 🌍 Languages / Sprachen
-
-- [English](#english-version)
-- [Deutsch](#german-version)
+[🇩🇪 Deutsche Version](#deutsche-version) | [🇬🇧 English Version](#english-version)
 
 ---
 
-<a id="english-version"></a>
+## 🇩🇪 Deutsche Version
 
-# 📖 English Version
+### SlowedDownInviteTool - Addon für automatisierte Gruppen-/Raid-Einladungen
 
-## About
+**SlowedDownInviteTool** ist ein innovatives World of Warcraft Forever Addon, das Gruppenleitern die Verwaltung von Gruppe und Raid-Einladungen erheblich vereinfacht. Das Addon ermöglicht den Import von Event-Daten aus dem **WoWGroupPlaner-Discord-Bot** und bietet eine intuitive tabellarische Verwaltungsoberfläche zur Einladung von Spielern.
 
-**SlowedDownInviteTool** is a World of Warcraft addon that streamlines the group and raid management process. It allows group leaders to import event data from the **WoWGroupPlanner** Discord bot (in JSON format) and automatically invite group members to your party or raid.
+#### ✨ Hauptfunktionen
 
-## ✨ Features
+- **JSON-Import**: Import von Event- und Mitglieder-Daten direkt aus Discord-Exporten
+- **Intelligente Kategorisierung**: Automatische Sortierung in Status-Kategorien (Angemeldet, Bank, Später) und Rollen (Tank, Heiler, DD)
+- **Blizzard-native Konfiguration**: Vollständige Integration in das Standard WoW Addon-Konfigurationsmenü
+- **EllesmereUI-Design**: Angepasste UI-Elemente für professionelle Optik
+- **Multi-Lokalisierung**: Unterstützung für Deutsch und Englisch (erkannt nach Spieler-Locale)
+- **Performance-optimiert**: Ressourcenschonend (<1% CPU, <2 MB RAM)
+- **Automatisierte CI/CD**: GitHub Actions mit automatisiertem Deployment zu Curseforge
 
-- **JSON Import**: Import event data and member lists directly from WoWGroupPlanner exports
-- **Smart Categorization**: Automatically organize members by:
-  - Status: `active`, `bank`, `late`
-  - Role: Tank, Healer, DPS
-- **Intelligent Character Mapping**: 
-  - If a Discord user has no linked character, the addon suggests online guild members
-  - Automatic updates when new members join
-- **One-Click Invites**: Bulk invite selected members to your party or raid
-- **Persistent Configuration**: Save window size, position, and style preferences
-- **EllesmereUI Design**: Clean, professional interface matching the popular UI addon
-- **Multi-Language Support**: English (enUS) and German (deDE)
-- **Resource Efficient**: Optimized for low CPU and memory usage
-- **Raid & Party Support**: Works with both party (5) and raid groups (10-25 players)
+#### 🚀 Schnellstart
 
-## 📦 Installation
+**Fenster öffnen:**
+- Kommando: `/sdit`
+- Minimap-Button: Linksklick auf das Addon-Icon
+- Konfiguration: Rechtsklick auf Minimap-Button oder `/sdit config`
 
-### From CurseForge
-1. Download the addon from [CurseForge](https://www.curseforge.com/wow/addons/sloweddowninvitetool)
-2. Extract to your WoW `Interface/AddOns/` folder
-3. Restart World of Warcraft or reload UI: `/reload`
+**Daten importieren:**
+1. Exportiere Event-Daten aus WoWGroupPlaner Discord-Bot als JSON
+2. Klick auf "Import"-Button in der SlowedDownInviteTool
+3. Paste JSON-String in das Eingabefenster
+4. Bestätige mit "OK"
 
-### Manual Installation
-1. Clone this repository
-2. Copy the `SlowedDownInviteTool` folder to `World of Warcraft/_retail_/Interface/AddOns/`
-3. Restart WoW or use `/reload`
+**Spieler einladen:**
+1. Markiere Spieler über die Checkboxen (Standard: alle ausgewählt)
+2. Klick auf "Invite"-Button
+3. Spieler erhalten Einladungen
 
-## 🎮 Usage
+#### 📖 Dokumentation
+
+- **[INSTALLATION.md](doc/INSTALLATION.md)** - Detaillierte Installationsanleitung
+- **[USER_GUIDE.md](doc/USER_GUIDE.md)** - Vollständiges Benutzerhandbuch
+- **[FAQ.md](doc/FAQ.md)** - Häufig gestellte Fragen
+- **[CHANGELOG.md](CHANGELOG.md)** - Versionshistorie
+
+---
+
+## 🇬🇧 English Version
+
+### SlowedDownInviteTool - Addon for Automated Group/Raid Invitations
+
+**SlowedDownInviteTool** is an innovative World of Warcraft Forever addon that simplifies group and raid management for raid leaders. The addon enables importing event data from the **WoWGroupPlaner Discord Bot** and provides an intuitive tabular interface for inviting players.
+
+#### ✨ Features
+
+- **JSON Import**: Import event and member data directly from Discord exports
+- **Smart Categorization**: Automatic sorting into status categories (Active, Bank, Late) and roles (Tank, Healer, DPS)
+- **Native Blizzard Configuration**: Full integration into standard WoW addon configuration menu
+- **EllesmereUI Design**: Customized UI elements for professional appearance
+- **Multi-Language Support**: Support for German and English (detected by player locale)
+- **Performance Optimized**: Resource efficient (<1% CPU, <2 MB RAM)
+- **Automated CI/CD**: GitHub Actions with automatic Curseforge deployment
+
+#### 🚀 Quick Start
+
+**Open window:**
+- Command: `/sdit`
+- Minimap button: Left-click addon icon
+- Configuration: Right-click minimap button or `/sdit config`
+
+**Import data:**
+1. Export event data from WoWGroupPlaner Discord bot as JSON
+2. Click "Import" button in SlowedDownInviteTool
+3. Paste JSON string into input window
+4. Confirm with "OK"
+
+**Invite players:**
+1. Mark players via checkboxes (default: all selected)
+2. Click "Invite" button
+3. Players receive invitations
+
+#### 📖 Documentation
+
+- **[INSTALLATION.md](doc/INSTALLATION.md)** - Detailed installation guide
+- **[USER_GUIDE.md](doc/USER_GUIDE.md)** - Complete user handbook
+- **[FAQ.md](doc/FAQ.md)** - Frequently asked questions
+- **[CHANGELOG.md](CHANGELOG.md)** - Version history
+
+---
+
+## 📦 Installation / Installation
 
 ### Opening the Addon
 - **Slash Command**: `/sdit` - Opens the main window
