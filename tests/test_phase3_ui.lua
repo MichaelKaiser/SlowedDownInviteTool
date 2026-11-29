@@ -257,8 +257,8 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         
         AssertNotNil(window)
         AssertEqual(window.name, "TestWindow")
-        AssertEqual(window.width, 600)
-        AssertEqual(window.height, 400)
+        AssertEqual(window.width, 680)
+        AssertEqual(window.height, 560)
     end)
     
     it("should have minimize/restore capability", function()
@@ -304,7 +304,7 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertNotNil(window.frame)
         AssertNotNil(window.headerFrame)
         AssertNotNil(window.contentFrame)
-        AssertEqual(window.frame.width, 600)
+        AssertEqual(window.frame.width, 680)
         AssertEqual(window.headerTitle.text, addon.L("WINDOW_TITLE"))
         AssertTrue(window:IsShown())
     end)
@@ -317,9 +317,46 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         window:SetSize(800, 500)
         AssertEqual(window.frame.width, 800)
         AssertEqual(window.frame.height, 500)
-        AssertEqual(window.contentFrame.height, 500 - 32 - 4)
+        AssertEqual(window.contentFrame.height, 500 - 32 - 40 - 4)
     end)
     
+    it("should create flat header buttons and footer buttons wired to handlers", function()
+        local MainWindow = require("src.ui.main_window")
+        local window = MainWindow:new("TestWindowButtons")
+        window:Initialize()
+        
+        AssertEqual(window.closeButton.label.text, addon.L("BUTTON_CLOSE"))
+        AssertEqual(window.minimizeButton.label.text, addon.L("BUTTON_MINIMIZE"))
+        AssertEqual(window.importButton.label.text, addon.L("BUTTON_IMPORT"))
+        AssertEqual(window.inviteButton.label.text, addon.L("BUTTON_INVITE"))
+        
+        local importClicks, inviteClicks = 0, 0
+        window.OnImportClick = function() importClicks = importClicks + 1 end
+        window.OnInviteClick = function() inviteClicks = inviteClicks + 1 end
+        window.importButton.scripts.OnClick()
+        window.inviteButton.scripts.OnClick()
+        AssertEqual(importClicks, 1)
+        AssertEqual(inviteClicks, 1)
+    end)
+    
+    it("should highlight the invite button only while members are selected", function()
+        local MainWindow = require("src.ui.main_window")
+        local window = MainWindow:new("TestWindowInvite")
+        window:Initialize()
+
+        window:UpdateInviteButton()
+        AssertFalse(window.inviteButton:IsHighlighted())
+
+        local selected = false
+        window.tableContainer = { HasCheckedMembers = function() return selected end }
+        window:UpdateInviteButton()
+        AssertFalse(window.inviteButton:IsHighlighted())
+
+        selected = true
+        window:UpdateInviteButton()
+        AssertTrue(window.inviteButton:IsHighlighted())
+    end)
+
     it("should toggle visibility", function()
         local MainWindow = require("src.ui.main_window")
         local window = MainWindow:new("TestWindowToggle")
@@ -340,11 +377,13 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertTrue(window.isMinimized)
         AssertEqual(window.frame.height, 32 + 4)
         AssertFalse(window.contentFrame:IsShown())
+        AssertFalse(window.footerFrame:IsShown())
         
         window:Restore()
         AssertFalse(window.isMinimized)
-        AssertEqual(window.frame.height, 400)
+        AssertEqual(window.frame.height, 560)
         AssertTrue(window.contentFrame:IsShown())
+        AssertTrue(window.footerFrame:IsShown())
     end)
     
     it("should persist state and apply it again on load", function()

@@ -6,6 +6,27 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [1.0.3] - 2026-11-29 🐛 BUGFIX RELEASE
+
+### Fixed
+- Addon-Start: unbekanntes Event `PARTY_MEMBERS_CHANGED` entfernt, Event-Registrierung fehlerfrei abgesichert
+- Minimap-Button / `/sdit`: Fenster öffnet sich beim ersten Aufruf sofort (nicht erst beim zweiten)
+- Hauptfenster: Fehler beim Erstellen des Minimieren-Buttons behoben
+- Import-Dialog und Tabelle: Darstellung überarbeitet (Hauptkategorien, Rollen-Icons, kompaktere Zeilen, Dropdown-Pfeil, Häkchen als Textur)
+- Dropdowns für Mitglieder ohne Charakter werden mit Online-Gildenmitgliedern gefüllt
+
+### Added
+- Fußleiste mit Import- und Einladen-Button; Einladen-Button leuchtet gelb, solange Mitglieder ausgewählt sind
+- Importierte Gruppe und gewählte Charaktere bleiben nach einem Reload erhalten
+- Schriftauswahl über LibSharedMedia-3.0 (alle von anderen Addons registrierten Schriften); Schriftgröße steuert die Zeilenhöhe
+- Schließen- und Minimieren-Button im flachen EllesmereUI-Stil, größeres X
+- Neue Standard-Fenstergröße 680×560 (alte Standardgrößen werden automatisch ersetzt)
+
+### Changed
+- Auswahlhaken sind gelb
+
+---
+
 ## [1.0.0] - 2026-11-29 🎉 PRODUCTION RELEASE
 
 **Status**: ✅ Production Ready  

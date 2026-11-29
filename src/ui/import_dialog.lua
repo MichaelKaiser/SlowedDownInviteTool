@@ -5,6 +5,15 @@ local addonName, addon = ...
 
 local MAX_DISPLAYED_ERRORS = 5
 
+local DIALOG_WIDTH = 600
+local DIALOG_HEIGHT = 440
+local PADDING = 12
+local HEADER_HEIGHT = 28
+local BUTTON_WIDTH = 110
+local BUTTON_HEIGHT = 26
+local ERROR_HEIGHT = 64
+local CONTENT_WIDTH = DIALOG_WIDTH - PADDING * 2
+
 -- ============================================================================
 -- Import Dialog Class
 -- ============================================================================
@@ -23,20 +32,18 @@ function ImportDialog:new(parent)
     self.parent = parent
     self.isOpen = false
     
-    -- Dialog frame (modal)
+    -- Dialog frame (modal), flat EllesmereUI-style panel
     self.frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    self.frame:SetSize(600, 500)
+    self.frame:SetFrameStrata("DIALOG")
+    self.frame:SetSize(DIALOG_WIDTH, DIALOG_HEIGHT)
     self.frame:SetPoint("CENTER", parent, "CENTER", 0, 0)
     self.frame:SetBackdrop({
-        bgFile = "Interface/Tooltips/UI-Tooltip-Background",
-        edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
-        tile = true,
-        tileSize = 16,
-        edgeSize = 2,
-        insets = { left = 2, right = 2, top = 2, bottom = 2 }
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
     })
-    self.frame:SetBackdropColor(0.08, 0.08, 0.1, 0.95)
-    self.frame:SetBackdropBorderColor(0.3, 0.3, 0.35, 1.0)
+    self.frame:SetBackdropColor(0.08, 0.08, 0.1, 0.98)
+    self.frame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
     self.frame:EnableMouse(true)
     self.frame:SetMovable(true)
     self.frame:SetResizable(false)
@@ -75,24 +82,30 @@ end
 -- ============================================================================
 
 function ImportDialog:CreateTitleBar()
-    local titleBar = self.frame:CreateFontString(nil, "OVERLAY")
-    titleBar:SetFont("Fonts/FRIZQT__.TTF", 14, "OUTLINE")
-    titleBar:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 10, -10)
+    local header = CreateFrame("Frame", nil, self.frame, "BackdropTemplate")
+    header:SetHeight(HEADER_HEIGHT)
+    header:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -1, -1)
+    header:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    header:SetBackdropColor(0.15, 0.15, 0.18, 1.0)
+    self.header = header
+    
+    local titleBar = header:CreateFontString(nil, "OVERLAY", "SDIT_FontNormal")
+    titleBar:SetPoint("LEFT", header, "LEFT", PADDING - 1, 0)
     titleBar:SetText(addon.L.IMPORT_DIALOG_TITLE)
-    titleBar:SetTextColor(0.9, 0.9, 0.95, 1.0)
+    titleBar:SetTextColor(0.95, 0.95, 1.0, 1.0)
     
     self.titleBar = titleBar
 end
 
 function ImportDialog:CreateInstructions()
-    local instructions = self.frame:CreateFontString(nil, "OVERLAY")
-    instructions:SetFont("Fonts/FRIZQT__.TTF", 11, "OUTLINE")
-    instructions:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 10, -35)
-    instructions:SetWidth(580)
+    local instructions = self.frame:CreateFontString(nil, "OVERLAY", "SDIT_FontSmall")
+    instructions:SetPoint("TOPLEFT", self.frame, "TOPLEFT", PADDING, -(HEADER_HEIGHT + 10))
+    instructions:SetWidth(CONTENT_WIDTH)
     instructions:SetJustifyH("LEFT")
     instructions:SetNonSpaceWrap(true)
     instructions:SetText(addon.L.IMPORT_DIALOG_DESC)
-    instructions:SetTextColor(0.7, 0.7, 0.75, 0.9)
+    instructions:SetTextColor(0.7, 0.7, 0.75, 1.0)
     
     self.instructions = instructions
 end
@@ -100,8 +113,12 @@ end
 function ImportDialog:CreateTextInput()
     local TextInputField = addon.TextInputField
     
-    self.textInput = TextInputField:new(self.frame, 580, 250)
-    self.textInput.frame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 10, -60)
+    -- The input fills the space between the instructions and the error area / button row.
+    local top = HEADER_HEIGHT + 10 + 22
+    local bottom = PADDING + BUTTON_HEIGHT + 8 + ERROR_HEIGHT + 8
+    
+    self.textInput = TextInputField:new(self.frame, CONTENT_WIDTH, DIALOG_HEIGHT - top - bottom)
+    self.textInput.frame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", PADDING, -top)
     self.textInput:SetFocus()
     
     -- Setup paste callback
@@ -111,50 +128,44 @@ function ImportDialog:CreateTextInput()
 end
 
 function ImportDialog:CreateErrorDisplay()
-    -- Error frame (scrollable list)
+    -- Error frame sits between the text input and the button row
     self.errorFrame = CreateFrame("Frame", nil, self.frame, "BackdropTemplate")
-    self.errorFrame:SetSize(580, 90)
-    self.errorFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 10, -320)
+    self.errorFrame:SetSize(CONTENT_WIDTH, ERROR_HEIGHT)
+    self.errorFrame:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", PADDING, PADDING + BUTTON_HEIGHT + 8)
     self.errorFrame:SetBackdrop({
-        bgFile = "Interface/Tooltips/UI-Tooltip-Background",
-        edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
-        tile = true,
-        tileSize = 16,
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
         edgeSize = 1,
-        insets = { left = 1, right = 1, top = 1, bottom = 1 }
     })
-    self.errorFrame:SetBackdropColor(0.1, 0.05, 0.05, 0.6)
-    self.errorFrame:SetBackdropBorderColor(0.5, 0.2, 0.2, 0.6)
+    self.errorFrame:SetBackdropColor(0.15, 0.06, 0.06, 0.9)
+    self.errorFrame:SetBackdropBorderColor(0.6, 0.2, 0.2, 0.8)
     self.errorFrame:Hide()
     
     -- Error text
-    self.errorText = self.errorFrame:CreateFontString(nil, "OVERLAY")
-    self.errorText:SetFont("Fonts/FRIZQT__.TTF", 10, "OUTLINE")
-    self.errorText:SetPoint("TOPLEFT", self.errorFrame, "TOPLEFT", 5, -5)
-    self.errorText:SetWidth(570)
+    self.errorText = self.errorFrame:CreateFontString(nil, "OVERLAY", "SDIT_FontSmall")
+    self.errorText:SetPoint("TOPLEFT", self.errorFrame, "TOPLEFT", 6, -5)
+    self.errorText:SetWidth(CONTENT_WIDTH - 12)
     self.errorText:SetJustifyH("LEFT")
     self.errorText:SetNonSpaceWrap(true)
     self.errorText:SetText("")
-    self.errorText:SetTextColor(1.0, 0.3, 0.3, 1.0)
+    self.errorText:SetTextColor(1.0, 0.4, 0.4, 1.0)
 end
 
 function ImportDialog:CreateButtons()
-    -- Import button
-    self.importBtn = CreateFrame("Button", nil, self.frame, "GameMenuButtonTemplate")
-    self.importBtn:SetSize(120, 30)
-    self.importBtn:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 10, 10)
-    self.importBtn:SetText(addon.L.BUTTON_IMPORT)
-    self.importBtn:SetScript("OnClick", function()
-        self:OnImportClick()
-    end)
+    local Styles = addon.Styles
     
-    -- Cancel button
-    self.cancelBtn = CreateFrame("Button", nil, self.frame, "GameMenuButtonTemplate")
-    self.cancelBtn:SetSize(120, 30)
-    self.cancelBtn:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -10, 10)
-    self.cancelBtn:SetText(addon.L.BUTTON_CANCEL)
+    -- Cancel button (left)
+    self.cancelBtn = Styles.CreateFlatButton(self.frame, nil, BUTTON_WIDTH, BUTTON_HEIGHT, addon.L.BUTTON_CANCEL)
+    self.cancelBtn:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", PADDING, PADDING)
     self.cancelBtn:SetScript("OnClick", function()
         self:OnCancelClick()
+    end)
+    
+    -- Import button (right)
+    self.importBtn = Styles.CreateFlatButton(self.frame, nil, BUTTON_WIDTH, BUTTON_HEIGHT, addon.L.BUTTON_IMPORT)
+    self.importBtn:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -PADDING, PADDING)
+    self.importBtn:SetScript("OnClick", function()
+        self:OnImportClick()
     end)
 end
 

@@ -82,6 +82,7 @@ TestRunner:Describe("Package - TOC and libraries", function(it)
             "libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
             "libs/LibDataBroker-1.1/LibDataBroker-1.1.lua",
             "libs/LibDBIcon-1.0/LibDBIcon-1.0.lua",
+            "libs/LibSharedMedia-3.0/LibSharedMedia-3.0.lua",
             "libs/AceGUI-3.0/AceGUI-3.0.lua",
             "libs/AceConfig-3.0/AceConfigRegistry-3.0/AceConfigRegistry-3.0.lua",
             "libs/AceConfig-3.0/AceConfigDialog-3.0/AceConfigDialog-3.0.lua",

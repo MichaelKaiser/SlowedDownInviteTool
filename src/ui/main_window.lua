@@ -29,11 +29,14 @@ function MainWindow:new(name)
     self.isMinimized = false
     
     -- Default dimensions
-    self.defaultWidth = 600
-    self.defaultHeight = 400
+    self.defaultWidth = 680
+    self.defaultHeight = 560
     self.headerHeight = 32
     self.buttonSize = 24
     self.borderWidth = 2
+    self.footerHeight = 40
+    self.footerButtonWidth = 100
+    self.footerButtonHeight = 24
     
     -- Position and size
     self.x = 100
@@ -95,7 +98,7 @@ function MainWindow:CreateHeader()
     self.headerFrame:SetBackdropColor(0.15, 0.15, 0.18, 1.0)
     
     -- Title text
-    local titleText = self.headerFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    local titleText = self.headerFrame:CreateFontString(nil, "ARTWORK", "SDIT_FontLarge")
     titleText:SetPoint("LEFT", self.headerFrame, "LEFT", 8, 0)
     titleText:SetText(addon.L("WINDOW_TITLE"))
     titleText:SetTextColor(0.95, 0.95, 1.0, 1.0)
@@ -114,11 +117,12 @@ end
 -- ============================================================================
 
 function MainWindow:CreateControlButtons()
-    local buttonY = -6  -- Y offset from top
+    local buttonY = -4  -- Y offset from top
+    local Styles = addon.Styles
     
     -- Close button (X)
-    self.closeButton = CreateFrame("Button", self.name .. "_CloseButton", self.headerFrame, "UIPanelCloseButton")
-    self.closeButton:SetSize(self.buttonSize, self.buttonSize)
+    self.closeButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_CloseButton",
+        self.buttonSize, self.buttonSize, addon.L("BUTTON_CLOSE"), "danger", "SDIT_FontClose")
     self.closeButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -4, buttonY)
     self.closeButton:SetScript("OnClick", function()
         self:Hide()
@@ -126,8 +130,8 @@ function MainWindow:CreateControlButtons()
     end)
     
     -- Minimize button (_)
-    self.minimizeButton = self:CreateMinimizeButton()
-    self.minimizeButton:SetSize(self.buttonSize, self.buttonSize)
+    self.minimizeButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_MinimizeButton",
+        self.buttonSize, self.buttonSize, addon.L("BUTTON_MINIMIZE"))
     self.minimizeButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -32, buttonY)
     self.minimizeButton:SetScript("OnClick", function()
         self:ToggleMinimize()
@@ -136,34 +140,190 @@ function MainWindow:CreateControlButtons()
     addon.log.debug("Control buttons created for window: %s", self.name)
 end
 
-function MainWindow:CreateMinimizeButton()
-    local button = CreateFrame("Button", self.name .. "_MinimizeButton", self.headerFrame, "BackdropTemplate")
-    button:SetSize(self.buttonSize, self.buttonSize)
-    button:EnableMouse(true)
+-- ============================================================================
+-- Footer (Import, Invite)
+-- ============================================================================
+
+function MainWindow:CreateFooter()
+    local Styles = addon.Styles
+    local padding = 8
     
-    -- Button background
-    button:SetBackdrop({
+    self.footerFrame = CreateFrame("Frame", self.name .. "_Footer", self.frame, "BackdropTemplate")
+    self.footerFrame:SetSize(self.width - (self.borderWidth * 2), self.footerHeight)
+    self.footerFrame:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", self.borderWidth, self.borderWidth)
+    self.footerFrame:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
     })
-    button:SetBackdropColor(0.2, 0.2, 0.22, 0.8)
+    self.footerFrame:SetBackdropColor(0.15, 0.15, 0.18, 1.0)
     
-    -- Normal state
-    button:SetNormalFontObject("GameFontHighlightSmall")
-    button:GetFontString():SetPoint("CENTER", button, "CENTER")
-    button:SetNormalTexture("Interface\\Buttons\\WHITE8X8")
-    button:GetNormalTexture():SetVertexColor(0.3, 0.3, 0.35)
+    self.importButton = Styles.CreateFlatButton(self.footerFrame, self.name .. "_ImportButton",
+        self.footerButtonWidth, self.footerButtonHeight, addon.L("BUTTON_IMPORT"))
+    self.importButton:SetPoint("LEFT", self.footerFrame, "LEFT", padding, 0)
+    self.importButton:SetScript("OnClick", function()
+        self:OnImportClick()
+    end)
     
-    -- Hover state
-    button:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
-    button:GetHighlightTexture():SetVertexColor(0.5, 0.5, 0.6, 0.3)
+    self.inviteButton = Styles.CreateFlatButton(self.footerFrame, self.name .. "_InviteButton",
+        self.footerButtonWidth, self.footerButtonHeight, addon.L("BUTTON_INVITE"))
+    self.inviteButton:SetPoint("RIGHT", self.footerFrame, "RIGHT", -padding, 0)
+    self.inviteButton:SetScript("OnClick", function()
+        self:OnInviteClick()
+    end)
     
-    -- Create minus text
-    local minusText = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    minusText:SetPoint("CENTER", button, "CENTER", 0, 0)
-    minusText:SetText("_")
-    minusText:SetTextColor(0.9, 0.9, 1.0, 1.0)
+    addon.log.debug("Footer created for window: %s", self.name)
     
-    return button
+    return self.footerFrame
+end
+
+-- Components are created on first use so that opening the window stays cheap.
+function MainWindow:GetTableContainer()
+    if not self.tableContainer then
+        local container = addon.TableContainer:new(self.contentFrame)
+        container.width = self.contentFrame:GetWidth()
+        container.height = self.contentFrame:GetHeight()
+        container.memberSelection = self:GetMemberSelection()
+        container.onSelectionChanged = function()
+            self:UpdateInviteButton()
+        end
+        container:CreateFrame()
+        container:InitializeDefaultCategories()
+        container:RefreshLayout()
+        self.tableContainer = container
+    end
+    return self.tableContainer
+end
+
+function MainWindow:GetMemberSelection()
+    if not self.memberSelection then
+        local selection = addon.MemberSelectionManager:new()
+        selection.onSelectionChanged = function()
+            if not self.restoringSelections then
+                self:SaveSelections()
+            end
+        end
+        self.memberSelection = selection
+    end
+    return self.memberSelection
+end
+
+-- Stores the chosen characters next to the imported members so they survive a reload.
+function MainWindow:SaveSelections()
+    if SDIT_Data and self.memberSelection then
+        SDIT_Data.selectedMembers = self.memberSelection:SaveSelections()
+    end
+end
+
+-- Rebuilds the table from the last import, including the characters picked in the dropdowns.
+function MainWindow:RestoreImportedData()
+    local saved = addon.data and addon.data.GetEventData and addon.data:GetEventData()
+    if not saved or #saved.members == 0 then
+        return false
+    end
+    
+    local manager = self:GetImportManager()
+    if not manager:RestoreSavedData() then
+        return false
+    end
+    
+    local tableContainer = self:GetTableContainer()
+    tableContainer:RefreshLayout()
+    
+    local savedSelections = SDIT_Data and SDIT_Data.selectedMembers
+    if savedSelections and #savedSelections > 0 then
+        self.restoringSelections = true
+        self.memberSelection:RestoreSelections(savedSelections, saved.members)
+        self.restoringSelections = false
+        tableContainer:ShowRestoredSelections()
+    end
+    
+    self:UpdateInviteButton()
+    
+    return true
+end
+
+-- Row heights depend on the font size; a changed font needs a new layout pass.
+function MainWindow:OnFontChanged()
+    if self.tableContainer then
+        self.tableContainer:RefreshLayout()
+    end
+end
+
+-- The invite button is yellow while at least one member is selected, grey otherwise.
+function MainWindow:UpdateInviteButton()
+    if not self.inviteButton then
+        return
+    end
+    
+    local hasSelection = self.tableContainer ~= nil and self.tableContainer:HasCheckedMembers()
+    self.inviteButton:SetHighlighted(hasSelection)
+end
+
+function MainWindow:GetImportManager()
+    if not self.importManager then
+        local manager = addon.ImportManager:new()
+        manager.memberSelection = self:GetMemberSelection()
+        manager:SetTableContainer(self:GetTableContainer())
+        
+        local dialog = addon.ImportDialog:new(self.frame)
+        dialog.frame:SetFrameLevel(self.frame:GetFrameLevel() + 50)
+        manager:SetImportDialog(dialog)
+        manager.onImportComplete = function()
+            self:GetTableContainer():RefreshLayout()
+            self:UpdateInviteButton()
+        end
+        
+        self.importManager = manager
+    end
+    return self.importManager
+end
+
+function MainWindow:GetInviteSystem()
+    if not self.inviteSystem then
+        self.inviteSystem = addon.InviteSystem:new(nil, self:GetMemberSelection())
+    end
+    return self.inviteSystem
+end
+
+function MainWindow:OnImportClick()
+    self:GetImportManager():OpenImportDialog()
+end
+
+function MainWindow:OnInviteClick()
+    local L = addon.L
+    local tableContainer = self.tableContainer
+    
+    if not tableContainer or tableContainer:GetMemberCount() == 0 then
+        print("|cFFFFFF00" .. L.INFO_IMPORT_HINT .. "|r")
+        return false
+    end
+    
+    local inviteSystem = self:GetInviteSystem()
+    local queued, queuedCount = inviteSystem:QueueCheckedMembers(tableContainer)
+    if not queued then
+        print("|cFFFFFF00" .. L.INVITE_NO_CHARACTER .. "|r")
+        return false
+    end
+    
+    local executed, results = inviteSystem:ExecuteInvites()
+    if not executed then
+        print("|cFFFF0000" .. string.format(L.INVITE_ERROR, tostring(results)) .. "|r")
+        return false
+    end
+    
+    local successCount = #results.success
+    if successCount == queuedCount then
+        print("|cFF00FF00" .. string.format(L.INVITE_SUCCESS, successCount) .. "|r")
+    else
+        print("|cFFFFFF00" .. string.format(L.INVITE_PARTIAL_SUCCESS, successCount, queuedCount) .. "|r")
+    end
+    
+    for _, feedback in ipairs(inviteSystem:GetFeedbackMessages()) do
+        if feedback.type ~= "success" then
+            print(feedback.message)
+        end
+    end
+    
+    return true
 end
 
 -- ============================================================================
@@ -175,7 +335,7 @@ function MainWindow:CreateContentFrame()
     self.contentFrame = CreateFrame("Frame", self.name .. "_Content", self.frame)
     self.contentFrame:SetSize(
         self.width - (self.borderWidth * 2),
-        self.height - self.headerHeight - (self.borderWidth * 2)
+        self.height - self.headerHeight - self.footerHeight - (self.borderWidth * 2)
     )
     self.contentFrame:SetPoint("TOPLEFT", self.headerFrame, "BOTTOMLEFT", 0, 0)
     self.contentFrame:EnableMouse(false)
@@ -245,11 +405,14 @@ function MainWindow:Minimize()
     -- Resize to header only
     self.frame:SetHeight(self.headerHeight + (self.borderWidth * 2))
     self.contentFrame:Hide()
+    if self.footerFrame then
+        self.footerFrame:Hide()
+    end
     self.isMinimized = true
     
     -- Update button appearance
     if self.minimizeButton then
-        self.minimizeButton:GetFontString():SetText("⊞")
+        self.minimizeButton.label:SetText("+")
     end
     
     -- Save state
@@ -266,11 +429,14 @@ function MainWindow:Restore()
     local height = self.savedHeight or self.defaultHeight
     self.frame:SetHeight(height)
     self.contentFrame:Show()
+    if self.footerFrame then
+        self.footerFrame:Show()
+    end
     self.isMinimized = false
     
     -- Update button appearance
     if self.minimizeButton then
-        self.minimizeButton:GetFontString():SetText("_")
+        self.minimizeButton.label:SetText("_")
     end
     
     -- Save state
@@ -293,11 +459,16 @@ function MainWindow:SetSize(width, height)
     if self.headerFrame then
         self.headerFrame:SetWidth(width - (self.borderWidth * 2))
     end
+    if self.footerFrame then
+        self.footerFrame:SetWidth(width - (self.borderWidth * 2))
+    end
     if self.contentFrame then
-        self.contentFrame:SetSize(
-            width - (self.borderWidth * 2),
-            height - self.headerHeight - (self.borderWidth * 2)
-        )
+        local contentWidth = width - (self.borderWidth * 2)
+        local contentHeight = height - self.headerHeight - self.footerHeight - (self.borderWidth * 2)
+        self.contentFrame:SetSize(contentWidth, contentHeight)
+        if self.tableContainer then
+            self.tableContainer:SetSize(contentWidth, contentHeight)
+        end
     end
 end
 
@@ -403,9 +574,15 @@ end
 -- ============================================================================
 
 function MainWindow:Initialize()
+    -- The font objects used by all child frames must carry the saved font before they are created
+    if addon.FontManager then
+        addon.FontManager:Apply()
+    end
+    
     self:CreateFrame()
     self:CreateHeader()
     self:CreateContentFrame()
+    self:CreateFooter()
     self:CreateControlButtons()
     if addon.windowStateManager then
         addon.windowStateManager:Initialize()

@@ -12,11 +12,26 @@ local AssertTrue = framework.AssertTrue
 local AssertFalse = framework.AssertFalse
 
 helpers.InstallWoWMocks()
+
+-- Font objects record every SetFont call; paths listed in `rejected` fail like unloadable font files.
+local rejectedFonts = {}
+_G.CreateFont = function(name)
+    local font = { name = name, calls = {} }
+    function font:CopyFontObject(template) self.template = template end
+    function font:SetFont(path, size, flags)
+        table.insert(self.calls, { path = path, size = size, flags = flags })
+        return not rejectedFonts[path]
+    end
+    _G[name] = font
+    return font
+end
+
 local addon = helpers.Load(
     "src.core.settings_manager",
     "src.core.config",
     "src.core.config_ui",
-    "src.core.slash_commands"
+    "src.core.slash_commands",
+    "src.ui.fonts"
 )
 
 local Settings = addon.SettingsManager
@@ -34,7 +49,7 @@ local function ResetEnvironment()
 end
 
 local function NewWindow()
-    local window = { frame = CreateFrame("Frame", "FakeMainWindow") }
+    local window = { frame = CreateFrame("Frame", "FakeMainWindow", nil, "BackdropTemplate") }
     function window:SetSize(width, height) self.frame:SetSize(width, height) end
     window.frame:SetBackdrop({ edgeSize = 16 })
     addon.mainWindow = window
@@ -80,13 +95,13 @@ TestRunner:Describe("SettingsManager defaults", function(it, suite)
         local config = Settings:InitializeConfig()
         
         AssertTrue(config.minimap.show)
-        AssertEqual(config.window.width, 400)
-        AssertEqual(config.window.height, 600)
+        AssertEqual(config.window.width, 680)
+        AssertEqual(config.window.height, 560)
         AssertEqual(config.window.borderWidth, 2)
         AssertEqual(config.window.opacity, 0.9)
         AssertFalse(config.window.locked)
         AssertEqual(config.appearance.backgroundColor.a, 0.9)
-        AssertEqual(config.appearance.fontName, "frizqt")
+        AssertEqual(config.appearance.fontName, "Friz Quadrata TT")
         AssertEqual(config.appearance.fontPath, "Fonts\\FRIZQT__.TTF")
         AssertEqual(config.appearance.fontSize, 12)
         AssertTrue(config.profilePerChar)
@@ -97,8 +112,25 @@ TestRunner:Describe("SettingsManager defaults", function(it, suite)
         
         local config = Settings:InitializeConfig()
         AssertEqual(config.window.width, 800)
-        AssertEqual(config.window.height, 600)
+        AssertEqual(config.window.height, 560)
         AssertFalse(config.minimap.show)
+    end)
+    
+    it("replaces the former default window sizes but keeps custom sizes", function()
+        SDIT_Config = { window = { width = 400, height = 600 } }
+        local config = Settings:InitializeConfig()
+        AssertEqual(config.window.width, 680)
+        AssertEqual(config.window.height, 560)
+        
+        SDIT_Config = { window = { width = 680, height = 640 } }
+        config = Settings:InitializeConfig()
+        AssertEqual(config.window.width, 680)
+        AssertEqual(config.window.height, 560)
+        
+        SDIT_Config = { window = { width = 400, height = 700 } }
+        config = Settings:InitializeConfig()
+        AssertEqual(config.window.width, 400)
+        AssertEqual(config.window.height, 700)
     end)
     
     it("keeps keys written by older versions", function()
@@ -106,12 +138,12 @@ TestRunner:Describe("SettingsManager defaults", function(it, suite)
         
         local config = Settings:InitializeConfig()
         AssertEqual(config.windowWidth, 450)
-        AssertEqual(config.window.width, 400)
+        AssertEqual(config.window.width, 680)
     end)
     
     it("initializes lazily through GetConfig", function()
         AssertNil(SDIT_Config)
-        AssertEqual(Settings:GetConfig().window.width, 400)
+        AssertEqual(Settings:GetConfig().window.width, 680)
         
         SDIT_Config = { showMinimapButton = true }
         AssertEqual(Settings:GetConfig().appearance.fontSize, 12)
@@ -133,7 +165,7 @@ TestRunner:Describe("SettingsManager access", function(it, suite)
     suite.beforeEach = ResetEnvironment
     
     it("reads settings with fallbacks and respects false", function()
-        AssertEqual(Settings:GetSetting("window", "width", 1), 400)
+        AssertEqual(Settings:GetSetting("window", "width", 1), 680)
         AssertEqual(Settings:GetSetting("window", "nothing", "fallback"), "fallback")
         AssertEqual(Settings:GetSetting("nothing", "key", "fallback"), "fallback")
         
@@ -167,14 +199,14 @@ TestRunner:Describe("SettingsManager access", function(it, suite)
         
         AssertTrue(Settings:ImportConfig({ window = { height = 900 } }))
         AssertEqual(SDIT_Config.window.height, 900)
-        AssertEqual(SDIT_Config.window.width, 400)
+        AssertEqual(SDIT_Config.window.width, 680)
         
         AssertFalse(Settings:ImportConfig(nil))
         AssertFalse(Settings:ImportConfig("text"))
         AssertEqual(SDIT_Config.window.height, 900)
         
         Settings:ResetToDefaults()
-        AssertEqual(SDIT_Config.window.height, 600)
+        AssertEqual(SDIT_Config.window.height, 560)
     end)
     
     it("resets a single category", function()
@@ -182,7 +214,7 @@ TestRunner:Describe("SettingsManager access", function(it, suite)
         Settings:SetSetting("appearance", "fontSize", 20)
         
         AssertTrue(Settings:ResetCategory("window"))
-        AssertEqual(Settings:GetSetting("window", "width"), 400)
+        AssertEqual(Settings:GetSetting("window", "width"), 680)
         AssertEqual(Settings:GetSetting("appearance", "fontSize"), 20)
         AssertFalse(Settings:ResetCategory("unknown"))
     end)
@@ -198,8 +230,8 @@ TestRunner:Describe("SettingsManager access", function(it, suite)
         
         AssertFalse(ok)
         AssertEqual(#issues, 5)
-        AssertEqual(Settings:GetSetting("window", "width"), 400)
-        AssertEqual(Settings:GetSetting("window", "height"), 600)
+        AssertEqual(Settings:GetSetting("window", "width"), 680)
+        AssertEqual(Settings:GetSetting("window", "height"), 560)
         AssertEqual(Settings:GetSetting("window", "borderWidth"), 2)
         AssertEqual(Settings:GetSetting("window", "opacity"), 0.9)
         AssertEqual(Settings:GetSetting("appearance", "fontSize"), 12)
@@ -215,7 +247,7 @@ TestRunner:Describe("Config, data and window state managers", function(it, suite
     
     it("initializes the configuration through addon.config", function()
         addon.config:Init()
-        AssertEqual(SDIT_Config.window.width, 400)
+        AssertEqual(SDIT_Config.window.width, 680)
         AssertEqual(addon.config:Get("profilePerChar"), true)
         AssertEqual(addon.config:GetAll(), SDIT_Config)
     end)
@@ -226,7 +258,7 @@ TestRunner:Describe("Config, data and window state managers", function(it, suite
         
         addon.config:Reset()
         AssertNil(addon.config:Get("custom"))
-        AssertEqual(addon.config:Get("window").width, 400)
+        AssertEqual(addon.config:Get("window").width, 680)
     end)
     
     it("stores event data and tolerates missing arguments", function()
@@ -314,7 +346,8 @@ TestRunner:Describe("Config options", function(it, suite)
             elseif option.type == "toggle" then
                 AssertEqual(type(value), "boolean", key)
             elseif option.type == "select" then
-                AssertNotNil(option.values[value], key)
+                local values = type(option.values) == "function" and option.values() or option.values
+                AssertNotNil(values[value], key)
             end
         end)
     end)
@@ -337,9 +370,23 @@ TestRunner:Describe("Config options", function(it, suite)
     
     it("offers selectable fonts that map to font files", function()
         local options = ConfigUI.CreateOptions()
-        for fontKey in pairs(options.args.appearance.args.fontName.values) do
-            AssertNotNil(ConfigUI.FONT_PATHS[fontKey], fontKey)
+        local fonts = options.args.appearance.args.fontName.values()
+        AssertNotNil(fonts["Friz Quadrata TT"])
+        for fontName in pairs(fonts) do
+            AssertNotNil(addon.FontManager:ResolvePath(fontName), fontName)
         end
+    end)
+    
+    it("lists every font registered in LibSharedMedia", function()
+        helpers.InstallLibStub({ ["LibSharedMedia-3.0"] = {
+            List = function() return { "Expressway", "Friz Quadrata TT" } end,
+            Fetch = function() return "Fonts\\X.TTF" end,
+        } })
+        
+        local fonts = ConfigUI.CreateOptions().args.appearance.args.fontName.values()
+        AssertEqual(fonts.Expressway, "Expressway")
+        AssertEqual(fonts["Friz Quadrata TT"], "Friz Quadrata TT")
+        AssertNil(fonts.Skurri)
     end)
 end)
 
@@ -354,12 +401,12 @@ TestRunner:Describe("Config getters and setters", function(it, suite)
         AssertTrue(ConfigUI:GetMinimapButton())
         AssertFalse(ConfigUI:GetWindowLocked())
         AssertFalse(ConfigUI:GetDebugMode())
-        AssertEqual(ConfigUI:GetWindowWidth(), 400)
-        AssertEqual(ConfigUI:GetWindowHeight(), 600)
+        AssertEqual(ConfigUI:GetWindowWidth(), 680)
+        AssertEqual(ConfigUI:GetWindowHeight(), 560)
         AssertEqual(ConfigUI:GetBorderWidth(), 2)
         AssertEqual(ConfigUI:GetWindowOpacity(), 0.9)
         AssertEqual(ConfigUI:GetFontSize(), 12)
-        AssertEqual(ConfigUI:GetFontName(), "frizqt")
+        AssertEqual(ConfigUI:GetFontName(), "Friz Quadrata TT")
         AssertTrue(ConfigUI:GetProfilePerChar())
         
         local r, g, b, a = ConfigUI:GetBackgroundColor()
@@ -406,13 +453,84 @@ TestRunner:Describe("Config getters and setters", function(it, suite)
     end)
     
     it("stores the font together with its file path", function()
-        ConfigUI:SetFontName(nil, "skurri")
-        AssertEqual(ConfigUI:GetFontName(), "skurri")
+        ConfigUI:SetFontName(nil, "Skurri")
+        AssertEqual(ConfigUI:GetFontName(), "Skurri")
         AssertEqual(SDIT_Config.appearance.fontPath, "Fonts\\skurri.ttf")
         
         ConfigUI:SetFontName(nil, "custom")
         AssertEqual(ConfigUI:GetFontName(), "custom")
         AssertEqual(SDIT_Config.appearance.fontPath, "Fonts\\skurri.ttf")
+    end)
+    
+    it("migrates font keys of earlier versions to LibSharedMedia names", function()
+        SDIT_Config = { appearance = { fontName = "arialnarrow" } }
+        Settings:InitializeConfig()
+        AssertEqual(ConfigUI:GetFontName(), "Arial Narrow")
+        
+        SDIT_Config = { appearance = { fontName = "Expressway" } }
+        Settings:InitializeConfig()
+        AssertEqual(ConfigUI:GetFontName(), "Expressway")
+    end)
+    
+    it("re-lays out the main window when the font size changes", function()
+        local window = NewWindow()
+        local relayouts = 0
+        function window:OnFontChanged() relayouts = relayouts + 1 end
+        
+        ConfigUI:SetFontSize(nil, 16)
+        AssertEqual(relayouts, 1)
+    end)
+    
+    it("keeps the close button's X at a fixed, larger size", function()
+        ConfigUI:SetFontSize(nil, 20)
+        local close = _G.SDIT_FontClose
+        AssertEqual(close.calls[#close.calls].size, 30)
+    end)
+    
+    it("applies the chosen font and size to the shared font objects", function()
+        helpers.InstallLibStub({ ["LibSharedMedia-3.0"] = {
+            List = function() return { "Expressway" } end,
+            Fetch = function(_, _, name) return name == "Expressway" and "Interface\\AddOns\\Other\\Expressway.ttf" or nil end,
+        } })
+        
+        ConfigUI:SetFontSize(nil, 14)
+        ConfigUI:SetFontName(nil, "Expressway")
+        
+        local normal, small, large = _G.SDIT_FontNormal, _G.SDIT_FontSmall, _G.SDIT_FontLarge
+        local last = normal.calls[#normal.calls]
+        AssertEqual(last.path, "Interface\\AddOns\\Other\\Expressway.ttf")
+        AssertEqual(last.size, 14)
+        AssertEqual(small.calls[#small.calls].size, 12)
+        AssertEqual(large.calls[#large.calls].size, 18)
+        AssertEqual(SDIT_Config.appearance.fontPath, "Interface\\AddOns\\Other\\Expressway.ttf")
+    end)
+    
+    it("falls back to the default font when a font file cannot be loaded", function()
+        helpers.InstallLibStub({ ["LibSharedMedia-3.0"] = {
+            Fetch = function() return "Broken.ttf" end,
+        } })
+        rejectedFonts["Broken.ttf"] = true
+        
+        ConfigUI:SetFontName(nil, "Broken")
+        rejectedFonts["Broken.ttf"] = nil
+        
+        local normal = _G.SDIT_FontNormal
+        AssertEqual(normal.calls[#normal.calls].path, addon.FontManager.DEFAULT_PATH)
+    end)
+    
+    it("re-applies the saved font once its addon registers it", function()
+        ConfigUI:SetFontName(nil, "Late Font")
+        local normal = _G.SDIT_FontNormal
+        AssertEqual(normal.calls[#normal.calls].path, addon.FontManager.DEFAULT_PATH)
+        
+        helpers.InstallLibStub({ ["LibSharedMedia-3.0"] = {
+            Fetch = function() return "Interface\\AddOns\\Late\\Late.ttf" end,
+        } })
+        addon.FontManager:OnMediaRegistered("LibSharedMedia_Registered", "sound", "Late Font")
+        AssertEqual(normal.calls[#normal.calls].path, addon.FontManager.DEFAULT_PATH)
+        
+        addon.FontManager:OnMediaRegistered("LibSharedMedia_Registered", "font", "Late Font")
+        AssertEqual(normal.calls[#normal.calls].path, "Interface\\AddOns\\Late\\Late.ttf")
     end)
     
     it("keeps working without a main window", function()
@@ -433,7 +551,7 @@ TestRunner:Describe("Config applied to the main window", function(it, suite)
         local window = NewWindow()
         ConfigUI:SetWindowWidth(nil, 700)
         AssertEqual(window.frame:GetWidth(), 700)
-        AssertEqual(window.frame:GetHeight(), 600)
+        AssertEqual(window.frame:GetHeight(), 560)
         
         ConfigUI:SetWindowHeight(nil, 900)
         AssertEqual(window.frame:GetWidth(), 700)

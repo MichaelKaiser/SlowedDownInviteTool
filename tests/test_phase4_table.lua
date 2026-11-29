@@ -6,6 +6,7 @@ local TestRunner = testFramework.TestRunner
 local Assert = testFramework.Assert
 local AssertEqual = testFramework.AssertEqual
 local AssertNotNil = testFramework.AssertNotNil
+local AssertNil = testFramework.AssertNil
 local AssertTrue = testFramework.AssertTrue
 local AssertFalse = testFramework.AssertFalse
 
@@ -17,7 +18,9 @@ uiHelpers.InstallWoWMock()
 -- Same order as the TOC
 require("src.ui.styles")
 require("src.ui.styles_extended")
+require("src.ui.icon_handler")
 require("src.ui.checkbox")
+require("src.ui.dropdown")
 require("src.ui.category_row")
 require("src.ui.character_row")
 require("src.ui.table_container")
@@ -395,8 +398,8 @@ TestRunner:Describe("Phase 4 - Table Container", function(it)
         container:SetSize(800, 600)
 
         AssertEqual(container.frame.width, 800)
-        AssertEqual(container.scrollFrame.width, 780)
-        AssertEqual(container.contentFrame.width, 780)
+        AssertEqual(container.scrollFrame.width, 776)
+        AssertEqual(container.contentFrame.width, 776)
     end)
 end)
 
@@ -433,9 +436,105 @@ TestRunner:Describe("Phase 4 - Table Layout", function(it)
         local warrior = tankRow.children[1]
         local healRow = container.categories["Angemeldet"].Heiler
 
-        AssertEqual(tankRow.frame.lastY, 0)
-        AssertEqual(warrior.frame.lastY, -dimensions.RowHeadingHeight)
-        AssertEqual(healRow.frame.lastY, -(dimensions.RowHeadingHeight + dimensions.RowHeight))
+        local sectionHeight = dimensions.SectionHeaderHeight
+
+        AssertEqual(tankRow.frame.lastY, -sectionHeight)
+        AssertEqual(warrior.frame.lastY, -(sectionHeight + dimensions.RowHeadingHeight))
+        AssertEqual(healRow.frame.lastY, -(sectionHeight + dimensions.RowHeadingHeight + dimensions.RowHeight))
+    end)
+
+    it("should scale row heights with the font size", function()
+        local original = addon.FontManager
+        addon.FontManager = { GetSize = function() return 16 end }
+        local ok, err = pcall(function()
+            local container = NewLayoutContainer()
+            local dimensions = addon.Styles.Dimensions
+            local tankRow = container.categories["Angemeldet"].Tank
+            local warrior = tankRow.children[1]
+            local healRow = container.categories["Angemeldet"].Heiler
+
+            local section = dimensions.SectionHeaderHeight + 4
+            local heading = dimensions.RowHeadingHeight + 4
+            local row = dimensions.RowHeight + 4
+            AssertEqual(tankRow.frame.height, heading)
+            AssertEqual(warrior.frame.height, row)
+            AssertEqual(warrior.checkBox.frame.width, dimensions.RowCheckboxSize + 4)
+            AssertEqual(warrior.frame.lastY, -(section + heading))
+            AssertEqual(healRow.frame.lastY, -(section + heading + row))
+
+            -- A new size is picked up by the next layout pass
+            addon.FontManager = { GetSize = function() return 10 end }
+            container:RefreshLayout()
+            AssertEqual(warrior.frame.height, dimensions.RowHeight - 2)
+            AssertEqual(healRow.frame.lastY, -(dimensions.SectionHeaderHeight - 2 + dimensions.RowHeadingHeight - 2 + dimensions.RowHeight - 2))
+        end)
+        addon.FontManager = original
+        if not ok then error(err, 0) end
+    end)
+
+    it("should render a header for every main category with its member count", function()
+        local container = NewLayoutContainer()
+
+        local active = container.sectionHeaders["Angemeldet"]
+        AssertEqual(active.frame.lastY, 0)
+        AssertEqual(active.label.text, addon.L.CATEGORY_ACTIVE)
+        AssertEqual(active.count.text, "(2)")
+        AssertEqual(container.sectionHeaders["Bank"].count.text, "(0)")
+        AssertEqual(container.sectionHeaders["Später"].count.text, "(1)")
+    end)
+
+    it("should give members without a character a dropdown", function()
+        local container = NewLayoutContainer()
+        local late = container.categories["Später"].DD.children[1]
+        local named = container.categories["Angemeldet"].Tank.children[1]
+
+        AssertNil(late.dropdown)
+        AssertNil(named.dropdown)
+
+        local registered = {}
+        container.memberSelection = {
+            RegisterDropdown = function(_, memberData, dropdown) registered[memberData] = dropdown end,
+        }
+        container:AddMember(NewMember(nil, "Tank", "bank", "BankUser"))
+        container:AddMember(NewMember("Named", "Tank", "bank"))
+        container:RefreshLayout()
+
+        local bankRow = container.categories["Bank"].Tank
+        AssertNotNil(bankRow.children[1].dropdown)
+        AssertNil(bankRow.children[2].dropdown)
+        AssertTrue(registered[bankRow.children[1].memberData] == bankRow.children[1].dropdown)
+    end)
+
+    it("should report selection changes and whether anything is checked", function()
+        local container = NewLayoutContainer()
+        local changes = 0
+        container.onSelectionChanged = function() changes = changes + 1 end
+        local rows = {
+            container.categories["Angemeldet"].Tank.children[1],
+            container.categories["Angemeldet"].Heiler.children[1],
+            container.categories["Später"].DD.children[1],
+        }
+        AssertTrue(container:HasCheckedMembers())
+
+        for _, row in ipairs(rows) do
+            row.checkBox.frame.scripts.OnClick(row.checkBox.frame, "LeftButton", false)
+        end
+        AssertEqual(changes, 3)
+        AssertFalse(container:HasCheckedMembers())
+
+        rows[2]:SetChecked(true)
+        AssertEqual(changes, 4)
+        AssertTrue(container:HasCheckedMembers())
+    end)
+
+    it("should show a role icon and neutral label color in category headers", function()
+        local catRow = addon.CategoryRow:new(NewParent(), "Angemeldet", "Heiler")
+        catRow:CreateFrame(0)
+        catRow:CreateHeader()
+
+        AssertNotNil(catRow.roleIcon)
+        AssertEqual(catRow.roleIcon.texture, addon.IconHandler.GetRoleIcon("Heal"))
+        AssertEqual(catRow.labelText.color[1], addon.Styles.Colors.TextPrimary.r)
     end)
 
     it("should relayout when a category is collapsed through its button", function()

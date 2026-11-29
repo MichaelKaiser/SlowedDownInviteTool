@@ -172,7 +172,7 @@ local function AddIconWithLabel(parent, iconPath, label, size)
         icon:SetNormalTexture(iconPath)
     end
     
-    local labelText = container:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local labelText = container:CreateFontString(nil, "OVERLAY", "SDIT_FontNormal")
     labelText:SetPoint("LEFT", icon, "RIGHT", 5, 0)
     labelText:SetText(label)
     

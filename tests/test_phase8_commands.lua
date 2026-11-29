@@ -44,9 +44,10 @@ local function NewMainWindowClass()
         local window = {}
         
         function window:Initialize()
+            -- Real frames are shown as soon as they are created
             self.frame = CreateFrame("Frame", "FakeMainWindow", UIParent)
-            self.frame:Hide()
         end
+        function window:RestoreImportedData() class.restored = (class.restored or 0) + 1 end
         function window:Show() self.frame:Show() end
         function window:Hide() self.frame:Hide() end
         function window:IsShown() return self.frame:IsShown() end
@@ -132,6 +133,16 @@ TestRunner:Describe("Slash commands", function(it, suite)
         AssertTrue(output:find("/sdit show", 1, true) ~= nil, output)
         AssertTrue(output:find("v0.1.0", 1, true) ~= nil, output)
         AssertEqual(addon.mainWindow, nil)
+    end)
+    
+    it("opens the freshly created window on the first command", function()
+        Run("")
+        AssertTrue(addon.mainWindow.frame:IsShown())
+        AssertEqual(addon.MainWindow.restored, 1, "Saved import is restored once on creation")
+        
+        Run("")
+        AssertFalse(addon.mainWindow.frame:IsShown())
+        AssertEqual(addon.MainWindow.restored, 1)
     end)
     
     it("toggles the main window for an empty command", function()
@@ -588,7 +599,7 @@ TestRunner:Describe("Addon lifecycle", function(it, suite)
         AssertTrue(addon.core.state.IsPlayerLoggedIn())
         AssertTrue(addon.core.state.IsInitialized())
         
-        AssertEqual(SDIT_Config.window.width, 400)
+        AssertEqual(SDIT_Config.window.width, 680)
         AssertNotNil(SDIT_Data.members)
         AssertNotNil(SDIT_WindowState.expandedCategories)
     end)

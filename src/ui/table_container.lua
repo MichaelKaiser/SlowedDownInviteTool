@@ -10,6 +10,17 @@ local addonName, addon = ...
 local TableContainer = {}
 TableContainer.__index = TableContainer
 
+-- Space on the right reserved for the scroll bar of the scroll frame
+local SCROLLBAR_INSET = 24
+
+local CATEGORY_ORDER = {"Angemeldet", "Bank", "Später"}
+local ROLE_ORDER = {"Tank", "Heiler", "DD"}
+local CATEGORY_LABEL_KEYS = {
+    Angemeldet = "CATEGORY_ACTIVE",
+    Bank = "CATEGORY_BANK",
+    ["Später"] = "CATEGORY_LATE",
+}
+
 function TableContainer:new(parent)
     local self = setmetatable({}, TableContainer)
     
@@ -17,17 +28,19 @@ function TableContainer:new(parent)
     self.frame = nil
     self.scrollFrame = nil
     self.contentFrame = nil
-    self.scrollBar = nil
+    
+    -- Shared selection manager; character rows without a character use it to fill their dropdowns
+    self.memberSelection = nil
     
     -- Category structure: Angemeldet, Bank, Später
     -- Each with sub-categories: Tank, Heiler, DD
     self.categories = {}  -- {[categoryName] = {[roleType] = CategoryRow}}
+    self.sectionHeaders = {}  -- {[categoryName] = {frame, label, count}}
     self.allRows = {}  -- Flat list of all rows for sizing
     
     -- Configuration
     self.width = 600
     self.height = 400
-    self.showScrollBar = true
     
     return self
 end
@@ -42,14 +55,14 @@ function TableContainer:CreateFrame()
     self.frame:SetSize(self.width, self.height)
     self.frame:SetPoint("TOPLEFT", self.parent, "TOPLEFT", 0, 0)
     
-    -- Scroll frame for content
-    self.scrollFrame = CreateFrame("ScrollFrame", nil, self.frame, "FauxScrollFrameTemplate")
-    self.scrollFrame:SetSize(self.width - 20, self.height)
+    -- Scroll frame for content (its template provides the scroll bar and mouse wheel handling)
+    self.scrollFrame = CreateFrame("ScrollFrame", nil, self.frame, "UIPanelScrollFrameTemplate")
+    self.scrollFrame:SetSize(self.width - SCROLLBAR_INSET, self.height)
     self.scrollFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, 0)
     
     -- Content frame (inside scroll frame)
     self.contentFrame = CreateFrame("Frame", nil, self.scrollFrame)
-    self.contentFrame:SetSize(self.width - 20, 1)  -- Height will be calculated
+    self.contentFrame:SetSize(self.width - SCROLLBAR_INSET, 1)  -- Height will be calculated
     self.scrollFrame:SetScrollChild(self.contentFrame)
     
     -- Rows created before the frames existed still need their parent
@@ -62,15 +75,48 @@ function TableContainer:CreateFrame()
         end
     end
     
-    -- Scroll bar
-    if self.showScrollBar then
-        self.scrollBar = CreateFrame("ScrollFrame", nil, self.frame, "FauxScrollFrameTemplate")
-        self.scrollBar:SetPoint("TOPLEFT", self.scrollFrame, "TOPRIGHT", 0, 0)
-    end
-    
     addon.log.debug("Table container frame created")
     
     return self.frame
+end
+
+-- ============================================================================
+-- Section Headers (Angemeldet / Bank / Später)
+-- ============================================================================
+
+function TableContainer:GetSectionHeader(categoryName)
+    local header = self.sectionHeaders[categoryName]
+    if header then
+        return header
+    end
+    
+    local Colors = addon.Styles.Colors
+    local frame = CreateFrame("Frame", nil, self.contentFrame, "BackdropTemplate")
+    frame:SetSize(self.contentFrame:GetWidth(), addon.Styles.GetMetrics().section)
+    frame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
+    frame:SetBackdropColor(Colors.SectionHeader.r, Colors.SectionHeader.g, Colors.SectionHeader.b, Colors.SectionHeader.a)
+    
+    local label = frame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    label:SetPoint("LEFT", frame, "LEFT", 8, 0)
+    label:SetText(addon.L[CATEGORY_LABEL_KEYS[categoryName]] or categoryName)
+    label:SetTextColor(Colors.TextPrimary.r, Colors.TextPrimary.g, Colors.TextPrimary.b, Colors.TextPrimary.a)
+    
+    local count = frame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    count:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    count:SetTextColor(Colors.TextSecondary.r, Colors.TextSecondary.g, Colors.TextSecondary.b, Colors.TextSecondary.a)
+    
+    header = { frame = frame, label = label, count = count }
+    self.sectionHeaders[categoryName] = header
+    
+    return header
+end
+
+function TableContainer:GetCategoryMemberCount(categoryName)
+    local total = 0
+    for _, categoryRow in pairs(self.categories[categoryName] or {}) do
+        total = total + categoryRow:GetChildCount()
+    end
+    return total
 end
 
 -- ============================================================================
@@ -123,20 +169,27 @@ end
 
 function TableContainer:RefreshLayout()
     local yOffset = 0
+    local rowWidth = self.contentFrame:GetWidth()
+    local sectionHeight = addon.Styles.GetMetrics().section
     self.allRows = {}
     
-    -- Iterate through categories in order
-    local categoryOrder = {"Angemeldet", "Bank", "Später"}
-    
-    for _, categoryName in ipairs(categoryOrder) do
+    for _, categoryName in ipairs(CATEGORY_ORDER) do
         local category = self.categories[categoryName]
         if category then
-            -- Render each role sub-category
-            local roleOrder = {"Tank", "Heiler", "DD"}
+            -- Main category header
+            local header = self:GetSectionHeader(categoryName)
+            header.frame:SetPoint("TOPLEFT", self.contentFrame, "TOPLEFT", 0, yOffset)
+            header.frame:SetWidth(rowWidth)
+            header.frame:SetHeight(sectionHeight)
+            header.count:SetText(string.format("(%d)", self:GetCategoryMemberCount(categoryName)))
+            yOffset = yOffset - sectionHeight
             
-            for _, roleType in ipairs(roleOrder) do
+            -- Render each role sub-category
+            for _, roleType in ipairs(ROLE_ORDER) do
                 local categoryRow = category[roleType]
                 if categoryRow then
+                    categoryRow:UpdateMetrics()
+                    
                     -- Create frame if not exists
                     if not categoryRow.frame then
                         categoryRow:CreateFrame(yOffset)
@@ -145,6 +198,7 @@ function TableContainer:RefreshLayout()
                         -- Update position
                         categoryRow.frame:SetPoint("TOPLEFT", self.contentFrame, "TOPLEFT", 0, yOffset)
                     end
+                    categoryRow.frame:SetWidth(rowWidth)
                     
                     table.insert(self.allRows, categoryRow)
                     yOffset = yOffset - categoryRow.height
@@ -152,12 +206,14 @@ function TableContainer:RefreshLayout()
                     -- Render children (character rows)
                     if categoryRow.isExpanded then
                         for _, childRow in ipairs(categoryRow.children) do
+                            childRow:UpdateMetrics()
                             if not childRow.frame then
                                 childRow:CreateFrame(yOffset)
                                 childRow:CreateContent()
                             else
                                 childRow.frame:SetPoint("TOPLEFT", self.contentFrame, "TOPLEFT", 0, yOffset)
                             end
+                            childRow.frame:SetWidth(rowWidth)
                             
                             table.insert(self.allRows, childRow)
                             yOffset = yOffset - childRow.height
@@ -208,6 +264,12 @@ function TableContainer:AddMember(memberData)
     
     -- Create character row
     local charRow = addon.CharacterRow:new(self.contentFrame, memberData)
+    charRow.memberSelection = self.memberSelection
+    charRow.onCheckedChanged = function()
+        if self.onSelectionChanged then
+            self.onSelectionChanged()
+        end
+    end
     categoryRow:AddChild(charRow)
     
     addon.log.debug("Member added: %s to %s/%s", 
@@ -219,11 +281,34 @@ end
 function TableContainer:ClearMembers()
     for categoryName, category in pairs(self.categories) do
         for roleType, categoryRow in pairs(category) do
+            for _, charRow in ipairs(categoryRow.children) do
+                if charRow.dropdown and self.memberSelection then
+                    self.memberSelection:UnregisterDropdown(charRow.memberData)
+                end
+            end
             categoryRow:ClearChildren()
         end
     end
     
     addon.log.debug("All members cleared from table")
+end
+
+-- Shows the characters already stored in the selection manager in the dropdown buttons.
+function TableContainer:ShowRestoredSelections()
+    if not self.memberSelection then
+        return
+    end
+    
+    for _, category in pairs(self.categories) do
+        for _, categoryRow in pairs(category) do
+            for _, charRow in ipairs(categoryRow.children) do
+                local selected = charRow.dropdown and self.memberSelection:GetMemberSelection(charRow.memberData)
+                if selected then
+                    charRow.dropdown.buttonText:SetText(selected)
+                end
+            end
+        end
+    end
 end
 
 function TableContainer:Clear()
@@ -282,6 +367,20 @@ function TableContainer:GetMemberCount()
     end
     
     return count
+end
+
+function TableContainer:HasCheckedMembers()
+    for _, category in pairs(self.categories) do
+        for _, categoryRow in pairs(category) do
+            for _, charRow in ipairs(categoryRow.children) do
+                if charRow:IsChecked() then
+                    return true
+                end
+            end
+        end
+    end
+    
+    return false
 end
 
 function TableContainer:GetCheckedMembers()
@@ -357,8 +456,8 @@ function TableContainer:SetSize(width, height)
     
     if self.frame then
         self.frame:SetSize(width, height)
-        self.scrollFrame:SetSize(width - 20, height)
-        self.contentFrame:SetWidth(width - 20)
+        self.scrollFrame:SetSize(width - SCROLLBAR_INSET, height)
+        self.contentFrame:SetWidth(width - SCROLLBAR_INSET)
         self:RefreshLayout()
     end
 end
@@ -367,8 +466,8 @@ function TableContainer:SetWidth(width)
     self.width = width
     if self.frame then
         self.frame:SetWidth(width)
-        self.scrollFrame:SetWidth(width - 20)
-        self.contentFrame:SetWidth(width - 20)
+        self.scrollFrame:SetWidth(width - SCROLLBAR_INSET)
+        self.contentFrame:SetWidth(width - SCROLLBAR_INSET)
         self:RefreshLayout()
     end
 end

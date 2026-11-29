@@ -17,6 +17,8 @@ local Colors = {
     Accent = {r = 0.3, g = 0.3, b = 0.35, a = 0.8},
     AccentLight = {r = 0.5, g = 0.5, b = 0.6, a = 0.3},
     AccentDark = {r = 0.15, g = 0.15, b = 0.18, a = 1.0},
+    SectionHeader = {r = 0.2, g = 0.2, b = 0.26, a = 1.0},
+    Selected = {r = 1.0, g = 0.82, b = 0.0, a = 1.0},
     
     -- Text colors
     TextPrimary = {r = 0.95, g = 0.95, b = 1.0, a = 1.0},
@@ -81,9 +83,13 @@ local Dimensions = {
     PaddingMedium = 8,
     PaddingSmall = 4,
     
-    -- Row height
+    -- Row height (for the default font size, see GetMetrics)
     RowHeight = 28,
-    RowHeadingHeight = 32,
+    RowHeadingHeight = 22,
+    SectionHeaderHeight = 26,
+    RowControlHeight = 22,
+    RowCheckboxSize = 20,
+    RowIconSize = 16,
     
     -- Font sizes
     FontSizeSmall = 10,
@@ -168,6 +174,26 @@ local Backdrops = {
 }
 
 -- ============================================================================
+-- Font Dependent Metrics
+-- ============================================================================
+
+-- Row heights and the controls inside them grow and shrink one pixel per font size point,
+-- relative to the size the dimensions above were designed for.
+local function GetMetrics()
+    local fontSize = addon.FontManager and addon.FontManager:GetSize() or Dimensions.FontSizeNormal
+    local delta = fontSize - Dimensions.FontSizeNormal
+    
+    return {
+        row = Dimensions.RowHeight + delta,
+        heading = Dimensions.RowHeadingHeight + delta,
+        section = Dimensions.SectionHeaderHeight + delta,
+        control = Dimensions.RowControlHeight + delta,
+        checkbox = Dimensions.RowCheckboxSize + delta,
+        icon = Dimensions.RowIconSize + delta,
+    }
+end
+
+-- ============================================================================
 -- Apply Style Functions
 -- ============================================================================
 
@@ -215,6 +241,72 @@ local function ApplyButtonStyle(button, style)
     end
     
     return true
+end
+
+-- Flat EllesmereUI-style button: dark fill, 1px border, lighter fill on hover.
+-- style "danger" tints the hover state red (used for close buttons).
+local function CreateFlatButton(parent, name, width, height, text, style, fontObject)
+    local button = CreateFrame("Button", name, parent, "BackdropTemplate")
+    button:SetSize(width, height)
+    button:EnableMouse(true)
+    
+    local normal = {bg = Colors.AccentDark, border = Colors.Border, text = Colors.TextPrimary}
+    local hover = style == "danger"
+        and {bg = {r = 0.55, g = 0.15, b = 0.15, a = 1.0}, border = Colors.Error}
+        or {bg = {r = 0.25, g = 0.25, b = 0.3, a = 1.0}, border = Colors.BorderLight}
+    local active = {bg = {r = 0.75, g = 0.6, b = 0.0, a = 1.0}, border = Colors.Selected, text = {r = 0.08, g = 0.08, b = 0.1, a = 1.0}}
+    local activeHover = {bg = {r = 0.9, g = 0.72, b = 0.05, a = 1.0}, border = Colors.Selected}
+    local isHighlighted = false
+    
+    local function Paint(colors)
+        button:SetBackdropColor(colors.bg.r, colors.bg.g, colors.bg.b, colors.bg.a)
+        button:SetBackdropBorderColor(colors.border.r, colors.border.g, colors.border.b, colors.border.a)
+    end
+    
+    local function PaintText()
+        local color = button:IsEnabled() and (isHighlighted and active.text or normal.text) or Colors.TextDisabled
+        button.label:SetTextColor(color.r, color.g, color.b, color.a)
+    end
+    
+    button:SetBackdrop(Backdrops.Button)
+    Paint(normal)
+    
+    local label = button:CreateFontString(nil, "OVERLAY", fontObject or "SDIT_FontSmall")
+    label:SetPoint("CENTER", button, "CENTER", 0, 0)
+    label:SetText(text or "")
+    button:SetFontString(label)
+    button.label = label
+    PaintText()
+    
+    -- Yellow call-to-action state (e.g. invite button while members are selected); grey otherwise
+    function button:SetHighlighted(highlighted)
+        isHighlighted = highlighted and true or false
+        Paint(isHighlighted and active or normal)
+        PaintText()
+    end
+    
+    function button:IsHighlighted()
+        return isHighlighted
+    end
+    
+    button:SetScript("OnEnter", function(self)
+        if self:IsEnabled() then
+            Paint(isHighlighted and activeHover or hover)
+        end
+    end)
+    button:SetScript("OnLeave", function()
+        Paint(isHighlighted and active or normal)
+    end)
+    button:SetScript("OnMouseDown", function(self)
+        label:SetPoint("CENTER", self, "CENTER", 0, -1)
+    end)
+    button:SetScript("OnMouseUp", function(self)
+        label:SetPoint("CENTER", self, "CENTER", 0, 0)
+    end)
+    button:SetScript("OnDisable", PaintText)
+    button:SetScript("OnEnable", PaintText)
+    
+    return button
 end
 
 local function ApplyTextStyle(textObject, style)
@@ -291,9 +383,11 @@ addon.Styles = {
     Backdrops = Backdrops,
     
     -- Apply functions
+    GetMetrics = GetMetrics,
     ApplyWindowStyle = ApplyWindowStyle,
     ApplyHeaderStyle = ApplyHeaderStyle,
     ApplyButtonStyle = ApplyButtonStyle,
+    CreateFlatButton = CreateFlatButton,
     ApplyTextStyle = ApplyTextStyle,
     ApplyRoleColor = ApplyRoleColor,
     ApplyStatusColor = ApplyStatusColor,

@@ -63,13 +63,21 @@ end
 local function CreateWoWEventFrame()
     local frame = CreateFrame("Frame")
     
-    frame:RegisterEvent("ADDON_LOADED")
-    frame:RegisterEvent("PLAYER_LOGIN")
-    frame:RegisterEvent("GROUP_ROSTER_UPDATE")
-    frame:RegisterEvent("PARTY_MEMBERS_CHANGED")
-    frame:RegisterEvent("RAID_ROSTER_UPDATE")
-    frame:RegisterEvent("GUILD_ROSTER_UPDATE")
-    frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+    -- Not every client version knows every event (e.g. GROUP_ROSTER_UPDATE vs.
+    -- legacy PARTY_MEMBERS_CHANGED), so registration must not raise errors.
+    local function SafeRegister(eventName)
+        local ok = pcall(frame.RegisterEvent, frame, eventName)
+        if not ok then
+            addon.log.debug("WoW event not available on this client: %s", eventName)
+        end
+    end
+    
+    SafeRegister("ADDON_LOADED")
+    SafeRegister("PLAYER_LOGIN")
+    SafeRegister("GROUP_ROSTER_UPDATE")
+    SafeRegister("RAID_ROSTER_UPDATE")
+    SafeRegister("GUILD_ROSTER_UPDATE")
+    SafeRegister("PLAYER_ENTERING_WORLD")
     
     frame:SetScript("OnEvent", function(self, event, ...)
         addon.log.debug("WoW Event: %s", event)

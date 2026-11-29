@@ -66,6 +66,7 @@ function widgetMethods:GetScript(scriptType) return self.scripts[scriptType] end
 function widgetMethods:SetText(text) self.text = text end
 function widgetMethods:GetText() return self.text end
 function widgetMethods:SetTextColor(r, g, b, a) self.color = { r, g, b, a } end
+function widgetMethods:SetTexture(path) self.texture = path end
 
 -- Modern clients only provide the backdrop API on frames created with BackdropTemplate.
 function widgetMethods:SetBackdrop(backdrop)

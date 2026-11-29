@@ -202,10 +202,10 @@ function MemberSelectionManager:UpdateDropdownOptions(memberData)
     -- Update dropdown
     dropdown:SetOptions(options)
     
-    -- Restore previous selection if still valid
+    -- Restore previous selection if still valid; keep showing it while the character is offline
     local previousSelection = self:GetMemberSelection(memberData)
-    if previousSelection then
-        dropdown:SetSelectedByName(previousSelection)
+    if previousSelection and not dropdown:SetSelectedByName(previousSelection) then
+        dropdown.buttonText:SetText(previousSelection)
     end
     
     addon.log.debug("Dropdown options updated for member")

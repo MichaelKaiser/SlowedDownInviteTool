@@ -258,6 +258,25 @@ TestRunner:Describe("Dropdown", function(it, suite)
         AssertEqual(dropdown.menuItems[2].text, "Char1 (60 Warrior)")
     end)
 
+    it("refreshes through onBeforeOpen and reuses the menu frames", function()
+        local dropdown = NewDropdown()
+        dropdown.onBeforeOpen = function()
+            dropdown:SetOptions({ { name = "Fresh", displayName = "Fresh" } })
+        end
+
+        dropdown:Open()
+        local menuFrame = dropdown.menuFrame
+        local firstItemFrame = dropdown.menuItems[1].frame
+        AssertEqual(#dropdown.menuItems, 2)
+        AssertEqual(dropdown.menuItems[2].text, "Fresh")
+
+        dropdown:Close()
+        dropdown:Open()
+        AssertTrue(dropdown.menuFrame == menuFrame)
+        AssertTrue(dropdown.menuItems[1].frame == firstItemFrame)
+        AssertEqual(#dropdown.menuItems, 2)
+    end)
+
     it("clears the selection when the empty choice is clicked", function()
         local dropdown = NewDropdown({ { name = "Char1", displayName = "Char1" } })
         dropdown:CreateMenu()
