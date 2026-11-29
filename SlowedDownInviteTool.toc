@@ -25,6 +25,7 @@ src/utils/performance.lua
 src/utils/schemas.lua
 src/utils/guild_api.lua
 src/utils/party_group_api.lua
+src/utils/localization_helper.lua
 
 src/core/addon.lua
 src/core/events.lua

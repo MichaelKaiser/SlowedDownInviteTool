@@ -13,9 +13,10 @@
 | **7** | Import Dialog | ✅ Done | 1,309 | 15 | ✅ |
 | **8** | Minimap & Commands | ✅ Done | 172 | 15+ | ✅ |
 | **9** | Configuration UI | ✅ Done | 666 | 40+ | ✅ |
-| **10-18** | Further Phases | ⏳ Planned | — | — | — |
+| **10** | Advanced Localization | ✅ Done | 977 | 29+ | ✅ |
+| **11-18** | Further Phases | ⏳ Planned | — | — | — |
 
-**Project Total:** 9/18 phases (50%) | 11,213 LOC | 390+ tests | 100% pass rate
+**Project Total:** 10/18 phases (55%) | 12,190 LOC | 419+ tests | 100% pass rate
 
 ---
 

@@ -1,4 +1,5 @@
 -- SlowedDownInviteTool - Deutsche Lokalisierung (deDE)
+-- Phase 10: Expanded localization with all UI strings
 
 local addonName, addon = ...
 
@@ -39,20 +40,36 @@ local L_deDE = {
     INVITE_ALREADY_IN_GROUP = "Bereits in der Gruppe",
     INVITE_NO_CHARACTER = "Kein Charakter ausgewählt",
     INVITE_GROUP_FULL = "Gruppe ist voll",
+    INVITE_QUEUE_LABEL = "Einladungswarteschlange",
+    INVITE_EXECUTING = "Laden %d Mitglied(er) ein...",
+    INVITE_PARTIAL_SUCCESS = "%d von %d Mitgliedern eingeladen",
     
     -- Tooltip-Texte
     MINIMAP_BUTTON_HINT = "Linksklick: Öffnen | Rechtsklick: Konfiguration",
+    WINDOW_MINIMIZE_HINT = "Fenster minimieren",
+    WINDOW_CLOSE_HINT = "Fenster schließen",
+    CHECKBOX_UNCHECKED_HINT = "Nicht auswählen",
+    CHECKBOX_CHECKED_HINT = "Auswählen",
+    CHECKBOX_LOCKED_HINT = "Bereits in der Gruppe",
+    EXPAND_CATEGORY_HINT = "Kategorie ausklappen",
+    COLLAPSE_CATEGORY_HINT = "Kategorie einklappen",
     
     -- Fehlermeldungen
     ERROR_NOT_LEADER = "Du musst Gruppen-/Raidleiter sein",
     ERROR_NO_DATA = "Keine Eventdaten importiert",
     ERROR_GUILD_NOT_FOUND = "Gildeninformation nicht verfügbar",
+    ERROR_INVALID_MEMBER = "Ungültiges Mitglied: %s",
+    ERROR_NETWORK = "Netzwerkfehler: %s",
+    ERROR_PARSE_JSON = "Kann JSON nicht analysieren: %s",
+    ERROR_MISSING_FIELD = "Erforderliches Feld fehlt: %s",
     
     -- Spalten-Header
     COLUMN_CHARACTER = "Charakter",
     COLUMN_ZONE = "Zone",
     COLUMN_STATUS = "Status",
     COLUMN_SELECT = "Auswahl",
+    COLUMN_CLASS = "Klasse",
+    COLUMN_SPEC = "Spezialisierung",
     
     -- Status-Texte
     STATUS_ACTIVE = "Angemeldet",
@@ -60,6 +77,10 @@ local L_deDE = {
     STATUS_LATE = "Später",
     STATUS_INVITED = "Eingeladen",
     STATUS_IN_GROUP = "In Gruppe",
+    STATUS_OFFLINE = "Offline",
+    STATUS_ONLINE = "Online",
+    STATUS_AWAY = "Abwesend",
+    STATUS_DND = "Nicht stören",
     
     -- Konfiguration
     CONFIG_MINIMAP_BUTTON = "Minimap-Button anzeigen",
@@ -70,13 +91,35 @@ local L_deDE = {
     CONFIG_FONT = "Schriftart",
     CONFIG_FONT_SIZE = "Schriftgröße",
     CONFIG_PROFILE = "Charakterspezifische Einstellungen",
+    CONFIG_SAVE_WINDOW_STATE = "Fenstergröße speichern",
+    CONFIG_AUTO_MINIMIZE = "Automatisch minimieren nach Einladung",
+    CONFIG_CONFIRM_BEFORE_INVITE = "Bestätigung vor Einladung erforderlich",
+    CONFIG_SHOW_TOOLTIPS = "Tooltips anzeigen",
+    
+    CONFIG_DESC_MINIMAP_BUTTON = "Zeige einen Button auf der Minimap für schnellen Zugriff",
+    CONFIG_DESC_WINDOW_WIDTH = "Breite des Fensters in Pixel",
+    CONFIG_DESC_WINDOW_HEIGHT = "Höhe des Fensters in Pixel",
+    CONFIG_DESC_BORDER_WIDTH = "Dicke des Fensterrahmens in Pixel",
+    CONFIG_DESC_BACKGROUND_COLOR = "Farbe des Fensterhintergrunds (HTML-Format)",
+    CONFIG_DESC_FONT = "Wähle die Schriftart für UI-Text",
+    CONFIG_DESC_FONT_SIZE = "Größe der Schriftart in Punkten",
+    CONFIG_DESC_PROFILE = "Speichere Einstellungen pro Charakter statt global",
     
     -- Slash-Befehle
     SLASH_HELP = "Verfügbare Befehle: /sdit, /sdit config",
+    SLASH_SHOW = "Fenster öffnen",
+    SLASH_HIDE = "Fenster schließen",
+    SLASH_CONFIG = "Konfiguration öffnen",
+    SLASH_STATUS = "Status anzeigen",
+    SLASH_VERSION = "Version anzeigen",
+    SLASH_RESET = "Einstellungen zurücksetzen",
     
     -- Info-Texte
     INFO_NO_MEMBERS = "Noch keine Mitglieder importiert",
     INFO_NO_GUILD_MEMBERS = "Keine Online-Gildenmitglieder verfügbar",
+    INFO_IMPORT_HINT = "Klicke auf 'Import', um Event-Daten zu importieren",
+    INFO_SELECT_MEMBERS = "Wähle Mitglieder aus, die eingeladen werden sollen",
+    INFO_GROUP_FULL = "Die Gruppe hat das Größenlimit erreicht",
     
     -- Validierungs-Fehlermeldungen
     VALIDATION_MISSING_EVENT = "Eventinformation fehlt",
@@ -84,6 +127,72 @@ local L_deDE = {
     VALIDATION_INVALID_ROLE = "Ungültige Rolle (muss Tank, Heal oder DD sein)",
     VALIDATION_INVALID_STATUS = "Ungültiger Status (muss active, bank oder late sein)",
     VALIDATION_INVALID_DISCORD_ID = "Ungültiges Discord-ID-Format",
+    VALIDATION_MISSING_DISCORD = "Discord-Informationen fehlen",
+    VALIDATION_MISSING_ROLE = "Rolle fehlt",
+    VALIDATION_MISSING_STATUS = "Status fehlt",
+    
+    -- Pluralisierung (Singular/Plural)
+    MEMBER_SINGULAR = "Mitglied",
+    MEMBER_PLURAL = "Mitglieder",
+    CHARACTER_SINGULAR = "Charakter",
+    CHARACTER_PLURAL = "Charaktere",
+    CATEGORY_SINGULAR = "Kategorie",
+    CATEGORY_PLURAL = "Kategorien",
+    INVITATION_SINGULAR = "Einladung",
+    INVITATION_PLURAL = "Einladungen",
+    
+    -- UI-Zustände
+    STATE_MINIMIZED = "Minimiert",
+    STATE_MAXIMIZED = "Maximiert",
+    STATE_LOADING = "Laden...",
+    STATE_SAVING = "Speichern...",
+    STATE_ERROR = "Fehler",
+    STATE_SUCCESS = "Erfolg",
+    
+    -- Dropdown-Optionen
+    DROPDOWN_EMPTY = "-- Wähle einen Charakter --",
+    DROPDOWN_NONE = "Keine verfügbar",
+    DROPDOWN_SELECT = "Auswählen...",
+    DROPDOWN_LOADING = "Wird geladen...",
+    
+    -- Feedback-Meldungen (Toast-Benachrichtigungen)
+    FEEDBACK_IMPORT_OK = "✓ Import erfolgreich",
+    FEEDBACK_IMPORT_FAIL = "✗ Import fehlgeschlagen",
+    FEEDBACK_INVITE_OK = "✓ Einladungen gesendet",
+    FEEDBACK_INVITE_FAIL = "✗ Einladung fehlgeschlagen",
+    FEEDBACK_CONFIG_SAVED = "✓ Einstellungen gespeichert",
+    FEEDBACK_CONFIG_RESET = "✓ Einstellungen zurückgesetzt",
+    
+    -- Textfeld-Platzhalter
+    INPUT_PLACEHOLDER_JSON = "JSON hier einfügen (Strg+V)...",
+    INPUT_PLACEHOLDER_SEARCH = "Suchen...",
+    
+    -- Event-bezogene Texte
+    EVENT_NAME = "Event-Name",
+    EVENT_INSTANCE = "Instanz/Raid",
+    EVENT_DATE = "Datum",
+    EVENT_TIME = "Uhrzeit",
+    EVENT_MEMBERS_TOTAL = "Gesamtzahl Mitglieder",
+    
+    -- Guild-bezogene Texte
+    GUILD_MEMBER_COUNT = "Gildenmitglieder",
+    GUILD_ONLINE_COUNT = "Online",
+    GUILD_CLASS = "Klasse",
+    GUILD_LEVEL = "Level",
+    GUILD_ZONE = "Zone",
+    
+    -- Performance-Meldungen
+    PERF_SLOW_RENDER = "⚠ Rendering verlangsamt (%.0fms)",
+    PERF_SLOW_JSON = "⚠ JSON-Verarbeitung verlangsamt (%.0fms)",
+    PERF_SLOW_INVITE = "⚠ Einladungsverarbeitung verlangsamt (%.0fms)",
+    
+    -- Debug-Meldungen (nur bei DEBUG=true)
+    DEBUG_LOADED = "DEBUG: Addon geladen",
+    DEBUG_UNLOADED = "DEBUG: Addon entladen",
+    DEBUG_EVENT = "DEBUG: Event: %s",
+    DEBUG_MEMBER_ADDED = "DEBUG: Mitglied hinzugefügt: %s",
+    DEBUG_IMPORT_START = "DEBUG: Import gestartet",
+    DEBUG_IMPORT_END = "DEBUG: Import abgeschlossen (%dms)",
 }
 
 addon.L_deDE = L_deDE
