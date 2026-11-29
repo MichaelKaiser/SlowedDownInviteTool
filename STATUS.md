@@ -10,9 +10,11 @@
 | **4** | Table System | ✅ Done | 1,085 | 25+ | ✅ |
 | **5** | Character Selection | ✅ Done | 1,064 | 32+ | ✅ |
 | **6** | Checkboxes & Invite | ✅ Done | 1,467 | 44 | ✅ |
-| **7-18** | Further Phases | ⏳ Planned | — | — | — |
+| **7** | Import Dialog | ✅ Done | 1,309 | 15 | ✅ |
+| **8** | Minimap & Commands | ✅ Done | 172 | 15+ | ✅ |
+| **9-18** | Further Phases | ⏳ Planned | — | — | — |
 
-**Project Total:** 6/18 phases (33%) | 9,356 LOC | 319+ tests | 100% pass rate
+**Project Total:** 8/18 phases (44%) | 10,547 LOC | 350+ tests | 100% pass rate
 
 ---
 
