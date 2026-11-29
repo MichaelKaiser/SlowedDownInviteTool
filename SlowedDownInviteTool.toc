@@ -13,6 +13,7 @@ libs/LibAceConfig-3.0/LibAceConfig-3.0.lua
 libs/LibAceGUI-3.0/LibAceGUI-3.0.lua
 
 # Core Addon
+src/core/namespace.lua
 src/locales/locale.lua
 src/locales/enUS.lua
 src/locales/deDE.lua

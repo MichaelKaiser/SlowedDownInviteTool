@@ -10,11 +10,12 @@ local addonName, addon = ...
 local MemberSelectionManager = {}
 MemberSelectionManager.__index = MemberSelectionManager
 
-function MemberSelectionManager:new()
+function MemberSelectionManager:new(groupAPI)
     local self = setmetatable({}, MemberSelectionManager)
     
-    -- Guild API reference
+    -- Guild / group API references
     self.guildAPI = addon.GuildMemberAPI:new()
+    self.groupAPI = groupAPI or (addon.PartyGroupAPI and addon.PartyGroupAPI:new())
     
     -- Tracking
     self.memberSelections = {}  -- {memberData → selectedCharName}
@@ -124,15 +125,24 @@ function MemberSelectionManager:GenerateDropdownOptions(memberData, excludeAlrea
         return {}
     end
     
-    -- Get online guild members
+    -- Get online guild members that are not already in the group
     local onlineMembers = self.guildAPI:GetOnlineMembers()
+    
+    if self.groupAPI then
+        self.groupAPI:_UpdateGroupStatus()
+    end
     
     local options = {}
     
     for _, member in ipairs(onlineMembers) do
         -- Skip if already selected by another member (conflict detection)
         local shouldSkip = false
-        if excludeAlreadySelected and self:IsCharacterAlreadySelected(member.name) then
+        
+        if self.groupAPI and self.groupAPI:IsCharacterInGroup(member.name) then
+            shouldSkip = true
+        end
+        
+        if not shouldSkip and excludeAlreadySelected and self:IsCharacterAlreadySelected(member.name) then
             local alreadyBy = self.selectedCharacters[member.name]
             -- Only skip if it's not the current member
             if alreadyBy ~= memberData then
@@ -144,8 +154,8 @@ function MemberSelectionManager:GenerateDropdownOptions(memberData, excludeAlrea
             -- Build display text with level and class
             local displayText = string.format("%s (%d %s)", 
                 member.name, 
-                member.level, 
-                member.class)
+                member.level or 0, 
+                member.className or member.class or "")
             
             table.insert(options, {
                 name = member.name,
@@ -277,14 +287,20 @@ function MemberSelectionManager:GetSelectedMembers()
 end
 
 function MemberSelectionManager:GetSelectionCount()
-    return addon.table_utils.Count(self.memberSelections)
+    local count = 0
+    
+    for _ in pairs(self.memberSelections) do
+        count = count + 1
+    end
+    
+    return count
 end
 
-function MemberSelectionManager:GetUnselectedMembers()
+function MemberSelectionManager:GetUnselectedMembers(memberList)
     local unselected = {}
     
-    for memberData, characterName in pairs(self.memberSelections) do
-        if not characterName then
+    for _, memberData in ipairs(memberList or {}) do
+        if not self.memberSelections[memberData] then
             table.insert(unselected, memberData)
         end
     end

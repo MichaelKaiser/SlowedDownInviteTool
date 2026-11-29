@@ -62,7 +62,7 @@ function FeedbackDisplay:AddMessage(messageType, text)
     end
     
     -- Create message frame
-    local messageFrame = CreateFrame("Frame", nil, self.container)
+    local messageFrame = CreateFrame("Frame", nil, self.container, "BackdropTemplate")
     messageFrame:SetSize(280, self.messageHeight)
     messageFrame:SetPoint("TOPLEFT", self.container, "TOPLEFT", 0, -((#self.messages) * (self.messageHeight + self.messagePadding)))
     

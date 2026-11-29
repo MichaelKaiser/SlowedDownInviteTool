@@ -10,12 +10,12 @@ local addonName, addon = ...
 local InviteSystem = {}
 InviteSystem.__index = InviteSystem
 
-function InviteSystem:new()
+function InviteSystem:new(partyGroupAPI, memberSelection)
     local self = setmetatable({}, InviteSystem)
     
-    -- APIs
-    self.partyGroupAPI = addon.PartyGroupAPI:new()
-    self.memberSelection = addon.MemberSelectionManager
+    -- APIs (instances; pass shared ones to keep selections/group state in sync with the UI)
+    self.partyGroupAPI = partyGroupAPI or addon.PartyGroupAPI:new()
+    self.memberSelection = memberSelection or addon.MemberSelectionManager:new(self.partyGroupAPI)
     
     -- Tracking
     self.inviteQueue = {}  -- Queue of pending invites
@@ -112,8 +112,11 @@ function InviteSystem:ValidateInvites()
         return false, "empty_queue"
     end
     
+    self.partyGroupAPI:RefreshGroupStatus()
+    
     local validated = {}
     local invalid = {}
+    local freeSlots = self.partyGroupAPI:GetFreeSlots()
     
     for _, invite in ipairs(self.inviteQueue) do
         local charName = invite.characterName
@@ -124,13 +127,14 @@ function InviteSystem:ValidateInvites()
                 name = charName,
                 reason = "already_in_group"
             })
-        -- Check if group has space
-        elseif not self.partyGroupAPI:CanAddMore() then
+        -- Check if group has space left for this invite
+        elseif freeSlots <= 0 then
             table.insert(invalid, {
                 name = charName,
                 reason = "group_full"
             })
         else
+            freeSlots = freeSlots - 1
             table.insert(validated, invite)
         end
     end
@@ -153,8 +157,14 @@ function InviteSystem:ExecuteInvites()
     -- Validate first
     local validated, invalid = self:ValidateInvites()
     
-    if not validated or #validated == 0 then
+    if not validated then
+        addon.log.warn("No invites to execute")
+        return false, invalid
+    end
+    
+    if #validated == 0 then
         addon.log.warn("No valid invites to execute")
+        self:_GenerateFeedback(self.inviteResults, invalid)
         return false, "validation_failed", invalid
     end
     

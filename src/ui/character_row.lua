@@ -38,7 +38,7 @@ end
 
 function CharacterRow:CreateFrame(yOffset)
     -- Create main frame for character row
-    self.frame = CreateFrame("Frame", nil, self.parent)
+    self.frame = CreateFrame("Frame", nil, self.parent, "BackdropTemplate")
     self.frame:SetSize(self.parent:GetWidth(), self.height)
     self.frame:SetPoint("TOPLEFT", self.parent, "TOPLEFT", 0, yOffset)
     self.frame:EnableMouse(true)
@@ -136,9 +136,9 @@ function CharacterRow:CreateCheckBox()
     )
     
     self.checkBox:SetBorderColor(
-        addon.Styles.Colors.BorderDefault.r,
-        addon.Styles.Colors.BorderDefault.g,
-        addon.Styles.Colors.BorderDefault.b
+        addon.Styles.Colors.Border.r,
+        addon.Styles.Colors.Border.g,
+        addon.Styles.Colors.Border.b
     )
     
     -- Callback
@@ -152,17 +152,25 @@ function CharacterRow:CreateCheckBox()
         addon.log.debug("Character row checkbox toggled: %s = %s", 
             self:GetDisplayName(), tostring(self.isChecked))
     end
+    
+    self:UpdateCheckBoxAppearance()
 end
 
 function CharacterRow:UpdateCheckBoxAppearance()
+    if not self.checkBox then
+        return
+    end
+    
     if self.isInGroup then
         -- Green checkmark for already in group (not clickable)
         self.checkBox:SetAlreadyInGroup()
     elseif self.isChecked then
-        -- Normal checkmark
+        -- Normal checkmark (re-enable after having been marked as in group)
+        self.checkBox.enabled = true
         self.checkBox:SetState(addon.Checkbox.STATE_CHECKED)
     else
         -- Empty checkbox
+        self.checkBox.enabled = true
         self.checkBox:SetState(addon.Checkbox.STATE_UNCHECKED)
     end
 end

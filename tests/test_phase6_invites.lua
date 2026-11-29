@@ -1,428 +1,657 @@
--- SlowedDownInviteTool - Phase 6 Unit Tests
--- Testing: Checkbox, PartyGroupAPI, InviteSystem, FeedbackDisplay
+-- SlowedDownInviteTool - Phase 6 Tests
+-- Checkbox, PartyGroupAPI, InviteSystem, FeedbackDisplay
 
-local addonName = "SlowedDownInviteTool"
-local addon = {
-    log = { debug = function() end, warn = function() end, error = function() end },
-    table_utils = {
-        Count = function(t)
-            local count = 0
-            for _ in pairs(t) do count = count + 1 end
-            return count
+local helpers = require("tests.phase56_helpers")
+local framework = require("tests.test_framework")
+
+local addon = helpers.addon
+local TestRunner = framework.TestRunner
+local AssertEqual = framework.AssertEqual
+local AssertNil = framework.AssertNil
+local AssertNotNil = framework.AssertNotNil
+local AssertTrue = framework.AssertTrue
+local AssertFalse = framework.AssertFalse
+
+local function Names(list)
+    return table.concat(list, ",")
+end
+
+local function FailedNames(failed)
+    local names = {}
+    for _, entry in ipairs(failed) do
+        table.insert(names, entry.name .. ":" .. entry.reason)
+    end
+    return table.concat(names, ",")
+end
+
+-- ============================================================================
+-- Checkbox
+-- ============================================================================
+
+TestRunner:Describe("Checkbox", function(it, suite)
+    suite.beforeEach = helpers.reset
+
+    local Checkbox
+    local function NewCheckbox()
+        Checkbox = addon.Checkbox
+        return Checkbox:new(CreateFrame("Frame"), 0, 0, 20)
+    end
+
+    it("is checked by default", function()
+        local checkbox = NewCheckbox()
+
+        AssertNotNil(checkbox.frame)
+        AssertEqual(checkbox:GetState(), Checkbox.STATE_CHECKED)
+        AssertTrue(checkbox:IsChecked())
+        AssertEqual(checkbox.checkmark:GetText(), "✓")
+    end)
+
+    it("toggles between checked and unchecked", function()
+        local checkbox = NewCheckbox()
+
+        checkbox:Toggle()
+        AssertEqual(checkbox:GetState(), Checkbox.STATE_UNCHECKED)
+        AssertEqual(checkbox.checkmark:GetText(), "")
+
+        checkbox:Toggle()
+        AssertEqual(checkbox:GetState(), Checkbox.STATE_CHECKED)
+    end)
+
+    it("sets the state directly and rejects invalid states", function()
+        local checkbox = NewCheckbox()
+
+        AssertTrue(checkbox:SetState(Checkbox.STATE_CHECKED_NOCLICK))
+        AssertEqual(checkbox:GetState(), Checkbox.STATE_CHECKED_NOCLICK)
+        AssertFalse(checkbox:SetState(Checkbox.STATE_CHECKED_NOCLICK), "Unchanged state reports no change")
+        AssertFalse(checkbox:SetState(7))
+        AssertFalse(checkbox:SetState(nil))
+        AssertEqual(checkbox:GetState(), Checkbox.STATE_CHECKED_NOCLICK)
+    end)
+
+    it("reflects SetChecked in IsChecked", function()
+        local checkbox = NewCheckbox()
+
+        checkbox:SetChecked(false)
+        AssertFalse(checkbox:IsChecked())
+
+        checkbox:SetChecked(true)
+        AssertTrue(checkbox:IsChecked())
+    end)
+
+    it("fires the callback when clicked", function()
+        local checkbox = NewCheckbox()
+        local reported
+
+        checkbox.onStateChanged = function(state) reported = state end
+        checkbox.frame.scripts.OnClick()
+
+        AssertEqual(reported, Checkbox.STATE_UNCHECKED)
+        AssertFalse(checkbox:IsChecked())
+    end)
+
+    it("shows a green non-clickable check for members already in the group", function()
+        local checkbox = NewCheckbox()
+        local clicked = false
+        checkbox.onStateChanged = function() clicked = true end
+
+        checkbox:SetAlreadyInGroup()
+        checkbox.frame.scripts.OnClick()
+        checkbox:Toggle()
+
+        AssertEqual(checkbox:GetState(), Checkbox.STATE_CHECKED_NOCLICK)
+        AssertFalse(checkbox.enabled)
+        AssertFalse(checkbox.frame.mouseEnabled, "Mouse input must be disabled")
+        AssertFalse(clicked, "Click must be ignored")
+        AssertFalse(checkbox:IsChecked(), "In-group members are not invite candidates")
+        AssertEqual(checkbox.checkmark:GetText(), "✓")
+        AssertEqual(checkbox.checkmark.textColor[2], 1.0)
+        AssertEqual(checkbox.checkmark.textColor[1], checkbox.alreadyInGroupColor[1])
+    end)
+
+    it("keeps the green border when the mouse leaves an in-group checkbox", function()
+        local checkbox = NewCheckbox()
+        checkbox:SetAlreadyInGroup()
+
+        checkbox.frame.scripts.OnLeave()
+
+        AssertEqual(checkbox.frame.borderColor[1], checkbox.alreadyInGroupColor[1])
+        AssertEqual(checkbox.frame.borderColor[2], checkbox.alreadyInGroupColor[2])
+    end)
+
+    it("becomes clickable again when the member left the group", function()
+        local checkbox = NewCheckbox()
+        checkbox:SetAlreadyInGroup()
+
+        checkbox:SetState(Checkbox.STATE_CHECKED)
+        checkbox.frame.scripts.OnClick()
+
+        AssertTrue(checkbox.enabled)
+        AssertTrue(checkbox.frame.mouseEnabled)
+        AssertEqual(checkbox:GetState(), Checkbox.STATE_UNCHECKED)
+        AssertEqual(checkbox.frame.borderColor[1], checkbox.borderColor[1], "Border is reset to the normal color")
+    end)
+end)
+
+-- ============================================================================
+-- PartyGroupAPI
+-- ============================================================================
+
+TestRunner:Describe("PartyGroupAPI", function(it, suite)
+    suite.beforeEach = helpers.reset
+
+    it("starts outside of any group", function()
+        local api = addon.PartyGroupAPI:new()
+
+        AssertFalse(api:IsInRaid())
+        AssertFalse(api:IsInParty())
+        AssertEqual(api:GetGroupSize(), 0)
+        AssertEqual(api:GetMaxGroupSize(), 10)
+        AssertTrue(api:CanAddMore())
+        AssertFalse(api:IsCharacterInGroup("TestChar"))
+    end)
+
+    it("detects party members", function()
+        helpers.setGroup({ "Alice", "Bob" }, false)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertTrue(api:IsInParty())
+        AssertEqual(api:GetGroupSize(), 3)
+        AssertTrue(api:IsCharacterInGroup("Alice"))
+        AssertTrue(api:IsCharacterInGroup("Bob"))
+        AssertTrue(api:IsCharacterInGroup("TestPlayer"))
+        AssertFalse(api:IsCharacterInGroup("Carol"))
+        AssertEqual(#api:GetGroupMembers(), 3)
+    end)
+
+    it("detects raid members and strips realm names", function()
+        helpers.setGroup({ "Alice", "Bob" }, true)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertTrue(api:IsInRaid())
+        AssertFalse(api:IsInParty())
+        AssertEqual(api:GetGroupSize(), 3)
+        AssertTrue(api:IsCharacterInGroup("Alice"))
+        AssertNotNil(api:GetCharacterInGroup("Bob"))
+    end)
+
+    it("uses the instance size as raid limit when inside an instance", function()
+        helpers.setGroup({ "Alice" }, true)
+        helpers.instanceMaxPlayers = 40
+
+        AssertEqual(addon.PartyGroupAPI:new():GetMaxGroupSize(), 40)
+    end)
+
+    it("derives the raid limit from the member count outside of instances", function()
+        local others = {}
+        for i = 1, 14 do
+            others[i] = "Member" .. i
         end
-    },
-    Styles = {
-        Colors = {
-            TextPrimary = { r = 1, g = 1, b = 1, a = 1 },
-            TextSecondary = { r = 0.7, g = 0.7, b = 0.7, a = 1 },
-            BorderDefault = { r = 0.4, g = 0.4, b = 0.4, a = 1 },
-            Success = { r = 0.2, g = 1.0, b = 0.2, a = 1 }
-        },
-        Dimensions = {
-            RowHeight = 25
-        },
-        ApplyTextStyle = function() end
-    },
-    ui = {},
-    utils = {},
-    core = {}
-}
+        helpers.setGroup(others, true)
 
--- Mock WoW API
-_G.CreateFrame = function(type, name, parent, template)
-    local frame = {
-        children = {},
-        scripts = {},
-        size = { 100, 100 },
-        point = { "TOPLEFT", 0, 0 },
-        visible = true,
-        enabled = true,
-        SetSize = function(self, w, h) self.size = {w, h} end,
-        SetPoint = function(self, p, rel, relp, x, y) self.point = {p, rel, relp, x, y} end,
-        SetWidth = function(self, w) self.size[1] = w end,
-        SetHeight = function(self, h) self.size[2] = h end,
-        GetWidth = function(self) return self.size[1] end,
-        GetHeight = function(self) return self.size[2] end,
-        CreateFrame = function(self, t, n, p, temp) return CreateFrame(t, n, self, temp) end,
-        CreateFontString = function(self, n, l, temp)
-            local fs = { text = "", color = {1,1,1,1}, font = "default", size = 12, SetText = function(self, t) self.text = t end, SetFont = function(self, f, s, o) self.font = f; self.size = s end, SetPoint = function() end, SetJustifyH = function() end, SetJustifyV = function() end, SetNonSpaceWrap = function() end, SetWidth = function() end, SetTextColor = function(self, r,g,b,a) self.color = {r,g,b,a} end, SetShadowColor = function() end, SetShadowOffset = function() end, GetText = function(self) return self.text end }
-            return fs
-        end,
-        SetBackdrop = function() end,
-        SetBackdropColor = function() end,
-        SetBackdropBorderColor = function() end,
-        EnableMouse = function(self, e) self.enabled = e end,
-        Show = function(self) self.visible = true end,
-        Hide = function(self) self.visible = false end,
-        IsVisible = function(self) return self.visible end,
-        SetScript = function(self, event, fn) self.scripts[event] = fn end
-    }
-    if parent then
-        table.insert(parent.children, frame)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertEqual(api:GetMaxGroupSize(), 20)
+        AssertTrue(api:CanAddMore())
+    end)
+
+    it("invites a player and remembers the pending invite", function()
+        local api = addon.PartyGroupAPI:new()
+
+        local success, reason = api:InvitePlayer("Alice")
+
+        AssertTrue(success)
+        AssertNil(reason)
+        AssertEqual(Names(helpers.invited), "Alice")
+        AssertTrue(api:IsCharacterInvited("Alice"))
+    end)
+
+    it("invites into a raid", function()
+        helpers.setGroup({ "Alice" }, true)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertTrue(api:InvitePlayer("Bob"))
+        AssertEqual(Names(helpers.invited), "Bob")
+    end)
+
+    it("refuses empty names, members in the group and duplicate invites", function()
+        helpers.setGroup({ "Alice" }, false)
+        local api = addon.PartyGroupAPI:new()
+
+        local success, reason = api:InvitePlayer("")
+        AssertFalse(success)
+        AssertEqual(reason, "empty_name")
+
+        success, reason = api:InvitePlayer("Alice")
+        AssertFalse(success)
+        AssertEqual(reason, "already_in_group")
+
+        AssertTrue(api:InvitePlayer("Bob"))
+        success, reason = api:InvitePlayer("Bob")
+        AssertFalse(success)
+        AssertEqual(reason, "already_invited")
+        AssertEqual(#helpers.invited, 1)
+    end)
+
+    it("allows inviting again after the invite expired", function()
+        local api = addon.PartyGroupAPI:new()
+        api:InvitePlayer("Alice")
+
+        helpers.now = helpers.now + 61
+
+        AssertFalse(api:IsCharacterInvited("Alice"))
+        AssertTrue(api:InvitePlayer("Alice"))
+    end)
+
+    it("forgets pending invites once the player joined", function()
+        local api = addon.PartyGroupAPI:new()
+        api:InvitePlayer("Alice")
+
+        helpers.setGroup({ "Alice" }, false)
+        api:RefreshGroupStatus()
+
+        AssertFalse(api:IsCharacterInvited("Alice"))
+        AssertTrue(api:IsCharacterInGroup("Alice"))
+    end)
+
+    it("refuses invites when the group is full", function()
+        helpers.setGroup({ "A", "B", "C", "D", "E", "F", "G", "H", "I" }, true)
+        helpers.instanceMaxPlayers = 10
+        local api = addon.PartyGroupAPI:new()
+
+        AssertFalse(api:CanAddMore())
+        local success, reason = api:InvitePlayer("Alice")
+
+        AssertFalse(success)
+        AssertEqual(reason, "group_full")
+        AssertEqual(#helpers.invited, 0)
+    end)
+
+    it("counts pending invites against the free slots", function()
+        helpers.setGroup({ "A", "B", "C", "D", "E", "F", "G", "H" }, true)
+        helpers.instanceMaxPlayers = 10
+        local api = addon.PartyGroupAPI:new()
+
+        AssertEqual(api:GetFreeSlots(), 1)
+        AssertTrue(api:InvitePlayer("Alice"))
+        AssertEqual(api:GetFreeSlots(), 0)
+        local success, reason = api:InvitePlayer("Bob")
+
+        AssertFalse(success)
+        AssertEqual(reason, "group_full")
+    end)
+
+    it("invites multiple players and reports failures", function()
+        helpers.setGroup({ "Alice" }, false)
+        local api = addon.PartyGroupAPI:new()
+
+        local results = api:InviteMultiple({ "Alice", "Bob", "Carol" })
+
+        AssertEqual(Names(results.success), "Bob,Carol")
+        AssertEqual(FailedNames(results.failed), "Alice:already_in_group")
+        AssertEqual(#api:InviteMultiple({}).success, 0)
+    end)
+
+    it("converts a party to a raid", function()
+        helpers.setGroup({ "Alice" }, false)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertTrue(api:ConvertToRaid())
+
+        AssertEqual(helpers.convertedToRaid, 1)
+        AssertTrue(api:IsInRaid())
+        AssertFalse(api:ConvertToRaid(), "Already a raid")
+        AssertFalse(api:ConvertToParty(), "A raid cannot be turned into a party")
+    end)
+
+    it("falls back to the legacy invite function without C_PartyInfo", function()
+        local original = _G.C_PartyInfo
+        local legacyInvites = {}
+        _G.C_PartyInfo = nil
+        _G.InviteUnit = function(name) table.insert(legacyInvites, name) end
+
+        local api = addon.PartyGroupAPI:new()
+        local success = api:InvitePlayer("Alice")
+
+        _G.C_PartyInfo = original
+        _G.InviteUnit = nil
+        AssertTrue(success)
+        AssertEqual(Names(legacyInvites), "Alice")
+    end)
+
+    it("reports group changes to the callback on refresh", function()
+        local api = addon.PartyGroupAPI:new()
+        local reported
+
+        api.onGroupStatusChanged = function(isRaid, size) reported = { isRaid, size } end
+        AssertTrue(api:RefreshGroupStatus())
+        AssertNil(reported, "Nothing changed")
+
+        helpers.setGroup({ "Alice", "Bob" }, true)
+        api:RefreshGroupStatus()
+
+        AssertEqual(reported[1], true)
+        AssertEqual(reported[2], 3)
+    end)
+
+    it("calculates the available slots", function()
+        helpers.setGroup({ "Alice" }, false)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertEqual(api:GetAvailableSlots(), 8)
+        AssertTrue(api:CanInviteMore(8))
+        AssertFalse(api:CanInviteMore(9))
+    end)
+
+    it("only accepts raid difficulties of 10, 20 and 40", function()
+        helpers.setGroup({ "Alice" }, true)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertTrue(api:SetRaidDifficulty(20))
+        AssertFalse(api:SetRaidDifficulty(25))
+        AssertFalse(api:SetRaidDifficulty(nil))
+    end)
+end)
+
+-- ============================================================================
+-- InviteSystem
+-- ============================================================================
+
+TestRunner:Describe("InviteSystem", function(it, suite)
+    suite.beforeEach = helpers.reset
+
+    it("initializes with its own dependencies", function()
+        local system = addon.InviteSystem:new()
+
+        AssertNotNil(system.partyGroupAPI)
+        AssertNotNil(system.memberSelection.ResolveFinalCharacterName)
+        AssertNotNil(system.memberSelection.memberSelections, "Needs a manager instance, not the class")
+        AssertFalse(system:IsInviting())
+    end)
+
+    it("queues characters and rejects duplicates and empty names", function()
+        local system = addon.InviteSystem:new()
+
+        AssertTrue(system:QueueInvite("TestChar1"))
+        AssertTrue(system:QueueInvite("TestChar2"))
+        AssertFalse(system:QueueInvite("TestChar1"))
+        AssertFalse(system:QueueInvite(""))
+        AssertEqual(system:GetQueueSize(), 2)
+    end)
+
+    it("queues multiple characters", function()
+        local system = addon.InviteSystem:new()
+
+        AssertEqual(system:QueueMultiple({ "A", "B", "A" }), 2)
+        AssertFalse(system:QueueMultiple({}))
+    end)
+
+    it("clears the queue", function()
+        local system = addon.InviteSystem:new()
+        system:QueueMultiple({ "A", "B" })
+
+        system:ClearQueue()
+
+        AssertEqual(system:GetQueueSize(), 0)
+    end)
+
+    it("summarizes its status", function()
+        local system = addon.InviteSystem:new()
+        system:QueueInvite("TestChar1")
+
+        local summary = system:GetStatusSummary()
+
+        AssertEqual(summary.queued, 1)
+        AssertFalse(summary.isInviting)
+        AssertEqual(summary.lastSuccess, 0)
+        AssertEqual(summary.lastFailed, 0)
+    end)
+
+    it("starts without feedback messages", function()
+        AssertEqual(#addon.InviteSystem:new():GetFeedbackMessages(), 0)
+    end)
+
+    it("refuses to execute an empty queue", function()
+        local system = addon.InviteSystem:new()
+
+        local success, reason = system:ExecuteInvites()
+
+        AssertFalse(success)
+        AssertEqual(reason, "empty_queue")
+    end)
+
+    it("executes the queue, reports results and generates feedback", function()
+        local system = addon.InviteSystem:new()
+        local started, completed
+        system.onInviteStart = function(count) started = count end
+        system.onInviteComplete = function(results) completed = results end
+        system:QueueMultiple({ "Alice", "Bob" })
+
+        local success, results, invalid = system:ExecuteInvites()
+
+        AssertTrue(success)
+        AssertEqual(Names(results.success), "Alice,Bob")
+        AssertEqual(#invalid, 0)
+        AssertEqual(Names(helpers.invited), "Alice,Bob")
+        AssertEqual(started, 2)
+        AssertEqual(completed, results)
+        AssertEqual(system:GetSuccessCount(), 2)
+        AssertEqual(system:GetFailedCount(), 0)
+        AssertFalse(system:IsInviting())
+
+        local feedback = system:GetFeedbackMessages()
+        AssertEqual(#feedback, 2)
+        AssertEqual(feedback[1].type, "success")
+    end)
+
+    it("skips members that are already in the group and reports them", function()
+        helpers.setGroup({ "Alice" }, false)
+        local system = addon.InviteSystem:new()
+        system:QueueMultiple({ "Alice", "Bob" })
+
+        local success, results, invalid = system:ExecuteInvites()
+
+        AssertTrue(success)
+        AssertEqual(Names(helpers.invited), "Bob")
+        AssertEqual(invalid[1].name, "Alice")
+        AssertEqual(invalid[1].reason, "already_in_group")
+        local feedback = system:GetFeedbackMessages()
+        AssertEqual(feedback[#feedback].type, "warning")
+    end)
+
+    it("fails with feedback when nobody can be invited", function()
+        helpers.setGroup({ "Alice" }, false)
+        local system = addon.InviteSystem:new()
+        system:QueueInvite("Alice")
+
+        local success, reason, invalid = system:ExecuteInvites()
+
+        AssertFalse(success)
+        AssertEqual(reason, "validation_failed")
+        AssertEqual(#invalid, 1)
+        AssertEqual(#helpers.invited, 0)
+        AssertEqual(#system:GetFeedbackMessages(), 1)
+    end)
+
+    it("does not invite more players than there are free slots", function()
+        helpers.setGroup({ "A", "B", "C", "D", "E", "F", "G", "H" }, true)
+        helpers.instanceMaxPlayers = 10
+        local system = addon.InviteSystem:new()
+        system:QueueMultiple({ "Alice", "Bob", "Carol" })
+
+        local success, results, invalid = system:ExecuteInvites()
+
+        AssertTrue(success)
+        AssertEqual(Names(helpers.invited), "Alice")
+        AssertEqual(#invalid, 2)
+        AssertEqual(invalid[1].reason, "group_full")
+    end)
+
+    it("reports API failures as error feedback", function()
+        local system = addon.InviteSystem:new()
+        system:QueueInvite("Alice")
+        system.partyGroupAPI.invitedMembers.Alice = helpers.now
+
+        local success, results = system:ExecuteInvites()
+
+        AssertTrue(success)
+        AssertEqual(FailedNames(results.failed), "Alice:already_invited")
+        AssertEqual(system:GetFeedbackMessages()[1].type, "error")
+    end)
+
+    it("notifies the feedback callback", function()
+        local system = addon.InviteSystem:new()
+        local received
+        system.onInviteFeedback = function(messages) received = messages end
+        system:QueueInvite("Alice")
+
+        system:ExecuteInvites()
+
+        AssertEqual(#received, 1)
+    end)
+
+    it("returns false when there are no checked members", function()
+        local system = addon.InviteSystem:new()
+        local container = { GetCheckedMembers = function() return {} end }
+
+        local success, reason = system:QueueCheckedMembers(container)
+
+        AssertFalse(success)
+        AssertEqual(reason, "no_checked_members")
+        AssertFalse(system:QueueCheckedMembers(nil))
+    end)
+
+    it("queues checked members using the resolved character name", function()
+        local system = addon.InviteSystem:new()
+        local selected = { char = "Wrong", discord = { name = "Disc1" } }
+        local withChar = { char = "Bob", discord = { name = "Disc2" } }
+        local discordOnly = { discord = { name = "Disc3" } }
+        local unresolvable = {}
+        system.memberSelection:SetMemberSelection(selected, "Alice")
+        local container = {
+            GetCheckedMembers = function() return { selected, withChar, discordOnly, unresolvable } end,
+        }
+
+        local success, count = system:QueueCheckedMembers(container)
+
+        AssertTrue(success)
+        AssertEqual(count, 3)
+        AssertEqual(system.inviteQueue[1].characterName, "Alice")
+        AssertEqual(system.inviteQueue[2].characterName, "Bob")
+        AssertEqual(system.inviteQueue[3].characterName, "Disc3")
+    end)
+
+    it("shares the passed-in APIs", function()
+        local groupAPI = addon.PartyGroupAPI:new()
+        local manager = addon.MemberSelectionManager:new(groupAPI)
+        local system = addon.InviteSystem:new(groupAPI, manager)
+
+        AssertEqual(system.partyGroupAPI, groupAPI)
+        AssertEqual(system.memberSelection, manager)
+    end)
+end)
+
+-- ============================================================================
+-- FeedbackDisplay
+-- ============================================================================
+
+TestRunner:Describe("FeedbackDisplay", function(it, suite)
+    suite.beforeEach = helpers.reset
+
+    local function NewDisplay()
+        return addon.FeedbackDisplay:new(CreateFrame("Frame"))
     end
-    return frame
-end
 
-_G.GetNumGroupMembers = function() return 0 end
-_G.GetRaidRosterInfo = function() return nil end
-_G.GetNumPartyMembers = function() return 0 end
-_G.UnitName = function() return "TestPlayer" end
-_G.UnitGroupRolesAssigned = function() return "TANK" end
-_G.GetZoneText = function() return "Stormwind" end
-_G.GetInstanceInfo = function() return nil, nil, nil, nil, 10 end
-_G.IsInRaid = function() return false end
-_G.InviteToRaid = function() end
-_G.InviteUnit = function() end
-_G.ConvertToRaid = function() end
+    it("creates a container", function()
+        AssertNotNil(NewDisplay().container)
+    end)
 
--- ============================================================================
--- Test Framework
--- ============================================================================
+    it("adds messages", function()
+        local display = NewDisplay()
 
-local TestRunner = {}
-TestRunner.tests = {}
-TestRunner.passed = 0
-TestRunner.failed = 0
+        AssertTrue(display:AddMessage("success", "Test message"))
+        AssertFalse(display:AddMessage("success", ""))
+        AssertEqual(display:GetMessageCount(), 1)
+        AssertEqual(display:GetMessages()[1].text, "Test message")
+    end)
 
-function TestRunner:AddTest(name, testFn)
-    table.insert(self.tests, { name = name, fn = testFn })
-end
+    it("falls back to the warning style for unknown types", function()
+        local display = NewDisplay()
 
-function TestRunner:Run()
-    print("\n" .. string.rep("=", 70))
-    print("PHASE 6 UNIT TESTS - Checkboxes & Invite System")
-    print(string.rep("=", 70) .. "\n")
-    
-    for _, test in ipairs(self.tests) do
-        local success, err = xpcall(test.fn, debug.traceback)
-        
-        if success then
-            print("✓ " .. test.name)
-            self.passed = self.passed + 1
-        else
-            print("✗ " .. test.name)
-            print("  Error: " .. err)
-            self.failed = self.failed + 1
+        display:AddMessage("bogus", "Something")
+
+        AssertEqual(display:GetMessages()[1].type, "warning")
+    end)
+
+    it("displays a feedback list and replaces older messages", function()
+        local display = NewDisplay()
+        display:AddMessage("success", "old")
+
+        display:DisplayFeedback({
+            { type = "success", message = "✓ Character1 invited" },
+            { type = "error", message = "✗ Character2: Group full" },
+        })
+
+        AssertEqual(display:GetMessageCount(), 2)
+        AssertEqual(display:GetMessages()[1].text, "✓ Character1 invited")
+        AssertFalse(display:DisplayFeedback(nil))
+    end)
+
+    it("displays a summary matching the result", function()
+        local display = NewDisplay()
+
+        display:DisplaySummary(5, 0, 5)
+        AssertEqual(display:GetMessages()[1].type, "success")
+
+        display:DisplaySummary(0, 3, 3)
+        AssertEqual(display:GetMessages()[1].type, "error")
+
+        display:DisplaySummary(5, 2, 7)
+        AssertEqual(display:GetMessageCount(), 1)
+        AssertEqual(display:GetMessages()[1].type, "warning")
+    end)
+
+    it("respects the maximum number of messages", function()
+        local display = NewDisplay()
+        display:SetMaxMessages(3)
+
+        for i = 1, 5 do
+            display:AddMessage("success", "Message " .. i)
         end
-    end
-    
-    print("\n" .. string.rep("=", 70))
-    print(string.format("Results: %d passed, %d failed / %d total",
-        self.passed, self.failed, self.passed + self.failed))
-    print(string.rep("=", 70) .. "\n")
-end
 
-function assert_equal(actual, expected, message)
-    if actual ~= expected then
-        error(string.format("%s (expected %s, got %s)", message or "Assertion failed", tostring(expected), tostring(actual)))
-    end
-end
+        AssertEqual(display:GetMessageCount(), 3)
+        AssertEqual(display:GetMessages()[1].text, "Message 3", "Oldest messages are dropped first")
+    end)
 
-function assert_true(condition, message)
-    if not condition then
-        error(message or "Expected true but got false")
-    end
-end
+    it("removes messages after they expired", function()
+        local display = NewDisplay()
+        display:AddMessage("success", "Message")
+        local frame = display:GetMessages()[1].frame
 
-function assert_false(condition, message)
-    if condition then
-        error(message or "Expected false but got true")
-    end
-end
+        helpers.now = helpers.now + 6
+        frame.scripts.OnUpdate(frame, 0.1)
 
-function assert_nil(value, message)
-    if value ~= nil then
-        error(message or "Expected nil but got " .. tostring(value))
-    end
-end
+        AssertEqual(display:GetMessageCount(), 0)
+        AssertFalse(frame.shown)
+    end)
 
-function assert_not_nil(value, message)
-    if value == nil then
-        error(message or "Expected non-nil value")
-    end
-end
+    it("clears all messages", function()
+        local display = NewDisplay()
+        display:AddMessage("success", "One")
+        display:AddMessage("error", "Two")
 
-function assert_table(value, message)
-    if type(value) ~= "table" then
-        error(message or "Expected table but got " .. type(value))
-    end
-end
+        display:ClearMessages()
 
--- ============================================================================
--- Checkbox Tests
--- ============================================================================
+        AssertEqual(display:GetMessageCount(), 0)
+    end)
 
-TestRunner:AddTest("Checkbox: Create checkbox with initial state", function()
-    local parent = CreateFrame("Frame")
-    local Checkbox = require("src.ui.checkbox")
-    addon.Checkbox = Checkbox
-    
-    local checkbox = Checkbox:new(parent, 0, 0, 20)
-    assert_not_nil(checkbox, "Checkbox should be created")
-    assert_not_nil(checkbox.frame, "Checkbox frame should exist")
-    assert_equal(checkbox:GetState(), Checkbox.STATE_UNCHECKED, "Initial state should be unchecked")
+    it("shows and hides its container", function()
+        local display = NewDisplay()
+
+        display:Hide()
+        AssertFalse(display:IsVisible())
+        display:Show()
+        AssertTrue(display:IsVisible())
+    end)
 end)
-
-TestRunner:AddTest("Checkbox: Toggle between checked and unchecked", function()
-    local parent = CreateFrame("Frame")
-    local Checkbox = require("src.ui.checkbox")
-    
-    local checkbox = Checkbox:new(parent, 0, 0, 20)
-    
-    checkbox:Toggle()
-    assert_equal(checkbox:GetState(), Checkbox.STATE_CHECKED, "After toggle, should be checked")
-    
-    checkbox:Toggle()
-    assert_equal(checkbox:GetState(), Checkbox.STATE_UNCHECKED, "After second toggle, should be unchecked")
-end)
-
-TestRunner:AddTest("Checkbox: Set state directly", function()
-    local parent = CreateFrame("Frame")
-    local Checkbox = require("src.ui.checkbox")
-    
-    local checkbox = Checkbox:new(parent, 0, 0, 20)
-    
-    checkbox:SetState(Checkbox.STATE_CHECKED)
-    assert_equal(checkbox:GetState(), Checkbox.STATE_CHECKED, "State should be checked")
-    
-    checkbox:SetState(Checkbox.STATE_CHECKED_NOCLICK)
-    assert_equal(checkbox:GetState(), Checkbox.STATE_CHECKED_NOCLICK, "State should be checked_noclick")
-end)
-
-TestRunner:AddTest("Checkbox: IsChecked() reflects state", function()
-    local parent = CreateFrame("Frame")
-    local Checkbox = require("src.ui.checkbox")
-    
-    local checkbox = Checkbox:new(parent, 0, 0, 20)
-    
-    assert_false(checkbox:IsChecked(), "Initially not checked")
-    
-    checkbox:SetChecked(true)
-    assert_true(checkbox:IsChecked(), "Should be checked after SetChecked(true)")
-    
-    checkbox:SetChecked(false)
-    assert_false(checkbox:IsChecked(), "Should not be checked after SetChecked(false)")
-end)
-
-TestRunner:AddTest("Checkbox: SetAlreadyInGroup disables interaction", function()
-    local parent = CreateFrame("Frame")
-    local Checkbox = require("src.ui.checkbox")
-    
-    local checkbox = Checkbox:new(parent, 0, 0, 20)
-    checkbox:SetAlreadyInGroup()
-    
-    assert_equal(checkbox:GetState(), Checkbox.STATE_CHECKED_NOCLICK, "State should be CHECKED_NOCLICK")
-    assert_false(checkbox.enabled, "Checkbox should be disabled")
-end)
-
--- ============================================================================
--- PartyGroupAPI Tests
--- ============================================================================
-
-TestRunner:AddTest("PartyGroupAPI: Initialize API", function()
-    local PartyGroupAPI = require("src.utils.party_group_api")
-    addon.PartyGroupAPI = PartyGroupAPI
-    
-    local api = PartyGroupAPI:new()
-    assert_not_nil(api, "API should be created")
-    assert_false(api:IsInRaid(), "Should not be in raid initially")
-    assert_false(api:IsInParty(), "Should not be in party initially")
-end)
-
-TestRunner:AddTest("PartyGroupAPI: Get group size", function()
-    local PartyGroupAPI = require("src.utils.party_group_api")
-    
-    local api = PartyGroupAPI:new()
-    local size = api:GetGroupSize()
-    assert_equal(size, 0, "Group size should be 0 initially")
-end)
-
-TestRunner:AddTest("PartyGroupAPI: Get max group size", function()
-    local PartyGroupAPI = require("src.utils.party_group_api")
-    
-    local api = PartyGroupAPI:new()
-    local maxSize = api:GetMaxGroupSize()
-    assert_equal(maxSize, 10, "Max raid size should be 10")
-end)
-
-TestRunner:AddTest("PartyGroupAPI: Can add more to empty group", function()
-    local PartyGroupAPI = require("src.utils.party_group_api")
-    
-    local api = PartyGroupAPI:new()
-    assert_true(api:CanAddMore(), "Should be able to add to empty group")
-end)
-
-TestRunner:AddTest("PartyGroupAPI: Character not in group initially", function()
-    local PartyGroupAPI = require("src.utils.party_group_api")
-    
-    local api = PartyGroupAPI:new()
-    assert_false(api:IsCharacterInGroup("TestChar"), "Character should not be in group initially")
-end)
-
--- ============================================================================
--- InviteSystem Tests
--- ============================================================================
-
-TestRunner:AddTest("InviteSystem: Initialize system", function()
-    local PartyGroupAPI = require("src.utils.party_group_api")
-    local MemberSelectionManager = require("src.core.member_selection")
-    local InviteSystem = require("src.core.invite_system")
-    
-    addon.PartyGroupAPI = PartyGroupAPI
-    addon.MemberSelectionManager = MemberSelectionManager:new()
-    addon.InviteSystem = InviteSystem
-    
-    local system = InviteSystem:new()
-    assert_not_nil(system, "InviteSystem should be created")
-    assert_false(system:IsInviting(), "Should not be inviting initially")
-end)
-
-TestRunner:AddTest("InviteSystem: Queue invites", function()
-    local InviteSystem = require("src.core.invite_system")
-    
-    local system = InviteSystem:new()
-    
-    local queued = system:QueueInvite("TestChar1")
-    assert_true(queued, "Should queue character")
-    assert_equal(system:GetQueueSize(), 1, "Queue size should be 1")
-    
-    system:QueueInvite("TestChar2")
-    assert_equal(system:GetQueueSize(), 2, "Queue size should be 2")
-end)
-
-TestRunner:AddTest("InviteSystem: Cannot queue duplicate", function()
-    local InviteSystem = require("src.core.invite_system")
-    
-    local system = InviteSystem:new()
-    
-    system:QueueInvite("TestChar1")
-    local second = system:QueueInvite("TestChar1")
-    
-    assert_false(second, "Should not queue duplicate")
-    assert_equal(system:GetQueueSize(), 1, "Queue size should still be 1")
-end)
-
-TestRunner:AddTest("InviteSystem: Clear queue", function()
-    local InviteSystem = require("src.core.invite_system")
-    
-    local system = InviteSystem:new()
-    
-    system:QueueInvite("TestChar1")
-    system:QueueInvite("TestChar2")
-    assert_equal(system:GetQueueSize(), 2, "Queue size should be 2")
-    
-    system:ClearQueue()
-    assert_equal(system:GetQueueSize(), 0, "Queue should be empty")
-end)
-
-TestRunner:AddTest("InviteSystem: Get status summary", function()
-    local InviteSystem = require("src.core.invite_system")
-    
-    local system = InviteSystem:new()
-    system:QueueInvite("TestChar1")
-    
-    local summary = system:GetStatusSummary()
-    assert_table(summary, "Summary should be a table")
-    assert_equal(summary.queued, 1, "Should have 1 queued")
-    assert_false(summary.isInviting, "Should not be inviting")
-end)
-
--- ============================================================================
--- FeedbackDisplay Tests
--- ============================================================================
-
-TestRunner:AddTest("FeedbackDisplay: Create display", function()
-    local parent = CreateFrame("Frame")
-    local FeedbackDisplay = require("src.ui.feedback_display")
-    addon.FeedbackDisplay = FeedbackDisplay
-    
-    local display = FeedbackDisplay:new(parent)
-    assert_not_nil(display, "FeedbackDisplay should be created")
-    assert_not_nil(display.container, "Container should exist")
-end)
-
-TestRunner:AddTest("FeedbackDisplay: Add message", function()
-    local parent = CreateFrame("Frame")
-    local FeedbackDisplay = require("src.ui.feedback_display")
-    
-    local display = FeedbackDisplay:new(parent)
-    local added = display:AddMessage("success", "Test message")
-    
-    assert_true(added, "Message should be added")
-    assert_equal(display:GetMessageCount(), 1, "Should have 1 message")
-end)
-
-TestRunner:AddTest("FeedbackDisplay: Display feedback list", function()
-    local parent = CreateFrame("Frame")
-    local FeedbackDisplay = require("src.ui.feedback_display")
-    
-    local display = FeedbackDisplay:new(parent)
-    
-    local feedback = {
-        { type = "success", message = "✓ Character1 invited" },
-        { type = "error", message = "✗ Character2: Group full" }
-    }
-    
-    display:DisplayFeedback(feedback)
-    assert_equal(display:GetMessageCount(), 2, "Should have 2 messages")
-end)
-
-TestRunner:AddTest("FeedbackDisplay: Display summary", function()
-    local parent = CreateFrame("Frame")
-    local FeedbackDisplay = require("src.ui.feedback_display")
-    
-    local display = FeedbackDisplay:new(parent)
-    display:DisplaySummary(5, 2, 7)
-    
-    assert_equal(display:GetMessageCount(), 1, "Summary should be 1 message")
-end)
-
-TestRunner:AddTest("FeedbackDisplay: Max messages limit", function()
-    local parent = CreateFrame("Frame")
-    local FeedbackDisplay = require("src.ui.feedback_display")
-    
-    local display = FeedbackDisplay:new(parent)
-    display:SetMaxMessages(3)
-    
-    for i = 1, 5 do
-        display:AddMessage("success", "Message " .. i)
-    end
-    
-    assert_equal(display:GetMessageCount(), 3, "Should respect max messages limit")
-end)
-
--- ============================================================================
--- Integration Tests
--- ============================================================================
-
-TestRunner:AddTest("Integration: Queue checked members (empty queue)", function()
-    local InviteSystem = require("src.core.invite_system")
-    
-    local system = InviteSystem:new()
-    
-    local mockContainer = {
-        GetCheckedMembers = function() return {} end
-    }
-    
-    local success, count = system:QueueCheckedMembers(mockContainer)
-    assert_false(success, "Should return false for empty queue")
-end)
-
-TestRunner:AddTest("Integration: Get feedback messages", function()
-    local InviteSystem = require("src.core.invite_system")
-    
-    local system = InviteSystem:new()
-    
-    local feedback = system:GetFeedbackMessages()
-    assert_table(feedback, "Feedback should be a table")
-    assert_equal(#feedback, 0, "Should initially have no messages")
-end)
-
--- ============================================================================
--- Run Tests
--- ============================================================================
 
 TestRunner:Run()
-
-print("Phase 6 test suite complete!")
-print("Run with: lua tests/test_phase6_invites.lua")

@@ -13,26 +13,22 @@ local TableUtils = {}
 -- Deep Clone
 -- ============================================================================
 
-function TableUtils:DeepClone(original, depth)
-    depth = depth or 0
-    
-    if depth > 10 then
-        addon.log.warn("Deep clone depth exceeded 10 levels")
-        return original
-    end
-    
+function TableUtils:DeepClone(original, seen)
     if type(original) ~= "table" then
         return original
     end
     
+    -- seen keeps shared/circular references intact instead of recursing forever
+    seen = seen or {}
+    if seen[original] then
+        return seen[original]
+    end
+    
     local cloned = {}
+    seen[original] = cloned
     
     for key, value in pairs(original) do
-        if type(value) == "table" then
-            cloned[key] = self:DeepClone(value, depth + 1)
-        else
-            cloned[key] = value
-        end
+        cloned[key] = self:DeepClone(value, seen)
     end
     
     return cloned
@@ -76,6 +72,13 @@ function TableUtils:Merge(target, source, deep)
     return target
 end
 
+function TableUtils:DeepMerge(target, source)
+    return self:Merge(target, source, true)
+end
+
+-- ============================================================================
+-- Array Operations
+-- ============================================================================
 -- ============================================================================
 -- Array Operations
 -- ============================================================================
@@ -124,7 +127,7 @@ function TableUtils:RemoveValue(array, value)
 end
 
 function TableUtils:RemoveAt(array, index)
-    if type(array) ~= "table" or index < 1 or index > #array then
+    if type(array) ~= "table" or type(index) ~= "number" or index < 1 or index > #array then
         return nil
     end
     
@@ -252,9 +255,8 @@ function TableUtils:Distinct(array)
     local distinct = {}
     
     for _, value in ipairs(array) do
-        local key = tostring(value)
-        if not seen[key] then
-            seen[key] = true
+        if not seen[value] then
+            seen[value] = true
             table.insert(distinct, value)
         end
     end
@@ -338,13 +340,13 @@ function TableUtils:ToStringPairs(tbl)
         return ""
     end
     
-    local pairs = {}
+    local entries = {}
     
     for key, value in pairs(tbl) do
-        table.insert(pairs, string.format("%s=%q", tostring(key), tostring(value)))
+        table.insert(entries, string.format("%s=%q", tostring(key), tostring(value)))
     end
     
-    return "{" .. table.concat(pairs, ", ") .. "}"
+    return "{" .. table.concat(entries, ", ") .. "}"
 end
 
 -- ============================================================================
@@ -390,6 +392,16 @@ end
 -- ============================================================================
 -- Export Table Utilities
 -- ============================================================================
+
+-- Both TableUtils.Func(...) and TableUtils:Func(...) are supported.
+for name, fn in pairs(TableUtils) do
+    TableUtils[name] = function(first, ...)
+        if first == TableUtils then
+            return fn(first, ...)
+        end
+        return fn(TableUtils, first, ...)
+    end
+end
 
 addon.TableUtils = TableUtils
 addon.core.TableUtils = TableUtils

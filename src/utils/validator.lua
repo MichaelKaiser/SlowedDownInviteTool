@@ -93,80 +93,74 @@ end
 -- Field Validation
 -- ============================================================================
 
+-- Records its own error and returns false when the value does not satisfy the schema.
 function Validator:ValidateField(value, fieldName, schema)
-    if schema.optional and value == nil then
-        return true
-    end
-    
-    if value == nil and not schema.optional then
+    if value == nil then
+        if schema.optional then
+            return true
+        end
         table.insert(self.errors, fieldName .. " is required")
         return false
     end
     
-    if value == nil then
-        return true
-    end
-    
     local fieldType = schema.type or type(value)
+    local isValid, errorMsg = true, nil
     
     if fieldType == "string" then
-        return validateString(value, fieldName, schema)
+        isValid, errorMsg = validateString(value, fieldName, schema)
     elseif fieldType == "number" then
-        return validateNumber(value, fieldName, schema)
+        isValid, errorMsg = validateNumber(value, fieldName, schema)
     elseif fieldType == "table" then
-        return validateTable(value, fieldName, schema)
-    elseif fieldType == "boolean" then
-        if type(value) ~= "boolean" then
-            return false, fieldName .. " must be a boolean, got " .. type(value)
-        end
-        return true
-    else
-        return true
+        isValid, errorMsg = validateTable(value, fieldName, schema)
+    elseif fieldType == "boolean" and type(value) ~= "boolean" then
+        isValid, errorMsg = false, fieldName .. " must be a boolean, got " .. type(value)
     end
+    
+    if not isValid then
+        table.insert(self.errors, errorMsg)
+    end
+    
+    return isValid
 end
 
 -- ============================================================================
 -- Object Validation
 -- ============================================================================
 
+-- schema maps field names to rules: { type, optional, minLength, maxLength, min, max,
+-- integer, pattern, enum, properties = <nested schema>, items = <rule for array items> }
 function Validator:ValidateObject(obj, schema, path)
-    if not obj then
-        table.insert(self.errors, (path or "Object") .. " is nil or empty")
+    path = path or "root"
+    
+    if obj == nil or obj == false then
+        table.insert(self.errors, path .. " is nil or empty")
         return false
     end
     
     if type(obj) ~= "table" then
-        table.insert(self.errors, (path or "Object") .. " must be a table, got " .. type(obj))
+        table.insert(self.errors, path .. " must be a table, got " .. type(obj))
         return false
     end
     
-    path = path or "root"
     local hasErrors = false
     
     for fieldName, fieldSchema in pairs(schema) do
         local value = obj[fieldName]
         local fieldPath = path .. "." .. fieldName
         
-        local isValid, errorMsg = self:ValidateField(value, fieldPath, fieldSchema)
-        
-        if not isValid then
-            table.insert(self.errors, errorMsg)
+        if not self:ValidateField(value, fieldPath, fieldSchema) then
             hasErrors = true
-        end
-        
-        -- Validate nested objects
-        if fieldSchema.properties and value and type(value) == "table" then
-            if not self:ValidateObject(value, fieldSchema.properties, fieldPath) then
+        elseif type(value) == "table" then
+            if fieldSchema.properties
+                and not self:ValidateObject(value, fieldSchema.properties, fieldPath) then
                 hasErrors = true
             end
-        end
-        
-        -- Validate array items
-        if fieldSchema.items and value and type(value) == "table" then
-            for idx, item in ipairs(value) do
-                local itemPath = fieldPath .. "[" .. idx .. "]"
-                if not self:ValidateField(item, itemPath, fieldSchema.items) then
-                    hasErrors = true
+            
+            if fieldSchema.items then
+                for idx, item in ipairs(value) do
+                    if not self:ValidateField(item, fieldPath .. "[" .. idx .. "]", fieldSchema.items) then
+                        hasErrors = true
+                    end
                 end
             end
         end
@@ -216,26 +210,24 @@ end
 
 local WoWValidators = {}
 
+local validRoles = { Tank = true, Heal = true, DD = true, DPS = true }  -- DPS is accepted as alias for DD
+local validStatuses = { active = true, bank = true, late = true }
+
 function WoWValidators:ValidateRole(role)
-    local validRoles = { Tank = true, Heal = true, DD = true }
     return validRoles[role] or false
 end
 
 function WoWValidators:ValidateStatus(status)
-    local validStatuses = { active = true, bank = true, late = true }
     return validStatuses[status] or false
 end
 
 function WoWValidators:ValidateDiscordId(id)
-    if not id or type(id) ~= "string" then
+    if type(id) ~= "string" then
         return false
     end
     
-    -- Discord IDs are numeric strings, 17-18 digits long
-    if string.match(id, "^%d+$") and string.len(id) >= 17 then
-        return true
-    end
-    return false
+    -- Discord IDs are numeric strings, 17-20 digits long
+    return string.match(id, "^%d+$") ~= nil and #id >= 17 and #id <= 20
 end
 
 function WoWValidators:ValidateMemberObject(member, validator)
@@ -247,12 +239,12 @@ function WoWValidators:ValidateMemberObject(member, validator)
             type = "table",
             properties = {
                 name = { type = "string", minLength = 1 },
-                id = { type = "string", minLength = 17 },
+                id = { type = "string", pattern = "^%d+$", minLength = 17, maxLength = 20 },
             }
         },
         class = { type = "string", optional = true },
         spec = { type = "string", optional = true },
-        role = { type = "string", enum = { "Tank", "Heal", "DD" } },
+        role = { type = "string", enum = { "Tank", "Heal", "DD", "DPS" } },
         status = { type = "string", enum = { "active", "bank", "late" } },
         note = { type = "string", optional = true },
     }
@@ -266,11 +258,7 @@ function WoWValidators:ValidateEventObject(event, validator)
     local schema = {
         name = { type = "string", minLength = 1, maxLength = 100 },
         instance = { type = "string", minLength = 1, maxLength = 100 },
-        members = { 
-            type = "table",
-            minLength = 0,
-            maxLength = 40,
-        }
+        members = { type = "table", optional = true },
     }
     
     return validator:ValidateObject(event, schema, "event")

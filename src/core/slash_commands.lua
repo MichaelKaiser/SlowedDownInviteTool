@@ -3,73 +3,125 @@
 
 local addonName, addon = ...
 
--- Register slash commands
-SLASH_SDIT1 = "/sdit"
-SLASH_SDIT2 = "/sdi"
+local SLASH_ALIASES = { "/sdit", "/sdi", "/sloweddowninvitetool" }
+
+local function GetMetadata(field, default)
+	local getMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+	return (getMetadata and getMetadata(addonName, field)) or default
+end
+
+-- Returns the main window instance, creating it on first use when `create` is true.
+local function GetMainWindow(create)
+	if addon.mainWindow then
+		return addon.mainWindow
+	end
+	
+	if not create or not addon.MainWindow or not addon.MainWindow.new then
+		return nil
+	end
+	
+	local window = addon.MainWindow:new()
+	window:Initialize()
+	addon.mainWindow = window
+	
+	if addon.ConfigUI and addon.ConfigUI.ApplyToWindow then
+		addon.ConfigUI:ApplyToWindow(window)
+	end
+	
+	return window
+end
+
+local function RegisterSlashCommands()
+	for index, alias in ipairs(SLASH_ALIASES) do
+		_G["SLASH_SDIT" .. index] = alias
+	end
+	
+	SlashCmdList["SDIT"] = addon.core.ProcessCommand
+end
+
+local function PrintHelp()
+	local L = addon.L
+	local title = GetMetadata("Title", addonName)
+	local version = GetMetadata("Version", "0.1.0")
+	
+	print("|cFFFFFFFF" .. title .. " v" .. version .. "|r")
+	print("|cFF00FF00/sdit|r - " .. L.SLASH_TOGGLE)
+	print("|cFF00FF00/sdit config|r - " .. L.SLASH_CONFIG)
+	print("|cFF00FF00/sdit show|r - " .. L.SLASH_SHOW)
+	print("|cFF00FF00/sdit hide|r - " .. L.SLASH_HIDE)
+	print("|cFF00FF00/sdit status|r - " .. L.SLASH_STATUS)
+	print("|cFF00FF00/sdit version|r - " .. L.SLASH_VERSION)
+	print("|cFF00FF00/sdit debug|r - " .. L.SLASH_DEBUG)
+	print("|cFF00FF00/sdit help|r - " .. L.SLASH_HELP_CMD)
+end
+
+local function WithMainWindow(action)
+	local window = GetMainWindow(true)
+	
+	if not window or not window.frame then
+		print("|cFFFF0000" .. addon.L.SLASH_WINDOW_UNAVAILABLE .. "|r")
+		addon.log.error("Main window not available")
+		return false
+	end
+	
+	window[action](window)
+	return true
+end
 
 local function ProcessCommand(msg, editBox)
-	msg = msg:trim():lower()
+	local L = addon.L
+	msg = (msg or ""):match("^%s*(.-)%s*$"):lower()
 	
-	local cmd, args = msg:match("^(%S*)%s*(.*)$")
-	cmd = cmd or ""
+	local cmd = msg:match("^(%S*)")
 	
-	if cmd == "" or cmd == "help" then
-		-- Show help
-		local title = GetAddOnMetadata(addonName, "Title") or "SlowedDownInviteTool"
-		local version = GetAddOnMetadata(addonName, "Version") or "0.1.0"
-		print("|cFFFFFFFF" .. title .. " v" .. version .. "|r")
-		print("|cFF00FF00/sdit|r - Toggle main window")
-		print("|cFF00FF00/sdit config|r - Open configuration (Phase 9)")
-		print("|cFF00FF00/sdit show|r - Show window")
-		print("|cFF00FF00/sdit hide|r - Hide window")
-		print("|cFF00FF00/sdit status|r - Show addon status")
-		print("|cFF00FF00/sdit help|r - Show this help")
+	if cmd == "" or cmd == "toggle" then
+		WithMainWindow("Toggle")
+		
+	elseif cmd == "help" then
+		PrintHelp()
 		
 	elseif cmd == "config" or cmd == "cfg" or cmd == "settings" then
-		-- Configuration (Phase 9)
 		if addon.ConfigUI and addon.ConfigUI.OpenConfig then
 			addon.ConfigUI:OpenConfig()
 		else
-			print("|cFFFFD700Configuration UI not yet loaded (Phase 9)|r")
+			print("|cFFFFD700" .. L.SLASH_CONFIG_UNAVAILABLE .. "|r")
 			addon.log.info("Configuration UI not available")
 		end
 		
-	elseif cmd == "show" or cmd == "toggle" or cmd == "open" then
-		-- Show/toggle main window
-		if addon.MainWindow and addon.MainWindow.frame then
-			addon.MainWindow:Show()
-			addon.log.info("Main window shown")
-		else
-			print("|cFFFF0000Main window not initialized|r")
-			addon.log.error("Main window not available")
-		end
+	elseif cmd == "show" or cmd == "open" then
+		WithMainWindow("Show")
 		
 	elseif cmd == "hide" or cmd == "close" then
-		-- Hide/close main window
-		if addon.MainWindow and addon.MainWindow.frame then
-			addon.MainWindow:Hide()
-			addon.log.info("Main window hidden")
-		else
-			print("|cFFFF0000Main window not initialized|r")
+		local window = GetMainWindow(false)
+		if window and window.frame then
+			window:Hide()
 		end
 		
 	elseif cmd == "status" then
-		-- Show addon status
 		addon.core.PrintStatus()
 		
 	elseif cmd == "version" then
-		-- Show version
-		local version = GetAddOnMetadata(addonName, "Version") or "0.1.0"
-		local author = GetAddOnMetadata(addonName, "Author") or "SlowedDown Dev Team"
+		local version = GetMetadata("Version", "0.1.0")
+		local author = GetMetadata("Author", "SlowedDown Dev Team")
 		print("|cFFFFFFFF" .. addonName .. "|r v" .. version .. " by |cFF00FF00" .. author .. "|r")
 		
+	elseif cmd == "debug" then
+		addon.DEBUG = not addon.DEBUG
+		local state = addon.DEBUG and L.STATE_ENABLED or L.STATE_DISABLED
+		print(string.format("[%s] " .. L.SLASH_DEBUG_STATE, addonName, state))
+		
 	else
-		print("|cFFFFD700Unknown command: " .. msg .. "|r")
-		print("|cFFFFD700Type |cFF00FF00/sdit help|cFFFFD700 for help|r")
+		print("|cFFFFD700" .. string.format(L.SLASH_UNKNOWN, msg) .. "|r")
+		print("|cFFFFD700" .. L.SLASH_HELP .. "|r")
 	end
 end
 
-SlashCmdList["SDIT"] = ProcessCommand
+addon.core.ProcessCommand = ProcessCommand
+addon.core.GetMainWindow = GetMainWindow
+addon.core.RegisterSlashCommands = RegisterSlashCommands
+
+-- main.lua (loaded after this file) registers its own /sdit handler, so the
+-- command router calls RegisterSlashCommands again once all files are loaded.
+RegisterSlashCommands()
 
 addon.log.debug("Slash commands module loaded (/sdit, /sdi)")
-

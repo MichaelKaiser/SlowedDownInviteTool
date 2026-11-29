@@ -16,30 +16,7 @@ local LocalizationHelper = {}
 -- Format number with thousands separator appropriate for locale
 -- German: 1.000, English: 1,000
 local function FormatNumber(num, useDecimals)
-    if not num then
-        return "0"
-    end
-    
-    local locale = addon.L.activeLocale or GetLocale()
-    local formatted
-    
-    if useDecimals and type(num) == "number" then
-        formatted = string.format("%.2f", num)
-    else
-        formatted = tostring(math.floor(tonumber(num) or 0))
-    end
-    
-    if locale == "deDE" then
-        -- German: dot separator every 3 digits
-        return formatted:gsub("(%d)(%d%d%d)$", "%1.%2")
-                        :gsub("(%d)(%d%d%d)%.", "%1.%2."):reverse()
-                        :gsub("(%d%d%d)%.", "%1.",1):reverse()
-    else
-        -- English: comma separator every 3 digits
-        return formatted:gsub("(%d)(%d%d%d)$", "%1,%2")
-                        :gsub("(%d)(%d%d%d),", "%1,%2,"):reverse()
-                        :gsub("(%d%d%d),", "%1,",1):reverse()
-    end
+    return addon.L.FormatNumber(tonumber(num) or 0, useDecimals)
 end
 
 -- Format duration in seconds to readable format (e.g., "2h 30m")
@@ -48,32 +25,19 @@ local function FormatDuration(seconds)
         return "0s"
     end
     
-    local locale = addon.L.activeLocale or GetLocale()
     local h = math.floor(seconds / 3600)
     local m = math.floor((seconds % 3600) / 60)
-    local s = seconds % 60
+    local s = math.floor(seconds % 60)
     
     local parts = {}
     if h > 0 then
-        if locale == "deDE" then
-            table.insert(parts, h .. "h")
-        else
-            table.insert(parts, h .. "h")
-        end
+        table.insert(parts, h .. "h")
     end
     if m > 0 then
-        if locale == "deDE" then
-            table.insert(parts, m .. "m")
-        else
-            table.insert(parts, m .. "m")
-        end
+        table.insert(parts, m .. "m")
     end
     if s > 0 or #parts == 0 then
-        if locale == "deDE" then
-            table.insert(parts, s .. "s")
-        else
-            table.insert(parts, s .. "s")
-        end
+        table.insert(parts, s .. "s")
     end
     
     return table.concat(parts, " ")
@@ -84,8 +48,11 @@ local function FormatPercent(value, decimals)
     decimals = decimals or 0
     value = tonumber(value) or 0
     
-    local format = "%." .. decimals .. "f%%"
-    return string.format(format, value)
+    local formatted = string.format("%." .. decimals .. "f%%", value)
+    if addon.L.activeLocale == "deDE" then
+        formatted = formatted:gsub("%.", ",")
+    end
+    return formatted
 end
 
 -- ============================================================================
@@ -149,8 +116,7 @@ end
 -- Example: "charName" -> "Char Name"
 local function UnCamelCase(str)
     if not str then return "" end
-    return str:gsub("([a-z])([A-Z])", "%1 %2")
-           :gsub("^%l", Capitalize)
+    return (str:gsub("([a-z])([A-Z])", "%1 %2"):gsub("^%l", Capitalize))
 end
 
 -- Trim leading and trailing whitespace

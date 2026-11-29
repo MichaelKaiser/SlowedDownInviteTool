@@ -73,11 +73,12 @@ local WoWSpecs = {
 local Roles = {
     Tank = "Tank",
     Heal = "Heal",
-    DPS = "DPS",
+    DD = "DD",
+    DPS = "DPS",  -- alias for DD
 }
 
 local function IsValidRole(role)
-    return role == "Tank" or role == "Heal" or role == "DPS"
+    return role == "Tank" or role == "Heal" or role == "DD" or role == "DPS"
 end
 
 -- ============================================================================
@@ -206,7 +207,7 @@ local MemberSchema = {
         name = "role",
         type = "string",
         optional = false,
-        description = "Group role (Tank, Heal, DPS)",
+        description = "Group role (Tank, Heal, DD)",
     },
     {
         name = "status",
@@ -265,7 +266,7 @@ local function ValidateMember(member, validator)
     end
     
     if not IsValidRole(member.role) then
-        return false, "Member.role must be 'Tank', 'Heal', or 'DPS'"
+        return false, "Member.role must be 'Tank', 'Heal', or 'DD'"
     end
     
     -- Validate status (required)
@@ -387,7 +388,7 @@ local function GetRoleGroup(role)
         return "Tank"
     elseif role == "Heal" then
         return "Heiler"
-    elseif role == "DPS" then
+    elseif role == "DD" or role == "DPS" then
         return "DD"
     else
         return "Unbekannt"

@@ -6,61 +6,90 @@ local GetLocale = GetLocale
 local addonName, addon = ...
 
 -- ============================================================================
--- Load Localization Tables
+-- Locale Lookup
 -- ============================================================================
 
-local L_deDE = {}
-local L_enUS = {}
-
--- ============================================================================
--- Auto-detect and Set Active Locale
--- ============================================================================
-
-local activeLocale = GetLocale()
+-- locale.lua is loaded before enUS.lua and deDE.lua (see TOC), so the string
+-- tables are resolved lazily on every lookup instead of being captured here.
 local L = {}
+L.activeLocale = GetLocale()
 
-if activeLocale == "deDE" then
-    L = addon.L_deDE or L_deDE
-elseif activeLocale == "enUS" or activeLocale == "enGB" then
-    L = addon.L_enUS or L_enUS
-else
-    L = addon.L_enUS or L_enUS
+local function GetStrings()
+    if L.activeLocale == "deDE" then
+        return addon.L_deDE
+    end
+    return addon.L_enUS
 end
+
+setmetatable(L, {
+    __index = function(t, key)
+        local strings = GetStrings()
+        local value = strings and strings[key]
+        
+        if value == nil and addon.L_enUS then
+            value = addon.L_enUS[key]
+        end
+        
+        if value ~= nil then
+            return value
+        end
+        
+        if addon.DEBUG and addon.log then
+            addon.log.warn("Missing localization key: %s", tostring(key))
+        end
+        return key
+    end,
+    __call = function(t, key)
+        return t[key]
+    end,
+})
 
 -- ============================================================================
 -- Localization Helpers (Phase 10)
 -- ============================================================================
 
--- Format number with locale-specific thousands separator
-local function FormatNumber(num)
-    if activeLocale == "deDE" then
-        -- German: use dot as thousands separator
-        local str = tostring(math.floor(num))
-        return str:gsub("(%d)(%d%d%d)$", "%1.%2"):gsub("(%d)(%d%d%d)%.", "%1.%2."):reverse():gsub("(%d%d%d)%.", "%1.")
-    else
-        -- English: use comma as thousands separator
-        local str = tostring(math.floor(num))
-        return str:gsub("(%d)(%d%d%d)$", "%1,%2"):gsub("(%d)(%d%d%d),", "%1,%2,"):reverse():gsub("(%d%d%d),", "%1,")
+-- Format number with locale-specific separators (German: 1.000,50 / English: 1,000.50)
+local function FormatNumber(num, useDecimals)
+    num = tonumber(num) or 0
+    
+    local thousandsSeparator, decimalSeparator = ",", "."
+    if L.activeLocale == "deDE" then
+        thousandsSeparator, decimalSeparator = ".", ","
     end
+    
+    local absolute = math.abs(num)
+    local integerPart, fraction
+    if useDecimals then
+        integerPart, fraction = string.format("%.2f", absolute):match("^(%d+)%.(%d+)$")
+    else
+        integerPart = string.format("%d", math.floor(absolute))
+    end
+    
+    local grouped = integerPart:reverse():gsub("(%d%d%d)", "%1" .. thousandsSeparator)
+    grouped = grouped:reverse()
+    if grouped:sub(1, 1) == thousandsSeparator then
+        grouped = grouped:sub(2)
+    end
+    
+    local result = grouped
+    if fraction then
+        result = result .. decimalSeparator .. fraction
+    end
+    
+    local isZero = integerPart == "0" and (not fraction or tonumber(fraction) == 0)
+    if num < 0 and not isZero then
+        result = "-" .. result
+    end
+    
+    return result
 end
 
--- Pluralize based on count (German has complex pluralization)
+-- German and English share the same rules: 1 = singular, everything else = plural
 local function Pluralize(singular, plural, count)
-    if activeLocale == "deDE" then
-        -- German: 1 = singular, everything else = plural
-        if count == 1 then
-            return singular
-        else
-            return plural
-        end
-    else
-        -- English: same rules as German
-        if count == 1 then
-            return singular
-        else
-            return plural
-        end
+    if count == 1 then
+        return singular
     end
+    return plural
 end
 
 -- Format count with plural support (e.g., "3 members")
@@ -71,7 +100,7 @@ local function FormatCount(count, singularKey, pluralKey)
     return string.format("%d %s", count, text)
 end
 
--- Simple string interpolation: L["KEY_WITH_%s"] -> format("KEY_WITH_VALUE", value)
+-- Look up a key and apply string.format when the template contains format specifiers
 local function LocalizeFormat(key, ...)
     local template = L[key] or key
     if template:find("%%") then
@@ -82,18 +111,8 @@ end
 
 -- Make string safe for use in Lua strings (escape quotes, etc)
 local function EscapeString(str)
-    return str:gsub("\\", "\\\\"):gsub("\"", "\\\"")
+    return (str:gsub("\\", "\\\\"):gsub("\"", "\\\""))
 end
-
--- Add metatable to L for missing key warnings
-setmetatable(L, {
-    __index = function(t, key)
-        if addon.DEBUG then
-            addon.log.warn("Missing localization key: %s", key)
-        end
-        return key
-    end
-})
 
 -- ============================================================================
 -- Make Localization Global
@@ -103,19 +122,18 @@ _G[addonName .. "_L"] = L
 addon.L = L
 
 -- Export helper functions
-addon.L.FormatNumber = FormatNumber
-addon.L.Pluralize = Pluralize
-addon.L.FormatCount = FormatCount
-addon.L.LocalizeFormat = LocalizeFormat
-addon.L.EscapeString = EscapeString
-addon.L.activeLocale = activeLocale
+L.FormatNumber = FormatNumber
+L.Pluralize = Pluralize
+L.FormatCount = FormatCount
+L.LocalizeFormat = LocalizeFormat
+L.EscapeString = EscapeString
 
 -- ============================================================================
 -- Debug Info
 -- ============================================================================
 
-if addon.DEBUG then
-    addon.log.debug("Locale loaded: %s", activeLocale)
+if addon.DEBUG and addon.log then
+    addon.log.debug("Locale loaded: %s", L.activeLocale)
 end
 
 return L

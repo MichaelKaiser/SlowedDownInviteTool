@@ -130,14 +130,22 @@ function ImportManager:LoadMembersIntoTable(members)
         return false
     end
     
-    if not members or #members == 0 then
+    if not members then
         addon.log.warn("ImportManager: No members to load")
         return false
     end
     
     -- Clear existing data
     self.tableContainer:Clear()
-    self.memberSelection:ClearAllSelections()
+    if self.memberSelection then
+        self.memberSelection:ClearAllSelections()
+    end
+    
+    -- A valid export may contain no members at all
+    if #members == 0 then
+        addon.log.warn("ImportManager: Imported event has no members")
+        return true
+    end
     
     -- Load each member
     local loadedCount = 0

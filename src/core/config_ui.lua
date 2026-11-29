@@ -4,44 +4,83 @@
 local addonName, addon = ...
 
 local ConfigUI = {}
-local AceConfig = LibStub:GetLibrary("AceConfig-3.0", true)
-local AceConfigDialog = LibStub:GetLibrary("AceConfigDialog-3.0", true)
+
+local FONT_PATHS = {
+	frizqt = "Fonts\\FRIZQT__.TTF",
+	arialnarrow = "Fonts\\ARIALN.TTF",
+	skurri = "Fonts\\skurri.ttf",
+	morpheus = "Fonts\\MORPHEUS.ttf",
+}
+
+local FONT_NAMES = {
+	frizqt = "FRIZQT__.TTF",
+	arialnarrow = "ArialNarrow",
+	skurri = "Skurri",
+	morpheus = "MorpheusUI",
+}
+
+local DEFAULT_BACKGROUND_COLOR = { r = 0.1, g = 0.1, b = 0.1, a = 0.9 }
+
+-- Libraries are optional; resolve them lazily so a missing LibStub never breaks addon loading.
+local function GetLibrary(name)
+	local libStub = _G.LibStub
+	if not libStub then
+		return nil
+	end
+	return libStub:GetLibrary(name, true)
+end
+
+local function Settings()
+	return addon.SettingsManager
+end
+
+-- Runs fn(window) for the live main window instance, if one has been created.
+local function WithMainWindow(fn)
+	local getWindow = addon.core and addon.core.GetMainWindow
+	local window = getWindow and getWindow(false)
+	if window and window.frame then
+		fn(window)
+	end
+end
 
 -- ============================================================================
 -- Configuration Schema Definition
 -- ============================================================================
 
 local function CreateConfigOptions()
+	local L = addon.L
+	local title = GetAddOnMetadata and GetAddOnMetadata(addonName, "Title") or addonName
+	
 	return {
-		name = GetAddOnMetadata(addonName, "Title") or "SlowedDownInviteTool",
+		name = title,
 		handler = ConfigUI,
 		type = "group",
 		args = {
 			general = {
 				order = 1,
-				name = "Allgemein",
+				name = L.CONFIG_GROUP_GENERAL,
 				type = "group",
 				args = {
 					minimapButton = {
 						order = 1,
-						name = "Minimap-Button anzeigen",
-						desc = "Minimap-Button für schnellen Zugriff anzeigen",
+						name = L.CONFIG_MINIMAP_BUTTON,
+						desc = L.CONFIG_DESC_MINIMAP_BUTTON,
 						type = "toggle",
 						get = "GetMinimapButton",
 						set = "SetMinimapButton",
 					},
 					windowLocked = {
 						order = 2,
-						name = "Fenster sperren",
-						desc = "Fenster-Position mit Maus fixieren",
+						name = L.CONFIG_WINDOW_LOCKED,
+						desc = L.CONFIG_DESC_WINDOW_LOCKED,
 						type = "toggle",
 						get = "GetWindowLocked",
 						set = "SetWindowLocked",
 					},
 					debugMode = {
 						order = 3,
-						name = "Debug-Modus",
-						desc = "Detaillierte Logging-Ausgabe aktivieren",
+						name = L.CONFIG_DEBUG_MODE,
+						desc = L.CONFIG_DESC_DEBUG_MODE,
 						type = "toggle",
 						get = "GetDebugMode",
 						set = "SetDebugMode",
@@ -51,13 +90,13 @@ local function CreateConfigOptions()
 			
 			window = {
 				order = 2,
-				name = "Fenster",
+				name = L.CONFIG_GROUP_WINDOW,
 				type = "group",
 				args = {
 					windowWidth = {
 						order = 1,
-						name = "Fenster-Breite",
-						desc = "Breite des Hauptfensters in Pixeln",
+						name = L.CONFIG_WINDOW_WIDTH,
+						desc = L.CONFIG_DESC_WINDOW_WIDTH,
 						type = "range",
 						min = 300,
 						max = 1200,
@@ -67,8 +106,8 @@ local function CreateConfigOptions()
 					},
 					windowHeight = {
 						order = 2,
-						name = "Fenster-Höhe",
-						desc = "Höhe des Hauptfensters in Pixeln",
+						name = L.CONFIG_WINDOW_HEIGHT,
+						desc = L.CONFIG_DESC_WINDOW_HEIGHT,
 						type = "range",
 						min = 400,
 						max = 1600,
@@ -78,8 +117,8 @@ local function CreateConfigOptions()
 					},
 					borderWidth = {
 						order = 3,
-						name = "Rahmen-Breite",
-						desc = "Breite des Fenster-Rahmens in Pixeln",
+						name = L.CONFIG_BORDER_WIDTH,
+						desc = L.CONFIG_DESC_BORDER_WIDTH,
 						type = "range",
 						min = 1,
 						max = 10,
@@ -89,8 +128,8 @@ local function CreateConfigOptions()
 					},
 					windowOpacity = {
 						order = 4,
-						name = "Fenster-Transparenz",
-						desc = "Transparenz des Hauptfensters",
+						name = L.CONFIG_WINDOW_OPACITY,
+						desc = L.CONFIG_DESC_WINDOW_OPACITY,
 						type = "range",
 						min = 0.1,
 						max = 1.0,
@@ -103,13 +142,13 @@ local function CreateConfigOptions()
 			
 			appearance = {
 				order = 3,
-				name = "Aussehen",
+				name = L.CONFIG_GROUP_APPEARANCE,
 				type = "group",
 				args = {
 					backgroundColor = {
 						order = 1,
-						name = "Hintergrund-Farbe",
-						desc = "Farbe des Fenster-Hintergrunds",
+						name = L.CONFIG_BACKGROUND_COLOR,
+						desc = L.CONFIG_DESC_BACKGROUND_COLOR,
 						type = "color",
 						hasAlpha = true,
 						get = "GetBackgroundColor",
@@ -117,8 +156,8 @@ local function CreateConfigOptions()
 					},
 					fontSize = {
 						order = 2,
-						name = "Schriftgröße",
-						desc = "Größe der UI-Schrift",
+						name = L.CONFIG_FONT_SIZE,
+						desc = L.CONFIG_DESC_FONT_SIZE,
 						type = "range",
 						min = 8,
 						max = 24,
@@ -128,15 +167,10 @@ local function CreateConfigOptions()
 					},
 					fontName = {
 						order = 3,
-						name = "Schriftart",
-						desc = "Schriftart für UI-Elemente",
+						name = L.CONFIG_FONT,
+						desc = L.CONFIG_DESC_FONT,
 						type = "select",
-						values = {
-							frizqt = "FRIZQT__.TTF (Standard)",
-							arialnarrow = "ArialNarrow (Kompakt)",
-							skurri = "Skurri (Groß)",
-							morpheus = "MorpheusUI (Modern)",
-						},
+						values = FONT_NAMES,
 						get = "GetFontName",
 						set = "SetFontName",
 					},
@@ -145,19 +179,13 @@ local function CreateConfigOptions()
 			
 			profile = {
 				order = 4,
-				name = "Profile",
+				name = L.CONFIG_GROUP_PROFILE,
 				type = "group",
 				args = {
-					profileInfo = {
+					profilePerChar = {
 						order = 1,
-						name = "Profil-Informationen",
-						type = "description",
-						fontSize = "medium",
-					},
-					profileName = {
-						order = 2,
-						name = "Aktuelles Profil",
-						desc = "Pro Charakter gespeicherte Einstellungen",
+						name = L.CONFIG_PROFILE,
+						desc = L.CONFIG_DESC_PROFILE,
 						type = "toggle",
 						get = "GetProfilePerChar",
 						set = "SetProfilePerChar",
@@ -168,16 +196,19 @@ local function CreateConfigOptions()
 	}
 end
 
+ConfigUI.CreateOptions = CreateConfigOptions
+ConfigUI.FONT_PATHS = FONT_PATHS
+
 -- ============================================================================
 -- Configuration Getters
 -- ============================================================================
 
 function ConfigUI:GetMinimapButton()
-	return addon.config.minimap.show or true
+	return Settings():GetSetting("minimap", "show", true)
 end
 
 function ConfigUI:GetWindowLocked()
-	return addon.config.window.locked or false
+	return Settings():GetSetting("window", "locked", false)
 end
 
 function ConfigUI:GetDebugMode()
@@ -185,36 +216,40 @@ function ConfigUI:GetDebugMode()
 end
 
 function ConfigUI:GetWindowWidth()
-	return addon.config.window.width or 400
+	return Settings():GetSetting("window", "width", 400)
 end
 
 function ConfigUI:GetWindowHeight()
-	return addon.config.window.height or 600
+	return Settings():GetSetting("window", "height", 600)
 end
 
 function ConfigUI:GetBorderWidth()
-	return addon.config.window.borderWidth or 2
+	return Settings():GetSetting("window", "borderWidth", 2)
 end
 
 function ConfigUI:GetWindowOpacity()
-	return addon.config.window.opacity or 0.9
+	return Settings():GetSetting("window", "opacity", 0.9)
 end
 
 function ConfigUI:GetBackgroundColor()
-	local bgColor = addon.config.appearance.backgroundColor or {r=0.1, g=0.1, b=0.1, a=0.9}
-	return bgColor.r, bgColor.g, bgColor.b, bgColor.a
+	local color = Settings():GetSetting("appearance", "backgroundColor", DEFAULT_BACKGROUND_COLOR)
+	return color.r, color.g, color.b, color.a
 end
 
 function ConfigUI:GetFontSize()
-	return addon.config.appearance.fontSize or 12
+	return Settings():GetSetting("appearance", "fontSize", 12)
 end
 
 function ConfigUI:GetFontName()
-	return addon.config.appearance.fontName or "frizqt"
+	return Settings():GetSetting("appearance", "fontName", "frizqt")
 end
 
 function ConfigUI:GetProfilePerChar()
-	return addon.config.profilePerChar or true
+	local value = Settings():GetConfig().profilePerChar
+	if value == nil then
+		return true
+	end
+	return value
 end
 
 -- ============================================================================
@@ -222,102 +257,107 @@ end
 -- ============================================================================
 
 function ConfigUI:SetMinimapButton(info, value)
-	addon.config.minimap.show = value
-	addon.log.debug("Minimap button visibility: " .. tostring(value))
+	Settings():SetSetting("minimap", "show", value)
+	addon.log.debug("Minimap button visibility: %s", tostring(value))
 	
-	-- Refresh minimap button visibility
-	if addon.MinimapButton and addon.MinimapButton.Init then
-		addon.MinimapButton.Init()
+	if addon.MinimapButton and addon.MinimapButton.Refresh then
+		addon.MinimapButton.Refresh()
 	end
 end
 
 function ConfigUI:SetWindowLocked(info, value)
-	addon.config.window.locked = value
-	addon.log.debug("Window locked: " .. tostring(value))
+	Settings():SetSetting("window", "locked", value)
+	addon.log.debug("Window locked: %s", tostring(value))
 	
-	-- Apply lock state to main window
-	if addon.MainWindow and addon.MainWindow.frame then
-		if value then
-			addon.MainWindow.frame:SetMovable(false)
-		else
-			addon.MainWindow.frame:SetMovable(true)
-		end
-	end
+	WithMainWindow(function(window)
+		window.frame:SetMovable(not value)
+	end)
 end
 
 function ConfigUI:SetDebugMode(info, value)
 	addon.DEBUG = value
-	addon.log.debug("Debug mode: " .. tostring(value))
+	addon.log.debug("Debug mode: %s", tostring(value))
 end
 
 function ConfigUI:SetWindowWidth(info, value)
-	addon.config.window.width = value
-	addon.log.debug("Window width set to: " .. value)
+	Settings():SetSetting("window", "width", value)
+	addon.log.debug("Window width set to: %s", tostring(value))
 	
-	if addon.MainWindow and addon.MainWindow.frame then
-		addon.MainWindow.frame:SetWidth(value)
-	end
+	WithMainWindow(function(window)
+		window:SetSize(value, self:GetWindowHeight())
+	end)
 end
 
 function ConfigUI:SetWindowHeight(info, value)
-	addon.config.window.height = value
-	addon.log.debug("Window height set to: " .. value)
+	Settings():SetSetting("window", "height", value)
+	addon.log.debug("Window height set to: %s", tostring(value))
 	
-	if addon.MainWindow and addon.MainWindow.frame then
-		addon.MainWindow.frame:SetHeight(value)
-	end
+	WithMainWindow(function(window)
+		window:SetSize(self:GetWindowWidth(), value)
+	end)
 end
 
 function ConfigUI:SetBorderWidth(info, value)
-	addon.config.window.borderWidth = value
-	addon.log.debug("Border width set to: " .. value)
+	Settings():SetSetting("window", "borderWidth", value)
+	addon.log.debug("Border width set to: %s", tostring(value))
 	
-	-- Apply border width to main window
-	if addon.MainWindow and addon.MainWindow.frame then
-		local backdrop = addon.MainWindow.frame:GetBackdrop()
+	WithMainWindow(function(window)
+		local backdrop = window.frame.GetBackdrop and window.frame:GetBackdrop()
 		if backdrop then
 			backdrop.edgeSize = value
-			addon.MainWindow.frame:SetBackdrop(backdrop)
+			window.frame:SetBackdrop(backdrop)
+			window.frame:SetBackdropColor(self:GetBackgroundColor())
 		end
-	end
+	end)
 end
 
 function ConfigUI:SetWindowOpacity(info, value)
-	addon.config.window.opacity = value
-	addon.log.debug("Window opacity set to: " .. value)
+	Settings():SetSetting("window", "opacity", value)
+	addon.log.debug("Window opacity set to: %s", tostring(value))
 	
-	if addon.MainWindow and addon.MainWindow.frame then
-		addon.MainWindow.frame:SetAlpha(value)
-	end
+	WithMainWindow(function(window)
+		window.frame:SetAlpha(value)
+	end)
 end
 
 function ConfigUI:SetBackgroundColor(info, r, g, b, a)
-	addon.config.appearance.backgroundColor = {r=r, g=g, b=b, a=a}
+	Settings():SetSetting("appearance", "backgroundColor", { r = r, g = g, b = b, a = a })
 	addon.log.debug("Background color set")
 	
-	-- Apply color to main window
-	if addon.MainWindow and addon.MainWindow.frame then
-		local backdrop = addon.MainWindow.frame:GetBackdrop()
-		if backdrop then
-			backdrop.bgFile = "Interface\\Tooltips\\UI-Tooltip-Background"
-			addon.MainWindow.frame:SetBackdropColor(r, g, b, a)
-		end
-	end
+	WithMainWindow(function(window)
+		window.frame:SetBackdropColor(r, g, b, a)
+	end)
 end
 
 function ConfigUI:SetFontSize(info, value)
-	addon.config.appearance.fontSize = value
-	addon.log.debug("Font size set to: " .. value)
+	Settings():SetSetting("appearance", "fontSize", value)
+	addon.log.debug("Font size set to: %s", tostring(value))
 end
 
 function ConfigUI:SetFontName(info, value)
-	addon.config.appearance.fontName = value
-	addon.log.debug("Font name set to: " .. value)
+	Settings():SetSetting("appearance", "fontName", value)
+	if FONT_PATHS[value] then
+		Settings():SetSetting("appearance", "fontPath", FONT_PATHS[value])
+	end
+	addon.log.debug("Font name set to: %s", tostring(value))
 end
 
 function ConfigUI:SetProfilePerChar(info, value)
-	addon.config.profilePerChar = value
-	addon.log.debug("Profile per character: " .. tostring(value))
+	Settings():GetConfig().profilePerChar = value
+	addon.log.debug("Profile per character: %s", tostring(value))
+end
+
+-- Applies the saved settings to a freshly created main window.
+function ConfigUI:ApplyToWindow(window)
+	if not window or not window.frame then
+		return false
+	end
+	
+	window:SetSize(self:GetWindowWidth(), self:GetWindowHeight())
+	window.frame:SetAlpha(self:GetWindowOpacity())
+	window.frame:SetMovable(not self:GetWindowLocked())
+	window.frame:SetBackdropColor(self:GetBackgroundColor())
+	return true
 end
 
 -- ============================================================================
@@ -325,37 +365,30 @@ end
 -- ============================================================================
 
 function ConfigUI:OpenConfig()
+	local AceConfig = GetLibrary("AceConfig-3.0")
+	local AceConfigDialog = GetLibrary("AceConfigDialog-3.0")
+	
 	if not AceConfig or not AceConfigDialog then
 		addon.log.error("AceConfig libraries not available")
-		print("|cFFFF0000SlowedDownInviteTool:|r Konfigurationsmodule nicht verfügbar")
-		return
+		print("|cFFFF0000" .. addonName .. ":|r " .. addon.L.CONFIG_UNAVAILABLE)
+		return false
 	end
 	
-	local options = CreateConfigOptions()
-	AceConfig:RegisterOptionsTable(addonName, options)
+	AceConfig:RegisterOptionsTable(addonName, CreateConfigOptions())
 	AceConfigDialog:Open(addonName)
 	addon.log.info("Configuration dialog opened")
+	return true
 end
 
 function ConfigUI:CloseConfig()
-	if AceConfigDialog then
-		AceConfigDialog:Close(addonName)
-		addon.log.info("Configuration dialog closed")
-	end
-end
-
--- ============================================================================
--- Slash Command Integration
--- ============================================================================
-
-local function RegisterConfigCommand()
-	if not SlashCmdList["SDIT"] then
-		return
+	local AceConfigDialog = GetLibrary("AceConfigDialog-3.0")
+	if not AceConfigDialog then
+		return false
 	end
 	
-	-- Hook into existing command processor
-	-- This will be called from slash_commands.lua when "config" is invoked
-	addon.log.debug("Configuration command registered")
+	AceConfigDialog:Close(addonName)
+	addon.log.info("Configuration dialog closed")
+	return true
 end
 
 -- ============================================================================
@@ -363,18 +396,15 @@ end
 -- ============================================================================
 
 function ConfigUI:Init()
-	if not AceConfig or not AceConfigDialog then
+	if not GetLibrary("AceConfig-3.0") or not GetLibrary("AceConfigDialog-3.0") then
 		addon.log.warn("AceConfig-3.0 or AceConfigDialog-3.0 not available, config UI disabled")
 		return false
 	end
 	
-	RegisterConfigCommand()
 	addon.log.info("Configuration UI initialized")
 	return true
 end
 
-ConfigUI.OpenConfig = ConfigUI.OpenConfig
-ConfigUI.CloseConfig = ConfigUI.CloseConfig
-
 addon.ConfigUI = ConfigUI
+addon.core.ConfigUI = ConfigUI
 addon.log.debug("Config UI module loaded")

@@ -127,11 +127,14 @@ TestRunner:Describe("TableUtils - Array Operations", function(it)
         AssertEqual(TableUtils.IndexOf(arr, 999), nil)
     end)
     
-    it("should remove value from array", function()
+    it("should remove first matching value from array", function()
         local arr = {1, 2, 3, 2, 4}
-        TableUtils.RemoveValue(arr, 2)
-        AssertEqual(#arr, 3)
-        AssertFalse(TableUtils.Contains(arr, 2))
+        AssertTrue(TableUtils.RemoveValue(arr, 2))
+        AssertEqual(#arr, 4)
+        AssertEqual(arr[2], 3)
+        AssertEqual(arr[3], 2)
+        AssertFalse(TableUtils.RemoveValue(arr, 999))
+        AssertEqual(#arr, 4)
     end)
     
     it("should filter array", function()
@@ -225,7 +228,7 @@ TestRunner:Describe("TableUtils - Type Detection", function(it)
     end)
     
     it("should check for key existence", function()
-        local t = {a = 1, b = nil, c = 3}
+        local t = {a = 1, b = false, c = 3}
         AssertTrue(TableUtils.HasKey(t, "a"))
         AssertTrue(TableUtils.HasKey(t, "b"))
         AssertFalse(TableUtils.HasKey(t, "d"))
@@ -235,6 +238,57 @@ TestRunner:Describe("TableUtils - Type Detection", function(it)
         AssertEqual(TableUtils.Size({1, 2, 3}), 3)
         AssertEqual(TableUtils.Size({a = 1, b = 2}), 2)
         AssertEqual(TableUtils.Size({}), 0)
+    end)
+end)
+
+TestRunner:Describe("TableUtils - Call styles and edge cases", function(it)
+    
+    it("should support colon call style", function()
+        local clone = TableUtils:DeepClone({a = {b = 1}})
+        AssertEqual(clone.a.b, 1)
+        AssertEqual(TableUtils:Size({1, 2}), 2)
+        AssertTrue(TableUtils:IsEmpty({}))
+    end)
+    
+    it("should clone circular references without recursing forever", function()
+        local original = {name = "root"}
+        original.self = original
+        local clone = TableUtils.DeepClone(original)
+        AssertEqual(clone.name, "root")
+        AssertTrue(clone.self == clone)
+        AssertTrue(clone ~= original)
+    end)
+    
+    it("should clone deeply nested structures", function()
+        local original = {}
+        local node = original
+        for _ = 1, 20 do
+            node.child = {}
+            node = node.child
+        end
+        node.value = "deep"
+        local clone = TableUtils.DeepClone(original)
+        node = clone
+        for _ = 1, 20 do
+            node = node.child
+        end
+        AssertEqual(node.value, "deep")
+    end)
+    
+    it("should keep distinct values of different types apart", function()
+        AssertEqual(#TableUtils.Distinct({1, "1", 1, "1"}), 2)
+    end)
+    
+    it("should serialize pairs to a string", function()
+        AssertEqual(TableUtils.ToStringPairs({a = 1}), '{a="1"}')
+        AssertEqual(TableUtils.ToStringPairs(nil), "")
+    end)
+    
+    it("should handle invalid arguments gracefully", function()
+        AssertEqual(TableUtils.RemoveAt({1, 2}, nil), nil)
+        AssertEqual(TableUtils.RemoveAt({1, 2}, 5), nil)
+        AssertEqual(TableUtils.RemoveAt({1, 2}, 1), 1)
+        AssertFalse(TableUtils.Contains(nil, 1))
     end)
 end)
 

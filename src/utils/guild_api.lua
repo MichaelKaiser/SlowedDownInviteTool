@@ -83,27 +83,19 @@ function GuildMemberAPI:_FetchGuildRoster()
 end
 
 function GuildMemberAPI:_GetMemberInfo(guildIndex)
-    -- WoW API: GuildRoster_GetMemberInfo returns multiple values
-    -- name, rank, rankIndex, level, class, zone, note, offnote, isOnline, 
-    -- classFileName, achievementPoints, achievementRank, isMobile, canSoloSelf
-    
-    local name, rank, rankIndex, level, class, zone, note, offnote, isOnline, 
-          classFileName, achievementPoints, achievementRank, isMobile, canSoloSelf
-    
-    -- Mock support: check if this is a mock environment
-    if _G.GuildRoster_GetMemberInfo then
-        name, rank, rankIndex, level, class, zone, note, offnote, isOnline, 
-        classFileName = GuildRoster_GetMemberInfo(guildIndex)
-    else
-        -- Fallback for testing environments
-        return nil
-    end
+    -- WoW API: GetGuildRosterInfo returns
+    -- name, rank, rankIndex, level, class, zone, note, officernote, online,
+    -- status, classFileName, achievementPoints, achievementRank, isMobile, ...
+    local name, rank, rankIndex, level, class, zone, note, offnote, isOnline,
+          _, classFileName, achievementPoints, achievementRank, isMobile = GetGuildRosterInfo(guildIndex)
     
     if not name then
         return nil
     end
     
-    -- Create member data object
+    -- Roster names may carry the realm ("Name-Realm"); invites and group rosters use the short name
+    name = name:match("^([^%-]+)") or name
+    
     local memberData = {
         name = name,
         rank = rank,
@@ -128,15 +120,25 @@ end
 -- Online Status Tracking
 -- ============================================================================
 
+function GuildMemberAPI:_RequestRosterUpdate()
+    if C_GuildInfo and C_GuildInfo.GuildRoster then
+        C_GuildInfo.GuildRoster()
+    elseif GuildRoster then
+        GuildRoster()
+    end
+end
+
 function GuildMemberAPI:UpdateOnlineStatus(forceUpdate)
     forceUpdate = forceUpdate or false
     
     local now = GetTime()
-    local shouldUpdate = (now - self.lastStatusUpdate) > self.statusUpdateInterval
+    local shouldUpdate = self.lastStatusUpdate == 0 or (now - self.lastStatusUpdate) > self.statusUpdateInterval
     
     if not forceUpdate and not shouldUpdate then
         return false
     end
+    
+    self:_RequestRosterUpdate()
     
     -- Get fresh roster data to update online status
     self.onlineStatus = {}
@@ -150,6 +152,7 @@ function GuildMemberAPI:UpdateOnlineStatus(forceUpdate)
             zone = memberData.zone,
             level = memberData.level,
             class = memberData.classFileName,
+            className = memberData.class,
             timestamp = now,
         }
     end
@@ -219,6 +222,7 @@ function GuildMemberAPI:GetOnlineMembers()
             table.insert(onlineMembers, {
                 name = characterName,
                 class = status.class,
+                className = status.className,
                 level = status.level,
                 zone = status.zone,
             })

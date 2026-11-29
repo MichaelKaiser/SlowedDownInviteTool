@@ -1,399 +1,647 @@
 -- SlowedDownInviteTool - Phase 7 Unit Tests
 -- Testing: TextInputField, ImportDialog, ImportManager
 
-local addonName = "SlowedDownInviteTool"
-local addon = {
-    log = { debug = function() end, warn = function() end, error = function() end, info = function() end },
-    table_utils = {
-        Count = function(t)
-            local count = 0
-            for _ in pairs(t) do count = count + 1 end
-            return count
-        end
-    },
-    Styles = {
-        Colors = { TextPrimary = { r = 1, g = 1, b = 1, a = 1 } },
-        Dimensions = { RowHeight = 25 }
-    },
-    ui = {},
-    utils = {},
-    core = {}
-}
+local framework = require("tests.test_framework")
+local helpers = require("tests.ui_config_helpers")
 
--- Mock WoW API
-_G.CreateFrame = function(type, name, parent, template)
-    local frame = {
-        children = {},
-        scripts = {},
-        size = { 100, 100 },
-        point = { "TOPLEFT", 0, 0 },
-        visible = true,
-        enabled = true,
-        SetSize = function(self, w, h) self.size = {w, h} end,
-        SetPoint = function(self, p, rel, relp, x, y) self.point = {p, rel, relp, x, y} end,
-        SetWidth = function(self, w) self.size[1] = w end,
-        SetHeight = function(self, h) self.size[2] = h end,
-        GetWidth = function(self) return self.size[1] end,
-        GetHeight = function(self) return self.size[2] end,
-        CreateFrame = function(self, t, n, p, temp) return CreateFrame(t, n, self, temp) end,
-        CreateFontString = function(self, n, l, temp)
-            local fs = { text = "", color = {1,1,1,1}, SetText = function(self, t) self.text = t end, SetFont = function() end, SetPoint = function() end, SetJustifyH = function() end, SetJustifyV = function() end, SetNonSpaceWrap = function() end, SetWidth = function() end, SetTextColor = function(self, r,g,b,a) self.color = {r,g,b,a} end, GetText = function(self) return self.text end }
-            return fs
-        end,
-        SetBackdrop = function() end,
-        SetBackdropColor = function() end,
-        SetBackdropBorderColor = function() end,
-        EnableMouse = function(self, e) self.enabled = e end,
-        Show = function(self) self.visible = true end,
-        Hide = function(self) self.visible = false end,
-        IsVisible = function(self) return self.visible end,
-        SetScript = function(self, event, fn) self.scripts[event] = fn end,
-        SetMovable = function() end,
-        SetResizable = function() end,
-        HighlightText = function() end,
-        SetFocus = function() end,
-        SetCursorPosition = function() end,
-        SetFontObject = function() end,
-        SetFont = function() end,
-        SetMaxLetters = function() end,
-        SetMultiLine = function() end,
-        SetAutoFocus = function() end,
-        GetText = function(self) return "" end,
-        SetText = function() end
+local TestRunner = framework.TestRunner
+local AssertEqual = framework.AssertEqual
+local AssertNil = framework.AssertNil
+local AssertNotNil = framework.AssertNotNil
+local AssertTrue = framework.AssertTrue
+local AssertFalse = framework.AssertFalse
+
+helpers.InstallWoWMocks()
+local addon = helpers.Load(
+    "src.utils.json",
+    "src.utils.validator",
+    "src.ui.text_input",
+    "src.ui.import_dialog",
+    "src.core.import_manager"
+)
+
+local TextInputField = addon.TextInputField
+local ImportDialog = addon.ImportDialog
+local ImportManager = addon.ImportManager
+
+-- ============================================================================
+-- Test data
+-- ============================================================================
+
+local function Member(overrides)
+    local member = {
+        char = '"Thrall"',
+        discordName = '"Alice"',
+        discordId = '"123456789012345678"',
+        class = '"Shaman"',
+        spec = '"Enhancement"',
+        role = '"DD"',
+        status = '"active"',
+        note = '"Bring flasks"',
     }
-    if parent then
-        table.insert(parent.children, frame)
+    for key, value in pairs(overrides or {}) do
+        member[key] = value
     end
-    return frame
+    
+    return string.format(
+        '{"char":%s,"discord":{"name":%s,"id":%s},"class":%s,"spec":%s,"role":%s,"status":%s,"note":%s}',
+        member.char, member.discordName, member.discordId, member.class,
+        member.spec, member.role, member.status, member.note
+    )
 end
 
--- Mock JsonParser
-local MockJsonParser = {}
-function MockJsonParser:Parse(text)
-    if not text or text == "" then
-        return false, "Empty JSON"
-    end
-    
-    -- Simple mock: try to parse as valid JSON
-    if text:find("{") and text:find("}") then
-        return true, { event = { name = "Test", instance = "Test" }, members = {} }
-    end
-    
-    return false, "Invalid JSON"
+local function Export(members, event)
+    event = event or '{"name":"Molten Core Night","instance":"Molten Core"}'
+    return string.format('{"event":%s,"members":[%s]}', event, table.concat(members or {}, ","))
 end
 
--- Mock Validator
-local MockValidator = {}
-function MockValidator:new()
-    local self = setmetatable({}, MockValidator)
-    return self
+-- Mirrors the WoWGroupPlanner export format, including null char/note/class/spec values.
+local function FullExport()
+    return Export({
+        Member(),
+        Member({ char = "null", discordName = '"Bob"', discordId = '"223456789012345678"',
+                 class = '"Warrior"', spec = '"Protection"', role = '"Tank"', status = '"bank"', note = "null" }),
+        Member({ char = '"Healz"', discordName = '"Cara"', discordId = '"323456789012345678"',
+                 class = "null", spec = "null", role = '"Heal"', status = '"late"', note = "null" }),
+    })
 end
 
-function MockValidator:Validate(data)
-    if not data then
-        return false, { "No data" }
-    end
-    
-    local errors = {}
-    
-    if not data.event then
-        table.insert(errors, "Missing event")
-    elseif not data.event.name then
-        table.insert(errors, "Missing event.name")
-    end
-    
-    if not data.members then
-        table.insert(errors, "Missing members array")
-    end
-    
-    return #errors == 0, errors
+local function NewDialog()
+    return ImportDialog:new(CreateFrame("Frame"))
 end
 
-addon.JsonParser = MockJsonParser
-addon.Validator = MockJsonParser
-addon.EventDataValidator = MockValidator
-addon.DataManager = { }
+local function NewContainer()
+    local container = { members = {}, clearCount = 0 }
+    function container:Clear()
+        self.members = {}
+        self.clearCount = self.clearCount + 1
+    end
+    function container:AddMember(member)
+        table.insert(self.members, member)
+        return true
+    end
+    function container:GetMemberCount()
+        return #self.members
+    end
+    return container
+end
+
+local function NewManager(container)
+    local manager = ImportManager:new()
+    manager.memberSelection = { ClearAllSelections = function() end }
+    manager:SetTableContainer(container or NewContainer())
+    return manager
+end
+
+local function ValidationErrors(data)
+    return NewDialog():ValidateImportData(data)
+end
+
+local function ParsedExport()
+    local ok, data = NewDialog():ValidateAndParseJSON(FullExport())
+    AssertTrue(ok)
+    return data
+end
 
 -- ============================================================================
--- Test Framework
+-- TextInputField
 -- ============================================================================
 
-local TestRunner = {}
-TestRunner.tests = {}
-TestRunner.passed = 0
-TestRunner.failed = 0
-
-function TestRunner:AddTest(name, testFn)
-    table.insert(self.tests, { name = name, fn = testFn })
-end
-
-function TestRunner:Run()
-    print("\n" .. string.rep("=", 70))
-    print("PHASE 7 UNIT TESTS - Import Dialog & Manager")
-    print(string.rep("=", 70) .. "\n")
+TestRunner:Describe("TextInputField", function(it)
+    it("creates a frame and an edit box", function()
+        local field = TextInputField:new(CreateFrame("Frame"), 400, 200)
+        AssertNotNil(field.frame)
+        AssertNotNil(field.editBox)
+        AssertEqual(field.width, 400)
+        AssertEqual(field.height, 200)
+    end)
     
-    for _, test in ipairs(self.tests) do
-        local success, err = xpcall(test.fn, debug.traceback)
+    it("degrades gracefully without a parent", function()
+        local field = TextInputField:new(nil)
+        AssertNil(field.frame)
+        AssertEqual(field:GetText(), "")
+        AssertFalse(field:SetText("x"))
+        AssertFalse(field:SelectAll())
+    end)
+    
+    it("sets, appends, gets and clears text", function()
+        local field = TextInputField:new(CreateFrame("Frame"))
+        AssertTrue(field:IsEmpty())
         
-        if success then
-            print("✓ " .. test.name)
-            self.passed = self.passed + 1
-        else
-            print("✗ " .. test.name)
-            print("  Error: " .. err)
-            self.failed = self.failed + 1
+        field:SetText("Hello")
+        AssertEqual(field:GetText(), "Hello")
+        AssertFalse(field:IsEmpty())
+        
+        field:AppendText(" World")
+        AssertEqual(field:GetText(), "Hello World")
+        AssertEqual(field:GetLength(), 11)
+        
+        field:Clear()
+        AssertEqual(field:GetText(), "")
+        AssertTrue(field:IsEmpty())
+    end)
+    
+    it("treats nil text as empty", function()
+        local field = TextInputField:new(CreateFrame("Frame"))
+        field:SetText("abc")
+        field:SetText(nil)
+        AssertEqual(field:GetText(), "")
+    end)
+    
+    it("notifies onTextChanged with the current text", function()
+        local field = TextInputField:new(CreateFrame("Frame"))
+        local received
+        field.onTextChanged = function(text) received = text end
+        
+        field:SetText("pasted")
+        field.editBox.scripts.OnTextChanged()
+        AssertEqual(received, "pasted")
+    end)
+    
+    it("clears the text on Escape", function()
+        local field = TextInputField:new(CreateFrame("Frame"))
+        field:SetText("abc")
+        field.editBox.scripts.OnEscapePressed()
+        AssertEqual(field:GetText(), "")
+    end)
+    
+    it("resizes frame, edit box and scroll frame together", function()
+        local field = TextInputField:new(CreateFrame("Frame"), 400, 200)
+        field:SetSize(500, 300)
+        AssertEqual(field.frame:GetWidth(), 500)
+        AssertEqual(field.editBox:GetWidth(), 490)
+        AssertEqual(field.scrollBar:GetHeight(), 290)
+    end)
+    
+    it("shows and hides its frame", function()
+        local field = TextInputField:new(CreateFrame("Frame"))
+        field:Hide()
+        AssertFalse(field:IsVisible())
+        field:Show()
+        AssertTrue(field:IsVisible())
+    end)
+    
+    it("releases its widgets on Destroy", function()
+        local field = TextInputField:new(CreateFrame("Frame"))
+        field:Destroy()
+        AssertNil(field.frame)
+        AssertNil(field.editBox)
+    end)
+end)
+
+-- ============================================================================
+-- ImportDialog - lifecycle
+-- ============================================================================
+
+TestRunner:Describe("ImportDialog lifecycle", function(it)
+    it("starts closed with a hidden error display", function()
+        local dialog = NewDialog()
+        AssertNotNil(dialog.frame)
+        AssertFalse(dialog:IsOpen())
+        AssertFalse(dialog.frame:IsVisible())
+        AssertFalse(dialog.errorFrame:IsVisible())
+    end)
+    
+    it("opens, closes and toggles", function()
+        local dialog = NewDialog()
+        
+        AssertTrue(dialog:Open())
+        AssertTrue(dialog:IsOpen())
+        AssertTrue(dialog.frame:IsVisible())
+        
+        dialog:Close()
+        AssertFalse(dialog:IsOpen())
+        AssertFalse(dialog.frame:IsVisible())
+        
+        dialog:Toggle()
+        AssertTrue(dialog:IsOpen())
+        dialog:Toggle()
+        AssertFalse(dialog:IsOpen())
+    end)
+    
+    it("clears old text and errors when opened", function()
+        local dialog = NewDialog()
+        dialog.textInput:SetText("old")
+        dialog:ShowError("old error")
+        
+        dialog:Open()
+        AssertTrue(dialog.textInput:IsEmpty())
+        AssertFalse(dialog.errorFrame:IsVisible())
+    end)
+    
+    it("shows and hides errors", function()
+        local dialog = NewDialog()
+        
+        AssertTrue(dialog:ShowError("Test error"))
+        AssertTrue(dialog.errorFrame:IsVisible())
+        AssertEqual(dialog.errorText:GetText(), "Test error")
+        
+        dialog:HideErrors()
+        AssertFalse(dialog.errorFrame:IsVisible())
+        AssertEqual(dialog.errorText:GetText(), "")
+    end)
+    
+    it("hides errors as soon as new text arrives", function()
+        local dialog = NewDialog()
+        dialog:ShowError("Test error")
+        dialog.textInput:SetText("{")
+        dialog.textInput.editBox.scripts.OnTextChanged()
+        AssertFalse(dialog.errorFrame:IsVisible())
+    end)
+    
+    it("is inert without a parent", function()
+        local dialog = ImportDialog:new(nil)
+        AssertFalse(dialog:Open())
+        AssertFalse(dialog:Close())
+    end)
+    
+    it("uses localized captions", function()
+        local dialog = NewDialog()
+        AssertEqual(dialog.importBtn:GetText(), addon.L_enUS.BUTTON_IMPORT)
+        AssertEqual(dialog.cancelBtn:GetText(), addon.L_enUS.BUTTON_CANCEL)
+        AssertEqual(dialog.titleBar:GetText(), addon.L_enUS.IMPORT_DIALOG_TITLE)
+    end)
+end)
+
+-- ============================================================================
+-- ImportDialog - JSON parsing and validation (real JSON decoder and validator)
+-- ============================================================================
+
+TestRunner:Describe("ImportDialog JSON validation", function(it)
+    it("accepts a full export including null char/note/class/spec", function()
+        local dialog = NewDialog()
+        local ok, data = dialog:ValidateAndParseJSON(FullExport())
+        
+        AssertTrue(ok, dialog.errorText:GetText())
+        AssertEqual(data.event.name, "Molten Core Night")
+        AssertEqual(data.event.instance, "Molten Core")
+        AssertEqual(#data.members, 3)
+        AssertEqual(data.members[1].char, "Thrall")
+        AssertNil(data.members[2].char)
+        AssertNil(data.members[2].note)
+        AssertEqual(data.members[2].role, "Tank")
+        AssertEqual(data.members[3].status, "late")
+        AssertFalse(dialog.errorFrame:IsVisible())
+    end)
+    
+    it("accepts an event without members", function()
+        local ok = NewDialog():ValidateAndParseJSON(Export({}))
+        AssertTrue(ok)
+    end)
+    
+    it("rejects malformed JSON with a parse error", function()
+        local dialog = NewDialog()
+        local ok = dialog:ValidateAndParseJSON('{"event": ')
+        
+        AssertFalse(ok)
+        AssertTrue(dialog.errorFrame:IsVisible())
+        AssertTrue(dialog.errorText:GetText():find(addon.L_enUS.IMPORT_INVALID_JSON, 1, true) ~= nil)
+    end)
+    
+    it("rejects a payload without event or members", function()
+        local errors = ValidationErrors({ members = {} })
+        AssertEqual(errors[1], addon.L_enUS.VALIDATION_MISSING_EVENT)
+        
+        errors = ValidationErrors({ event = { name = "A", instance = "B" } })
+        AssertEqual(errors[1], addon.L_enUS.VALIDATION_MISSING_MEMBERS)
+        
+        errors = ValidationErrors("text")
+        AssertEqual(errors[1], addon.L_enUS.VALIDATION_MISSING_EVENT)
+    end)
+    
+    it("requires event name and instance", function()
+        local errors = ValidationErrors({ event = { name = "A" }, members = {} })
+        AssertEqual(#errors, 1)
+        AssertTrue(errors[1]:find("instance", 1, true) ~= nil)
+        
+        errors = ValidationErrors({ event = { instance = "B" }, members = {} })
+        AssertEqual(#errors, 1)
+        AssertTrue(errors[1]:find("name", 1, true) ~= nil)
+    end)
+    
+    it("rejects roles other than Tank, Heal and DD", function()
+        AssertFalse((NewDialog():ValidateAndParseJSON(Export({ Member({ role = '"Mage"' }) }))))
+        AssertFalse((NewDialog():ValidateAndParseJSON(Export({ Member({ role = '""' }) }))))
+        
+        for _, role in ipairs({ "Tank", "Heal", "DD" }) do
+            AssertTrue(NewDialog():ValidateAndParseJSON(Export({ Member({ role = '"' .. role .. '"' }) })), role)
         end
-    end
+    end)
     
-    print("\n" .. string.rep("=", 70))
-    print(string.format("Results: %d passed, %d failed / %d total",
-        self.passed, self.failed, self.passed + self.failed))
-    print(string.rep("=", 70) .. "\n")
-end
-
-function assert_equal(actual, expected, message)
-    if actual ~= expected then
-        error(string.format("%s (expected %s, got %s)", message or "Assertion failed", tostring(expected), tostring(actual)))
-    end
-end
-
-function assert_true(condition, message)
-    if not condition then
-        error(message or "Expected true but got false")
-    end
-end
-
-function assert_false(condition, message)
-    if condition then
-        error(message or "Expected false but got true")
-    end
-end
-
-function assert_nil(value, message)
-    if value ~= nil then
-        error(message or "Expected nil but got " .. tostring(value))
-    end
-end
-
-function assert_not_nil(value, message)
-    if value == nil then
-        error(message or "Expected non-nil value")
-    end
-end
-
-function assert_string(value, message)
-    if type(value) ~= "string" then
-        error(message or "Expected string but got " .. type(value))
-    end
-end
-
--- ============================================================================
--- TextInputField Tests
--- ============================================================================
-
-TestRunner:AddTest("TextInputField: Create field", function()
-    local parent = CreateFrame("Frame")
-    local TextInputField = require("src.ui.text_input")
-    addon.TextInputField = TextInputField
+    it("rejects statuses other than active, bank and late", function()
+        AssertFalse((NewDialog():ValidateAndParseJSON(Export({ Member({ status = '"declined"' }) }))))
+        
+        for _, status in ipairs({ "active", "bank", "late" }) do
+            AssertTrue(NewDialog():ValidateAndParseJSON(Export({ Member({ status = '"' .. status .. '"' }) })), status)
+        end
+    end)
     
-    local field = TextInputField:new(parent, 400, 200)
-    assert_not_nil(field, "Field should be created")
-    assert_not_nil(field.frame, "Frame should exist")
-end)
-
-TestRunner:AddTest("TextInputField: Set and get text", function()
-    local parent = CreateFrame("Frame")
-    local TextInputField = require("src.ui.text_input")
+    it("requires the discord object and a long enough discord id", function()
+        local errors = ValidationErrors({
+            event = { name = "A", instance = "B" },
+            members = { { role = "DD", status = "active" } },
+        })
+        AssertTrue(#errors >= 1)
+        AssertTrue(errors[1]:find("discord", 1, true) ~= nil)
+        
+        local dialog = NewDialog()
+        AssertFalse((dialog:ValidateAndParseJSON(Export({ Member({ discordId = '"123"' }) }))))
+    end)
     
-    local field = TextInputField:new(parent, 400, 200)
+    it("reports the member index with each member error", function()
+        local errors = ValidationErrors({
+            event = { name = "A", instance = "B" },
+            members = {
+                { discord = { name = "Ok", id = "123456789012345678" }, role = "DD", status = "active" },
+                { discord = { name = "Bad", id = "123456789012345678" }, role = "Nope", status = "active" },
+            },
+        })
+        AssertEqual(#errors, 1)
+        AssertTrue(errors[1]:find("Member 2", 1, true) ~= nil)
+    end)
     
-    -- Mock the editBox
-    field.editBox.GetText = function() return field.editBox._text or "" end
-    field.editBox.SetText = function(self, t) self._text = t end
+    it("accepts a full 40 player raid", function()
+        local members = {}
+        for i = 1, 40 do
+            members[i] = Member()
+        end
+        AssertTrue(NewDialog():ValidateAndParseJSON(Export(members)))
+    end)
     
-    field:SetText("Test Text")
-    local text = field:GetText()
+    it("lists at most five errors and counts the rest", function()
+        local members = {}
+        for i = 1, 8 do
+            members[i] = Member({ role = '"Nope"' })
+        end
+        
+        local dialog = NewDialog()
+        AssertFalse((dialog:ValidateAndParseJSON(Export(members))))
+        
+        local text = dialog.errorText:GetText()
+        AssertTrue(text:find("5. ", 1, true) ~= nil)
+        AssertTrue(text:find("6. ", 1, true) == nil)
+        AssertTrue(text:find(string.format(addon.L_enUS.IMPORT_MORE_ERRORS, 3), 1, true) ~= nil)
+    end)
     
-    -- Will be empty due to mock, but method works
-    assert_true(field.editBox._text == "Test Text", "Text should be set")
-end)
-
-TestRunner:AddTest("TextInputField: Clear text", function()
-    local parent = CreateFrame("Frame")
-    local TextInputField = require("src.ui.text_input")
+    it("reports missing parser or validator", function()
+        local dialog = NewDialog()
+        local json = addon.JSON
+        addon.JSON = nil
+        local ok = dialog:ValidateAndParseJSON(FullExport())
+        addon.JSON = json
+        
+        AssertFalse(ok)
+        AssertEqual(dialog.errorText:GetText(), addon.L_enUS.IMPORT_UNAVAILABLE)
+    end)
     
-    local field = TextInputField:new(parent, 400, 200)
-    field.editBox.GetText = function() return field.editBox._text or "" end
-    field.editBox.SetText = function(self, t) self._text = t end
-    
-    field:SetText("Text")
-    field:Clear()
-    
-    assert_true(field.editBox._text == "", "Text should be cleared")
-end)
-
-TestRunner:AddTest("TextInputField: Check if empty", function()
-    local parent = CreateFrame("Frame")
-    local TextInputField = require("src.ui.text_input")
-    
-    local field = TextInputField:new(parent, 400, 200)
-    field.editBox.GetText = function() return "" end
-    
-    assert_true(field:IsEmpty(), "Should be empty initially")
-end)
-
-TestRunner:AddTest("TextInputField: Get text length", function()
-    local parent = CreateFrame("Frame")
-    local TextInputField = require("src.ui.text_input")
-    
-    local field = TextInputField:new(parent, 400, 200)
-    field.editBox.GetText = function() return "Hello World" end
-    
-    local length = field:GetLength()
-    assert_equal(length, 11, "Length should be 11")
+    it("localizes dialog errors", function()
+        local dialog = NewDialog()
+        helpers.SetLocale("deDE")
+        dialog.textInput:SetText("")
+        dialog:OnImportClick()
+        helpers.SetLocale("enUS")
+        
+        AssertEqual(dialog.errorText:GetText(), addon.L_deDE.IMPORT_EMPTY)
+    end)
 end)
 
 -- ============================================================================
--- ImportDialog Tests
+-- ImportDialog - buttons
 -- ============================================================================
 
-TestRunner:AddTest("ImportDialog: Create dialog", function()
-    local parent = CreateFrame("Frame")
-    local ImportDialog = require("src.ui.import_dialog")
-    addon.ImportDialog = ImportDialog
+TestRunner:Describe("ImportDialog buttons", function(it)
+    it("shows an error and keeps the dialog open for empty input", function()
+        local dialog = NewDialog()
+        local called = false
+        dialog.onImportSuccess = function() called = true end
+        dialog:Open()
+        
+        dialog.importBtn:Click("LeftButton")
+        AssertFalse(called)
+        AssertTrue(dialog:IsOpen())
+        AssertEqual(dialog.errorText:GetText(), addon.L_enUS.IMPORT_EMPTY)
+    end)
     
-    local dialog = ImportDialog:new(parent)
-    assert_not_nil(dialog, "Dialog should be created")
-    assert_not_nil(dialog.frame, "Dialog frame should exist")
-    assert_false(dialog.isOpen, "Dialog should start closed")
-end)
-
-TestRunner:AddTest("ImportDialog: Open and close", function()
-    local parent = CreateFrame("Frame")
-    local ImportDialog = require("src.ui.import_dialog")
+    it("keeps the dialog open and the callback silent for invalid JSON", function()
+        local dialog = NewDialog()
+        local called = false
+        dialog.onImportSuccess = function() called = true end
+        dialog:Open()
+        dialog.textInput:SetText("not json")
+        
+        dialog:OnImportClick()
+        AssertFalse(called)
+        AssertTrue(dialog:IsOpen())
+        AssertTrue(dialog.errorFrame:IsVisible())
+        AssertNil(dialog:GetImportedData())
+    end)
     
-    local dialog = ImportDialog:new(parent)
+    it("hands valid data to the success callback and closes", function()
+        local dialog = NewDialog()
+        local received
+        dialog.onImportSuccess = function(data) received = data end
+        dialog:Open()
+        dialog.textInput:SetText(FullExport())
+        
+        dialog.importBtn:Click("LeftButton")
+        AssertNotNil(received)
+        AssertEqual(#received.members, 3)
+        AssertEqual(dialog:GetImportedData(), received)
+        AssertFalse(dialog:IsOpen())
+        
+        dialog:ClearImportedData()
+        AssertNil(dialog:GetImportedData())
+    end)
     
-    dialog:Open()
-    assert_true(dialog:IsOpen(), "Dialog should be open")
-    
-    dialog:Close()
-    assert_false(dialog:IsOpen(), "Dialog should be closed")
-end)
-
-TestRunner:AddTest("ImportDialog: Toggle dialog", function()
-    local parent = CreateFrame("Frame")
-    local ImportDialog = require("src.ui.import_dialog")
-    
-    local dialog = ImportDialog:new(parent)
-    
-    dialog:Toggle()
-    assert_true(dialog:IsOpen(), "Dialog should be open after toggle")
-    
-    dialog:Toggle()
-    assert_false(dialog:IsOpen(), "Dialog should be closed after second toggle")
-end)
-
-TestRunner:AddTest("ImportDialog: Show and hide errors", function()
-    local parent = CreateFrame("Frame")
-    local ImportDialog = require("src.ui.import_dialog")
-    
-    local dialog = ImportDialog:new(parent)
-    
-    dialog:ShowError("Test error")
-    assert_true(dialog.errorFrame:IsVisible(), "Error frame should be visible")
-    
-    dialog:HideErrors()
-    assert_false(dialog.errorFrame:IsVisible(), "Error frame should be hidden")
-end)
-
--- ============================================================================
--- ImportManager Tests
--- ============================================================================
-
-TestRunner:AddTest("ImportManager: Create manager", function()
-    local ImportManager = require("src.core.import_manager")
-    addon.ImportManager = ImportManager
-    
-    local manager = ImportManager:new()
-    assert_not_nil(manager, "Manager should be created")
-    assert_nil(manager.lastImportedData, "Should have no imported data initially")
-end)
-
-TestRunner:AddTest("ImportManager: Set import dialog", function()
-    local parent = CreateFrame("Frame")
-    local ImportDialog = require("src.ui.import_dialog")
-    local ImportManager = require("src.core.import_manager")
-    
-    local manager = ImportManager:new()
-    local dialog = ImportDialog:new(parent)
-    
-    local success = manager:SetImportDialog(dialog)
-    assert_true(success, "Should set dialog successfully")
-    assert_not_nil(manager.importDialog, "Dialog should be set")
-end)
-
-TestRunner:AddTest("ImportManager: Get status summary", function()
-    local ImportManager = require("src.core.import_manager")
-    
-    local manager = ImportManager:new()
-    
-    local summary = manager:GetStatusSummary()
-    assert_not_nil(summary, "Summary should be a table")
-    assert_nil(summary.lastEventName, "Event name should be nil initially")
-    assert_equal(summary.loadedMembers, 0, "Loaded members should be 0")
-end)
-
-TestRunner:AddTest("ImportManager: Reset manager", function()
-    local ImportManager = require("src.core.import_manager")
-    
-    local manager = ImportManager:new()
-    manager.lastEventName = "Test Event"
-    
-    manager:Reset()
-    
-    assert_nil(manager.lastEventName, "Event name should be nil after reset")
-    assert_nil(manager.lastImportedData, "Imported data should be nil after reset")
+    it("cancel closes the dialog and calls the cancel callback", function()
+        local dialog = NewDialog()
+        local cancelled = false
+        dialog.onImportCancel = function() cancelled = true end
+        dialog:Open()
+        
+        dialog.cancelBtn:Click("LeftButton")
+        AssertTrue(cancelled)
+        AssertFalse(dialog:IsOpen())
+    end)
 end)
 
 -- ============================================================================
--- Integration Tests
+-- ImportManager
 -- ============================================================================
 
-TestRunner:AddTest("Integration: ImportDialog to ImportManager workflow", function()
-    local parent = CreateFrame("Frame")
-    local ImportDialog = require("src.ui.import_dialog")
-    local ImportManager = require("src.core.import_manager")
+TestRunner:Describe("ImportManager", function(it)
+    it("starts without imported data", function()
+        local manager = ImportManager:new()
+        AssertNil(manager.lastImportedData)
+        AssertNil(manager:GetLastEventName())
+        AssertNil(manager:GetLastEventInstance())
+        AssertNil(manager:GetLastImportedData())
+        AssertEqual(manager:GetLoadedMemberCount(), 0)
+    end)
     
-    local dialog = ImportDialog:new(parent)
-    local manager = ImportManager:new()
+    it("rejects invalid dialogs and containers", function()
+        local manager = ImportManager:new()
+        AssertFalse(manager:SetImportDialog(nil))
+        AssertFalse(manager:SetTableContainer(nil))
+        AssertFalse(manager:OpenImportDialog())
+        AssertFalse(manager:CloseImportDialog())
+        AssertFalse(manager:IsImportDialogOpen())
+    end)
     
-    manager:SetImportDialog(dialog)
+    it("opens and closes the registered dialog", function()
+        local manager = ImportManager:new()
+        AssertTrue(manager:SetImportDialog(NewDialog()))
+        
+        AssertFalse(manager:IsImportDialogOpen())
+        AssertTrue(manager:OpenImportDialog())
+        AssertTrue(manager:IsImportDialogOpen())
+        AssertTrue(manager:CloseImportDialog())
+        AssertFalse(manager:IsImportDialogOpen())
+    end)
     
-    assert_true(manager:IsImportDialogOpen() == false, "Dialog should start closed")
-    manager:OpenImportDialog()
-    assert_true(manager:IsImportDialogOpen() == true, "Dialog should be open")
-    manager:CloseImportDialog()
-    assert_true(manager:IsImportDialogOpen() == false, "Dialog should be closed")
+    it("loads an imported event into the table container", function()
+        local container = NewContainer()
+        local manager = NewManager(container)
+        local completed
+        manager.onImportComplete = function(name, instance, count) completed = { name, instance, count } end
+        
+        local ok, data = NewDialog():ValidateAndParseJSON(FullExport())
+        AssertTrue(ok)
+        AssertTrue(manager:OnImportSuccess(data))
+        
+        AssertEqual(manager:GetLastEventName(), "Molten Core Night")
+        AssertEqual(manager:GetLastEventInstance(), "Molten Core")
+        AssertEqual(manager:GetLastImportedData(), data)
+        AssertEqual(manager:GetLoadedMemberCount(), 3)
+        AssertEqual(container.members[2].discord.name, "Bob")
+        AssertEqual(completed[1], "Molten Core Night")
+        AssertEqual(completed[3], 3)
+    end)
+    
+    it("replaces the previous table content on a new import", function()
+        local container = NewContainer()
+        local manager = NewManager(container)
+        local data = ParsedExport()
+        
+        manager:OnImportSuccess(data)
+        manager:OnImportSuccess(data)
+        AssertEqual(container.clearCount, 2)
+        AssertEqual(manager:GetLoadedMemberCount(), 3)
+    end)
+    
+    it("skips members without role or status", function()
+        local container = NewContainer()
+        local manager = NewManager(container)
+        
+        local ok = manager:OnImportSuccess({
+            event = { name = "A", instance = "B" },
+            members = {
+                { discord = { name = "NoRole" }, status = "active" },
+                { discord = { name = "Fine" }, role = "DD", status = "active" },
+            },
+        })
+        AssertTrue(ok)
+        AssertEqual(manager:GetLoadedMemberCount(), 1)
+        AssertEqual(container.members[1].discord.name, "Fine")
+    end)
+    
+    it("reports an error when no member can be loaded", function()
+        local manager = NewManager()
+        local errorMessage
+        manager.onImportError = function(message) errorMessage = message end
+        
+        local ok = manager:OnImportSuccess({
+            event = { name = "A", instance = "B" },
+            members = { { discord = { name = "NoRole" } } },
+        })
+        AssertFalse(ok)
+        AssertNotNil(errorMessage)
+    end)
+    
+    it("accepts an event without members", function()
+        local container = NewContainer()
+        local manager = NewManager(container)
+        
+        AssertTrue(manager:OnImportSuccess({ event = { name = "A", instance = "B" }, members = {} }))
+        AssertEqual(manager:GetLastEventName(), "A")
+        AssertEqual(container.clearCount, 1)
+    end)
+    
+    it("needs a table container and data", function()
+        local manager = ImportManager:new()
+        AssertFalse(manager:OnImportSuccess(nil))
+        AssertFalse(manager:OnImportSuccess({ event = { name = "A", instance = "B" }, members = { {} } }))
+    end)
+    
+    it("identifies members by character or discord name", function()
+        local manager = ImportManager:new()
+        AssertEqual(manager:_GetMemberIdentifier({ char = "Thrall", discord = { name = "Alice" } }), "Thrall")
+        AssertEqual(manager:_GetMemberIdentifier({ discord = { name = "Alice" } }), "Alice")
+        AssertEqual(manager:_GetMemberIdentifier({}), "Unknown")
+        AssertEqual(manager:_GetMemberIdentifier(nil), "Unknown")
+    end)
+    
+    it("summarizes its status", function()
+        local manager = NewManager()
+        local summary = manager:GetStatusSummary()
+        AssertNil(summary.lastEventName)
+        AssertEqual(summary.loadedMembers, 0)
+        AssertFalse(summary.dialogOpen)
+        
+        manager:OnImportSuccess(ParsedExport())
+        summary = manager:GetStatusSummary()
+        AssertEqual(summary.lastEventName, "Molten Core Night")
+        AssertEqual(summary.loadedMembers, 3)
+    end)
+    
+    it("resets state and clears the container", function()
+        local container = NewContainer()
+        local manager = NewManager(container)
+        manager:OnImportSuccess(ParsedExport())
+        
+        manager:Reset()
+        AssertNil(manager.lastImportedData)
+        AssertNil(manager.lastEventName)
+        AssertNil(manager.lastEventInstance)
+        AssertEqual(container:GetMemberCount(), 0)
+    end)
 end)
 
-TestRunner:AddTest("Integration: Get last imported event info", function()
-    local ImportManager = require("src.core.import_manager")
-    
-    local manager = ImportManager:new()
-    
-    local eventName = manager:GetLastEventName()
-    local instance = manager:GetLastEventInstance()
-    
-    assert_nil(eventName, "Event name should be nil initially")
-    assert_nil(instance, "Instance should be nil initially")
-end)
+-- ============================================================================
+-- End-to-end: pasted JSON -> dialog -> manager -> table
+-- ============================================================================
 
--- ============================================================================
--- Run Tests
--- ============================================================================
+TestRunner:Describe("Import workflow", function(it)
+    it("imports pasted JSON through dialog and manager", function()
+        local container = NewContainer()
+        local manager = NewManager(container)
+        local dialog = NewDialog()
+        manager:SetImportDialog(dialog)
+        
+        manager:OpenImportDialog()
+        dialog.textInput:SetText(FullExport())
+        dialog.importBtn:Click("LeftButton")
+        
+        AssertFalse(manager:IsImportDialogOpen())
+        AssertEqual(manager:GetLastEventName(), "Molten Core Night")
+        AssertEqual(manager:GetLoadedMemberCount(), 3)
+        AssertNil(container.members[2].char)
+    end)
+    
+    it("leaves the table untouched when the JSON is invalid", function()
+        local container = NewContainer()
+        local manager = NewManager(container)
+        local dialog = NewDialog()
+        manager:SetImportDialog(dialog)
+        
+        manager:OpenImportDialog()
+        dialog.textInput:SetText(Export({ Member({ role = '"Bard"' }) }))
+        dialog:OnImportClick()
+        
+        AssertTrue(manager:IsImportDialogOpen())
+        AssertEqual(container.clearCount, 0)
+        AssertNil(manager:GetLastEventName())
+    end)
+end)
 
 TestRunner:Run()
-
-print("Phase 7 test suite complete!")
-print("Run with: lua tests/test_phase7_import.lua")

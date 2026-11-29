@@ -51,7 +51,7 @@ function EventManager:FireEvent(eventName, ...)
     for _, callback in ipairs(eventRegistry[eventName]) do
         local success, errorMsg = pcall(callback, eventName, ...)
         if not success then
-            addon.log.error("Error in event handler for %s: %s", eventName, errorMsg)
+            addon.log.error("Error in event handler for %s: %s", eventName, tostring(errorMsg))
         end
     end
 end
@@ -138,7 +138,7 @@ local function Throttle(key, func, delay)
             return
         end
         
-        cache.timer = C_Timer.After(delay - (now - cache.lastCall), function()
+        cache.timer = C_Timer.NewTimer(delay - (now - cache.lastCall), function()
             cache.lastCall = GetTime()
             cache.timer = nil
             func()
@@ -156,14 +156,12 @@ local function Debounce(key, func, delay)
     local cache = throttleCache[key]
     
     if cache.timer then
-        C_Timer.After(0.001, function()
-            cache.timer:Cancel()
-        end)
+        cache.timer:Cancel()
     end
     
-    cache.timer = C_Timer.After(delay, function()
-        func()
+    cache.timer = C_Timer.NewTimer(delay, function()
         cache.timer = nil
+        func()
     end)
 end
 

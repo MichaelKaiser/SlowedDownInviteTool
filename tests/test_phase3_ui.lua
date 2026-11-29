@@ -10,92 +10,14 @@ local AssertNotNil = testFramework.AssertNotNil
 local AssertTrue = testFramework.AssertTrue
 local AssertFalse = testFramework.AssertFalse
 
--- Mock WoW globals
-_G.GetTime = function() return 0 end
-_G.C_Timer = { After = function() end }
-_G.UIParent = {}
-_G.CreateFrame = function(type, name, parent, template)
-    local frame = {
-        name = name,
-        type = type,
-        parent = parent,
-        shown = true,
-        width = 100,
-        height = 100,
-        x = 0,
-        y = 0,
-    }
-    function frame:SetSize(w, h)
-        self.width = w
-        self.height = h
-    end
-    function frame:SetPoint(...) end
-    function frame:SetFrameStrata(s) end
-    function frame:SetFrameLevel(l) end
-    function frame:SetMovable(b) end
-    function frame:EnableMouse(b) end
-    function frame:SetBackdrop(b) end
-    function frame:SetBackdropColor(r, g, b, a) end
-    function frame:SetBackdropBorderColor(r, g, b, a) end
-    function frame:Show() self.shown = true end
-    function frame:Hide() self.shown = false end
-    function frame:IsShown() return self.shown end
-    function frame:CreateFontString(name, layer, font)
-        return {
-            SetPoint = function() end,
-            SetText = function(self, text) self.text = text end,
-            SetTextColor = function() end,
-            GetFontString = function() return self end,
-        }
-    end
-    function frame:StartMoving() end
-    function frame:StopMovingOrSizing() end
-    function frame:GetLeft() return self.x end
-    function frame:GetTop() return self.y end
-    function frame:ClearAllPoints() end
-    function frame:GetFontString() return nil end
-    return frame
-end
+local uiHelpers = require("tests.ui_helpers")
+local addon = require("tests.bootstrap").addon
 
--- Mock localization
-_G.L = function(key) return key end
-
--- Load modules with mocked WoW API
-local function LoadAddonMocks()
-    if not _G.addon then
-        _G.addon = {
-            core = {},
-            log = {
-                debug = function() end,
-                warn = function() end,
-                info = function() end,
-                error = function() end,
-            },
-            L = function(key) return key end,
-        }
-    end
-    
-    -- Mock TableUtils if needed
-    if not addon.TableUtils then
-        addon.TableUtils = {
-            DeepClone = function(t)
-                if type(t) == "table" then
-                    local clone = {}
-                    for k, v in pairs(t) do
-                        clone[k] = addon.TableUtils.DeepClone(v)
-                    end
-                    return clone
-                end
-                return t
-            end
-        }
-    end
-end
-
-LoadAddonMocks()
-
--- Note: Full integration tests would require more complete WoW API mocking
--- These tests verify the structure and basic logic
+uiHelpers.InstallWoWMock()
+require("src.utils.table_utils")
+require("src.ui.styles")
+require("src.ui.window_manager")
+require("src.ui.main_window")
 
 -- ============================================================================
 -- Window State Manager Tests
@@ -202,6 +124,36 @@ TestRunner:Describe("Phase 3 - Window State Manager", function(it)
         
         manager:ResetWindowState("TestWindow")
         AssertTrue(manager:HasState("TestWindow"))  -- Should have default state now
+        local x, y = manager:LoadPosition("TestWindow")
+        AssertEqual(x, 50)
+        AssertEqual(y, 50)
+    end)
+    
+    it("should reset all states to defaults", function()
+        local WindowStateManager = require("src.ui.window_manager")
+        local manager = WindowStateManager:new()
+        
+        manager:SetDefaultPosition("A", 1, 2)
+        manager:SavePosition("A", 10, 20)
+        manager:SavePosition("B", 30, 40)
+        
+        manager:ResetAllStates()
+        
+        local x, y = manager:LoadPosition("A")
+        AssertEqual(x, 1)
+        AssertEqual(y, 2)
+        AssertFalse(manager:HasState("B"))
+    end)
+    
+    it("should return a deep copy of all states", function()
+        local WindowStateManager = require("src.ui.window_manager")
+        local manager = WindowStateManager:new()
+        
+        manager:SaveState("A", {x = 1})
+        local copy = manager:GetAllStates()
+        copy.A.x = 99
+        
+        AssertEqual(manager:LoadState("A").x, 1)
     end)
 end)
 
@@ -342,6 +294,94 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         window:SetSize(800, 600)
         AssertEqual(window.width, 800)
         AssertEqual(window.height, 600)
+    end)
+    
+    it("should create frames with BackdropTemplate and localized title", function()
+        local MainWindow = require("src.ui.main_window")
+        local window = MainWindow:new("TestWindowFrames")
+        window:Initialize()
+        
+        AssertNotNil(window.frame)
+        AssertNotNil(window.headerFrame)
+        AssertNotNil(window.contentFrame)
+        AssertEqual(window.frame.width, 600)
+        AssertEqual(window.headerTitle.text, addon.L("WINDOW_TITLE"))
+        AssertTrue(window:IsShown())
+    end)
+    
+    it("should resize frames", function()
+        local MainWindow = require("src.ui.main_window")
+        local window = MainWindow:new("TestWindowResize")
+        window:Initialize()
+        
+        window:SetSize(800, 500)
+        AssertEqual(window.frame.width, 800)
+        AssertEqual(window.frame.height, 500)
+        AssertEqual(window.contentFrame.height, 500 - 32 - 4)
+    end)
+    
+    it("should toggle visibility", function()
+        local MainWindow = require("src.ui.main_window")
+        local window = MainWindow:new("TestWindowToggle")
+        window:Initialize()
+        
+        window:Toggle()
+        AssertFalse(window:IsShown())
+        window:Toggle()
+        AssertTrue(window:IsShown())
+    end)
+    
+    it("should minimize and restore", function()
+        local MainWindow = require("src.ui.main_window")
+        local window = MainWindow:new("TestWindowMinimize")
+        window:Initialize()
+        
+        window:Minimize()
+        AssertTrue(window.isMinimized)
+        AssertEqual(window.frame.height, 32 + 4)
+        AssertFalse(window.contentFrame:IsShown())
+        
+        window:Restore()
+        AssertFalse(window.isMinimized)
+        AssertEqual(window.frame.height, 400)
+        AssertTrue(window.contentFrame:IsShown())
+    end)
+    
+    it("should persist state and apply it again on load", function()
+        local MainWindow = require("src.ui.main_window")
+        local first = MainWindow:new("TestWindowPersist")
+        first:Initialize()
+        first:SetPosition(250, 120)
+        first:SetSize(700, 450)
+        first:Minimize()
+        
+        local second = MainWindow:new("TestWindowPersist")
+        second:Initialize()
+        
+        AssertEqual(second.x, 250)
+        AssertEqual(second.y, 120)
+        AssertEqual(second.width, 700)
+        AssertTrue(second.isMinimized)
+        AssertEqual(second.frame.height, 32 + 4)
+    end)
+    
+    it("should save drag position relative to the UIParent top-left", function()
+        local MainWindow = require("src.ui.main_window")
+        local window = MainWindow:new("TestWindowDrag")
+        window:Initialize()
+        
+        window.frame.left = 300
+        window.frame.top = UIParent:GetHeight() - 200
+        window.headerFrame.scripts.OnMouseDown(window.headerFrame, "LeftButton")
+        AssertTrue(window.isDragging)
+        window.headerFrame.scripts.OnMouseUp(window.headerFrame, "LeftButton")
+        
+        AssertFalse(window.isDragging)
+        AssertEqual(window.x, 300)
+        AssertEqual(window.y, 200)
+        local x, y = addon.windowStateManager:LoadPosition("TestWindowDrag")
+        AssertEqual(x, 300)
+        AssertEqual(y, 200)
     end)
     
     it("should have state persistence", function()

@@ -3,6 +3,8 @@
 
 local addonName, addon = ...
 
+local MAX_DISPLAYED_ERRORS = 5
+
 -- ============================================================================
 -- Import Dialog Class
 -- ============================================================================
@@ -76,7 +78,7 @@ function ImportDialog:CreateTitleBar()
     local titleBar = self.frame:CreateFontString(nil, "OVERLAY")
     titleBar:SetFont("Fonts/FRIZQT__.TTF", 14, "OUTLINE")
     titleBar:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 10, -10)
-    titleBar:SetText("JSON Import - WoWGroupPlanner")
+    titleBar:SetText(addon.L.IMPORT_DIALOG_TITLE)
     titleBar:SetTextColor(0.9, 0.9, 0.95, 1.0)
     
     self.titleBar = titleBar
@@ -89,7 +91,7 @@ function ImportDialog:CreateInstructions()
     instructions:SetWidth(580)
     instructions:SetJustifyH("LEFT")
     instructions:SetNonSpaceWrap(true)
-    instructions:SetText("Paste JSON export from WoWGroupPlanner. Ctrl+V or right-click to paste.")
+    instructions:SetText(addon.L.IMPORT_DIALOG_DESC)
     instructions:SetTextColor(0.7, 0.7, 0.75, 0.9)
     
     self.instructions = instructions
@@ -137,13 +139,11 @@ function ImportDialog:CreateErrorDisplay()
 end
 
 function ImportDialog:CreateButtons()
-    local buttonY = -430
-    
     -- Import button
     self.importBtn = CreateFrame("Button", nil, self.frame, "GameMenuButtonTemplate")
     self.importBtn:SetSize(120, 30)
     self.importBtn:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 10, 10)
-    self.importBtn:SetText("Importieren")
+    self.importBtn:SetText(addon.L.BUTTON_IMPORT)
     self.importBtn:SetScript("OnClick", function()
         self:OnImportClick()
     end)
@@ -152,7 +152,7 @@ function ImportDialog:CreateButtons()
     self.cancelBtn = CreateFrame("Button", nil, self.frame, "GameMenuButtonTemplate")
     self.cancelBtn:SetSize(120, 30)
     self.cancelBtn:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -10, 10)
-    self.cancelBtn:SetText("Abbrechen")
+    self.cancelBtn:SetText(addon.L.BUTTON_CANCEL)
     self.cancelBtn:SetScript("OnClick", function()
         self:OnCancelClick()
     end)
@@ -173,7 +173,7 @@ function ImportDialog:OnImportClick()
     local text = self.textInput:GetText()
     
     if not text or text == "" then
-        self:ShowError("JSON-String ist leer. Bitte JSON einfügen.")
+        self:ShowError(addon.L.IMPORT_EMPTY)
         addon.log.warn("ImportDialog: Empty JSON string")
         return
     end
@@ -213,48 +213,38 @@ end
 -- ============================================================================
 
 function ImportDialog:ValidateAndParseJSON(text)
-    local parser = addon.JsonParser
-    local validator = addon.Validator
+    local L = addon.L
+    local json = addon.JSON
+    local validatorClass = addon.Validator
+    local wowValidators = addon.WoWValidators
     
-    if not parser or not validator then
-        self:ShowError("JSON Parser oder Validator nicht verfügbar")
+    if not json or not validatorClass or not wowValidators then
+        self:ShowError(L.IMPORT_UNAVAILABLE)
         return false
     end
     
-    -- Parse JSON
-    local success, data = parser:Parse(text)
+    local data, parseError = json:Decode(text)
     
-    if not success then
-        self:ShowError("JSON Parsing Error: Ungültiges JSON-Format\n\n" .. tostring(data))
-        addon.log.error("ImportDialog: JSON parse error: %s", tostring(data))
+    if data == nil then
+        self:ShowError(L.IMPORT_INVALID_JSON .. "\n\n" .. string.format(L.ERROR_PARSE_JSON, tostring(parseError)))
+        addon.log.error("ImportDialog: JSON parse error: %s", tostring(parseError))
         return false
     end
     
-    if not data then
-        self:ShowError("JSON Parsing Error: Keine Daten geparst")
-        return false
-    end
+    local errors = self:ValidateImportData(data)
     
-    -- Validate against schema
-    local eventValidator = addon.EventDataValidator:new()
-    local isValid, errors = eventValidator:Validate(data)
-    
-    if not isValid then
-        local errorList = ""
+    if #errors > 0 then
+        local errorList = {}
         
-        if errors and #errors > 0 then
-            for i, err in ipairs(errors) do
-                errorList = errorList .. string.format("%d. %s\n", i, err)
-                if i >= 5 then
-                    errorList = errorList .. "... (" .. (#errors - 5) .. " weitere Fehler)"
-                    break
-                end
+        for i, err in ipairs(errors) do
+            if i > MAX_DISPLAYED_ERRORS then
+                table.insert(errorList, string.format(L.IMPORT_MORE_ERRORS, #errors - MAX_DISPLAYED_ERRORS))
+                break
             end
-        else
-            errorList = "Validierung fehlgeschlagen"
+            table.insert(errorList, string.format("%d. %s", i, err))
         end
         
-        self:ShowError("Validierungs-Fehler:\n\n" .. errorList)
+        self:ShowError(L.IMPORT_VALIDATION_FAILED .. "\n\n" .. table.concat(errorList, "\n"))
         addon.log.error("ImportDialog: Validation failed: %s", table.concat(errors, ", "))
         return false
     end
@@ -262,6 +252,45 @@ function ImportDialog:ValidateAndParseJSON(text)
     addon.log.debug("ImportDialog: JSON validated successfully")
     
     return true, data
+end
+
+-- Returns a list of error messages (empty when the payload is valid).
+-- JSON null values are absent after decoding, so optional "char"/"note" fields just validate as missing.
+function ImportDialog:ValidateImportData(data)
+    local L = addon.L
+    local errors = {}
+    
+    if type(data) ~= "table" or type(data.event) ~= "table" then
+        table.insert(errors, L.VALIDATION_MISSING_EVENT)
+        return errors
+    end
+    
+    if type(data.members) ~= "table" then
+        table.insert(errors, L.VALIDATION_MISSING_MEMBERS)
+        return errors
+    end
+    
+    local eventValidator = addon.Validator:new()
+    addon.WoWValidators:ValidateEventObject({
+        name = data.event.name,
+        instance = data.event.instance,
+        members = data.members,
+    }, eventValidator)
+    
+    for _, err in ipairs(eventValidator:GetErrors()) do
+        table.insert(errors, err)
+    end
+    
+    for index, member in ipairs(data.members) do
+        local memberValidator = addon.Validator:new()
+        addon.WoWValidators:ValidateMemberObject(member, memberValidator)
+        
+        for _, err in ipairs(memberValidator:GetErrors()) do
+            table.insert(errors, string.format(L.IMPORT_MEMBER_ERROR, index, err))
+        end
+    end
+    
+    return errors
 end
 
 -- ============================================================================

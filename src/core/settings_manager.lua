@@ -44,19 +44,9 @@ local DEFAULT_CONFIG = {
 -- ============================================================================
 
 function SettingsManager:InitializeConfig()
-	-- Initialize global configuration if not exists
+	-- SDIT_Data and SDIT_WindowState are owned by addon.data / addon.windowState
 	if not SDIT_Config then
 		SDIT_Config = {}
-	end
-	
-	-- Initialize per-character data if not exists
-	if not SDIT_Data then
-		SDIT_Data = {}
-	end
-	
-	-- Initialize window state if not exists
-	if not SDIT_WindowState then
-		SDIT_WindowState = {}
 	end
 	
 	-- Apply defaults for missing values
@@ -90,7 +80,11 @@ end
 -- ============================================================================
 
 function SettingsManager:GetConfig()
-	return SDIT_Config or self:InitializeConfig()
+	local config = SDIT_Config
+	if not config or not config.minimap or not config.window or not config.appearance then
+		return self:InitializeConfig()
+	end
+	return config
 end
 
 function SettingsManager:GetMinimapConfig()
@@ -239,31 +233,35 @@ function SettingsManager:ValidateConfig()
 	local config = self:GetConfig()
 	local issues = {}
 	
+	local function outOfRange(value, min, max)
+		return type(value) ~= "number" or value < min or value > max
+	end
+	
 	-- Validate window sizes
-	if config.window.width < 300 or config.window.width > 1200 then
+	if outOfRange(config.window.width, 300, 1200) then
 		table.insert(issues, "Window width out of valid range (300-1200)")
 		config.window.width = 400
 	end
 	
-	if config.window.height < 400 or config.window.height > 1600 then
+	if outOfRange(config.window.height, 400, 1600) then
 		table.insert(issues, "Window height out of valid range (400-1600)")
 		config.window.height = 600
 	end
 	
 	-- Validate border width
-	if config.window.borderWidth < 1 or config.window.borderWidth > 10 then
+	if outOfRange(config.window.borderWidth, 1, 10) then
 		table.insert(issues, "Border width out of valid range (1-10)")
 		config.window.borderWidth = 2
 	end
 	
 	-- Validate opacity
-	if config.window.opacity < 0.1 or config.window.opacity > 1.0 then
+	if outOfRange(config.window.opacity, 0.1, 1.0) then
 		table.insert(issues, "Opacity out of valid range (0.1-1.0)")
 		config.window.opacity = 0.9
 	end
 	
 	-- Validate font size
-	if config.appearance.fontSize < 8 or config.appearance.fontSize > 24 then
+	if outOfRange(config.appearance.fontSize, 8, 24) then
 		table.insert(issues, "Font size out of valid range (8-24)")
 		config.appearance.fontSize = 12
 	end

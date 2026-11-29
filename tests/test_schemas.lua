@@ -31,7 +31,11 @@ TestRunner:Describe("Schemas - Role Validation", function(it)
         AssertTrue(Schemas.IsValidRole("Heal"))
     end)
     
-    it("should validate DPS role", function()
+    it("should validate DD role", function()
+        AssertTrue(Schemas.IsValidRole("DD"))
+    end)
+    
+    it("should accept DPS as alias for DD", function()
         AssertTrue(Schemas.IsValidRole("DPS"))
     end)
     
@@ -44,6 +48,7 @@ TestRunner:Describe("Schemas - Role Validation", function(it)
     it("should provide Role enum", function()
         AssertEqual(Schemas.Roles.Tank, "Tank")
         AssertEqual(Schemas.Roles.Heal, "Heal")
+        AssertEqual(Schemas.Roles.DD, "DD")
         AssertEqual(Schemas.Roles.DPS, "DPS")
     end)
 end)
@@ -310,9 +315,9 @@ TestRunner:Describe("Schemas - Import Payload Validation", function(it)
         local payload = {
             event = {name = "Raid", instance = "MC"},
             members = {
-                {char = "Tank", discord = {name = "P1", id = "111"}, role = "Tank", status = "active", note = nil},
-                {char = "Healer", discord = {name = "P2", id = "222"}, role = "Heal", status = "active", note = nil},
-                {char = "DPS", discord = {name = "P3", id = "333"}, role = "DPS", status = "active", note = nil}
+                {char = "Tank", discord = {name = "P1", id = "111111111111111111"}, role = "Tank", status = "active", note = nil},
+                {char = "Healer", discord = {name = "P2", id = "222222222222222222"}, role = "Heal", status = "active", note = nil},
+                {char = "DPS", discord = {name = "P3", id = "333333333333333333"}, role = "DD", status = "active", note = nil}
             }
         }
         local valid, err = Schemas.ValidateImportPayload(payload)
@@ -448,9 +453,9 @@ TestRunner:Describe("Schemas - Role Group Helper", function(it)
         AssertEqual(group, "Heiler")
     end)
     
-    it("should map DPS to DD", function()
-        local group = Schemas.GetRoleGroup("DPS")
-        AssertEqual(group, "DD")
+    it("should map DD and DPS to DD", function()
+        AssertEqual(Schemas.GetRoleGroup("DD"), "DD")
+        AssertEqual(Schemas.GetRoleGroup("DPS"), "DD")
     end)
     
     it("should map unknown role to Unbekannt", function()

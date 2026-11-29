@@ -43,10 +43,7 @@ jobs:
     - name: Lint Lua Files
       run: |
         echo "Checking Lua file syntax..."
-        find src -name "*.lua" | while read file; do
-          echo "Checking $file..."
-          lua5.1 -c "$file" > /dev/null 2>&1 || (echo "ERROR: Syntax error in $file" && exit 1)
-        done
+        find src tests main.lua -name "*.lua" -print0 | xargs -0 -n1 luac5.1 -p
         echo "✅ All Lua files valid"
     
     - name: Check File Sizes
@@ -138,7 +135,7 @@ jobs:
         echo "✅ Package created: $size bytes"
     
     - name: Upload Build Artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: SlowedDownInviteTool-build
         path: build/SlowedDownInviteTool.zip

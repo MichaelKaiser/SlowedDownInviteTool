@@ -3,6 +3,8 @@
 
 local addonName = "SlowedDownInviteTool"
 
+require("tests.bootstrap")
+
 -- ============================================================================
 -- Test Framework
 -- ============================================================================
@@ -149,6 +151,7 @@ function TestRunner:PrintSummary()
         print("✓ All tests passed!\n")
     else
         print("✗ Some tests failed!\n")
+        os.exit(1)
     end
 end
 
