@@ -144,18 +144,15 @@ function ImportManager:LoadMembersIntoTable(members)
     
     for _, memberData in ipairs(members) do
         -- Validate member data has required fields
-        if not memberData.role or not memberData.status then
+        if memberData.role and memberData.status then
+            -- Add to table
+            if self.tableContainer:AddMember(memberData) then
+                loadedCount = loadedCount + 1
+            end
+        else
             addon.log.warn("ImportManager: Member missing role/status: %s", 
                 self:_GetMemberIdentifier(memberData))
-            goto continue
         end
-        
-        -- Add to table
-        if self.tableContainer:AddMember(memberData) then
-            loadedCount = loadedCount + 1
-        end
-        
-        ::continue::
     end
     
     addon.log.info("ImportManager: Loaded %d / %d members", loadedCount, #members)
