@@ -22,6 +22,7 @@ src/utils/json.lua
 src/utils/validator.lua
 src/utils/table_utils.lua
 src/utils/performance.lua
+src/utils/schemas.lua
 
 src/core/addon.lua
 src/core/events.lua
