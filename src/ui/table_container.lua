@@ -208,6 +208,11 @@ function TableContainer:ClearMembers()
     addon.log.debug("All members cleared from table")
 end
 
+function TableContainer:Clear()
+    -- Alias for ClearMembers()
+    return self:ClearMembers()
+end
+
 -- ============================================================================
 -- Helper Functions
 -- ============================================================================

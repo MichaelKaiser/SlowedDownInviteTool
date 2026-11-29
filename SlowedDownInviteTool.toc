@@ -32,6 +32,7 @@ src/core/data.lua
 src/core/config.lua
 src/core/member_selection.lua
 src/core/invite_system.lua
+src/core/import_manager.lua
 
 src/ui/styles.lua
 src/ui/window_manager.lua
@@ -42,5 +43,7 @@ src/ui/table_container.lua
 src/ui/dropdown.lua
 src/ui/checkbox.lua
 src/ui/feedback_display.lua
+src/ui/text_input.lua
+src/ui/import_dialog.lua
 
 main.lua
