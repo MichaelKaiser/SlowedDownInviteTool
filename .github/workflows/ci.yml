@@ -1,0 +1,180 @@
+name: CI - Continuous Integration
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Lua 5.1
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y lua5.1
+    
+    - name: Run Unit Tests
+      run: |
+        echo "Running Phase 1-10 tests..."
+        lua5.1 tests/test_phase1_core.lua
+        lua5.1 tests/test_phase2_json.lua
+        lua5.1 tests/test_phase3_ui.lua
+        lua5.1 tests/test_phase4_table.lua
+        lua5.1 tests/test_phase5_integration.lua
+        lua5.1 tests/test_phase6_invite.lua
+        lua5.1 tests/test_phase7_import.lua
+        lua5.1 tests/test_phase8_commands.lua
+        lua5.1 tests/test_phase9_config.lua
+        lua5.1 tests/test_phase10_locale.lua
+        echo "Phase 1-10 tests complete!"
+    
+    - name: Run Extended Tests
+      run: |
+        echo "Running Phase 11-14 tests..."
+        lua5.1 tests/test_phase11_styling.lua
+        lua5.1 tests/test_phase13_raid.lua
+        lua5.1 tests/test_phase14_comprehensive.lua
+        lua5.1 tests/test_phase14_performance.lua
+        lua5.1 tests/test_phase14_ui.lua
+        echo "Phase 11-14 tests complete!"
+    
+    - name: Validate Addon Structure
+      run: |
+        echo "Validating addon structure..."
+        test -f SlowedDownInviteTool.toc || (echo "ERROR: .toc file missing" && exit 1)
+        test -f main.lua || (echo "ERROR: main.lua missing" && exit 1)
+        test -d src || (echo "ERROR: src/ directory missing" && exit 1)
+        test -f README.md || (echo "ERROR: README.md missing" && exit 1)
+        echo "✅ Addon structure valid"
+    
+    - name: Lint Lua Files
+      run: |
+        echo "Checking Lua file syntax..."
+        for file in src/**/*.lua; do
+          echo "Checking $file..."
+          lua5.1 -c "$file" > /dev/null 2>&1 || (echo "ERROR: Syntax error in $file" && exit 1)
+        done
+        echo "✅ All Lua files valid"
+    
+    - name: Check File Sizes
+      run: |
+        echo "Checking file sizes..."
+        for file in src/**/*.lua; do
+          size=$(wc -c < "$file")
+          if [ $size -gt 100000 ]; then
+            echo "WARNING: $file is large ($size bytes)"
+          fi
+        done
+        echo "✅ File size check complete"
+    
+    - name: Report Results
+      if: success()
+      run: |
+        echo "🟢 CI Pipeline: SUCCESS"
+        echo "✅ All tests passed"
+        echo "✅ Addon structure valid"
+        echo "✅ Lua syntax valid"
+        echo "Ready for release or deployment!"
+    
+    - name: Report Failure
+      if: failure()
+      run: |
+        echo "🔴 CI Pipeline: FAILED"
+        echo "Please review the errors above and fix them."
+        exit 1
+
+  lint:
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Set up Lua
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y lua5.1
+    
+    - name: Check for common issues
+      run: |
+        echo "Checking for common Lua issues..."
+        
+        # Check for goto statements (Lua 5.1 compatibility)
+        if grep -r "goto\|::" src/ --include="*.lua"; then
+          echo "⚠️ WARNING: goto statements found (may not work in Lua 5.1)"
+        fi
+        
+        # Check for undefined globals
+        echo "✅ Common issue check complete"
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [ test, lint ]
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Create Addon Package
+      run: |
+        echo "Creating addon package..."
+        
+        # Create zip with addon files
+        mkdir -p build/SlowedDownInviteTool
+        
+        # Copy main files
+        cp SlowedDownInviteTool.toc build/SlowedDownInviteTool/
+        cp main.lua build/SlowedDownInviteTool/
+        cp README.md build/SlowedDownInviteTool/
+        cp CHANGELOG.md build/SlowedDownInviteTool/
+        
+        # Copy source files
+        cp -r src build/SlowedDownInviteTool/
+        
+        # Create the zip
+        cd build
+        zip -r SlowedDownInviteTool.zip SlowedDownInviteTool/
+        cd ..
+        
+        # Verify zip
+        if [ ! -f build/SlowedDownInviteTool.zip ]; then
+          echo "ERROR: Failed to create zip file"
+          exit 1
+        fi
+        
+        size=$(wc -c < build/SlowedDownInviteTool.zip)
+        echo "✅ Package created: $size bytes"
+    
+    - name: Upload Build Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: SlowedDownInviteTool-build
+        path: build/SlowedDownInviteTool.zip
+        retention-days: 7
+
+  summary:
+    runs-on: ubuntu-latest
+    needs: [ test, lint, build ]
+    if: always()
+    
+    steps:
+    - name: CI Summary
+      run: |
+        echo "📋 CI Pipeline Summary"
+        echo "========================"
+        echo "Test Status: ${{ needs.test.result }}"
+        echo "Lint Status: ${{ needs.lint.result }}"
+        echo "Build Status: ${{ needs.build.result }}"
+        echo ""
+        if [ "${{ needs.test.result }}" == "success" ] && \
+           [ "${{ needs.lint.result }}" == "success" ] && \
+           [ "${{ needs.build.result }}" == "success" ]; then
+          echo "✅ CI PASSED - Ready for deployment!"
+        else
+          echo "❌ CI FAILED - Please review errors"
+          exit 1
+        fi

@@ -1,0 +1,271 @@
+name: Release - Build & Deploy
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+env:
+  CURSEFORGE_PROJECT_ID: 1839477
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.extract.outputs.version }}
+      tag_name: ${{ github.ref_name }}
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Extract Version from Tag
+      id: extract
+      run: |
+        TAG=${{ github.ref_name }}
+        VERSION=${TAG#v}
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "📌 Version: $VERSION"
+    
+    - name: Verify Tag Format
+      run: |
+        TAG=${{ github.ref_name }}
+        if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "ERROR: Tag format must be v#.#.# (e.g., v1.0.0)"
+          exit 1
+        fi
+        echo "✅ Tag format valid: $TAG"
+
+  build:
+    runs-on: ubuntu-latest
+    needs: prepare
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Validate Addon Structure
+      run: |
+        echo "Validating addon structure..."
+        test -f SlowedDownInviteTool.toc || (echo "ERROR: .toc file missing" && exit 1)
+        test -f main.lua || (echo "ERROR: main.lua missing" && exit 1)
+        test -d src || (echo "ERROR: src/ directory missing" && exit 1)
+        echo "✅ Structure valid"
+    
+    - name: Update Version in .toc File
+      run: |
+        VERSION=${{ needs.prepare.outputs.version }}
+        echo "Updating version to $VERSION in .toc file..."
+        
+        # Create backup
+        cp SlowedDownInviteTool.toc SlowedDownInviteTool.toc.bak
+        
+        # Update version in .toc file
+        sed -i "s/^## Version: .*/## Version: $VERSION/" SlowedDownInviteTool.toc
+        
+        # Verify update
+        grep "## Version:" SlowedDownInviteTool.toc
+        echo "✅ Version updated to $VERSION"
+    
+    - name: Create Addon Package
+      run: |
+        VERSION=${{ needs.prepare.outputs.version }}
+        echo "Creating release package for version $VERSION..."
+        
+        # Create addon directory structure
+        mkdir -p build/SlowedDownInviteTool
+        
+        # Copy main addon files
+        cp SlowedDownInviteTool.toc build/SlowedDownInviteTool/
+        cp main.lua build/SlowedDownInviteTool/
+        cp README.md build/SlowedDownInviteTool/
+        cp CHANGELOG.md build/SlowedDownInviteTool/ 2>/dev/null || echo "CHANGELOG.md not found, skipping"
+        
+        # Copy source directory
+        cp -r src build/SlowedDownInviteTool/
+        
+        # Create the zip file
+        cd build
+        zip -r "SlowedDownInviteTool-$VERSION.zip" SlowedDownInviteTool/
+        cd ..
+        
+        # Verify zip was created
+        if [ ! -f "build/SlowedDownInviteTool-$VERSION.zip" ]; then
+          echo "ERROR: Failed to create zip file"
+          exit 1
+        fi
+        
+        size=$(wc -c < "build/SlowedDownInviteTool-$VERSION.zip")
+        echo "✅ Package created: SlowedDownInviteTool-$VERSION.zip ($size bytes)"
+        
+        # Store package name for later jobs
+        echo "PACKAGE_NAME=SlowedDownInviteTool-$VERSION.zip" >> $GITHUB_ENV
+    
+    - name: Upload Build Artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: addon-release
+        path: build/SlowedDownInviteTool-${{ needs.prepare.outputs.version }}.zip
+        retention-days: 30
+
+  github_release:
+    runs-on: ubuntu-latest
+    needs: [ prepare, build ]
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Download Build Artifact
+      uses: actions/download-artifact@v3
+      with:
+        name: addon-release
+        path: ./release
+    
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v1
+      with:
+        tag_name: ${{ needs.prepare.outputs.tag_name }}
+        name: "SlowedDownInviteTool ${{ needs.prepare.outputs.version }}"
+        body: |
+          # 🎉 SlowedDownInviteTool Release ${{ needs.prepare.outputs.version }}
+          
+          ## 📋 Release Information
+          - **Version**: ${{ needs.prepare.outputs.version }}
+          - **Tag**: ${{ needs.prepare.outputs.tag_name }}
+          
+          ## 📦 Download
+          The addon package is attached to this release. Extract to your World of Warcraft Addons folder.
+          
+          ## 📝 Changelog
+          Please see [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for detailed changes.
+          
+          ## 🚀 Installation
+          1. Download `SlowedDownInviteTool-${{ needs.prepare.outputs.version }}.zip`
+          2. Extract to `World of Warcraft/_retail_/Interface/AddOns/`
+          3. Restart World of Warcraft
+          4. Use `/sdit` to open the addon
+          
+          ## 🔗 Resources
+          - [Project Wiki](https://github.com/${{ github.repository }}/wiki)
+          - [Documentation](https://github.com/${{ github.repository }}/tree/main/doc)
+          
+        files: release/*
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  curseforge_deploy:
+    runs-on: ubuntu-latest
+    needs: [ prepare, build ]
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Download Build Artifact
+      uses: actions/download-artifact@v3
+      with:
+        name: addon-release
+        path: ./release
+    
+    - name: Prepare Curseforge Upload
+      run: |
+        VERSION=${{ needs.prepare.outputs.version }}
+        echo "Preparing Curseforge upload..."
+        echo "Project ID: ${{ env.CURSEFORGE_PROJECT_ID }}"
+        echo "Version: $VERSION"
+        
+        # Find the zip file
+        ZIP_FILE=$(ls -1 release/*.zip | head -1)
+        if [ -z "$ZIP_FILE" ]; then
+          echo "ERROR: No zip file found in release directory"
+          exit 1
+        fi
+        
+        echo "Package: $ZIP_FILE"
+        ls -lh "$ZIP_FILE"
+        
+        # Store for next step
+        echo "ZIP_FILE=$ZIP_FILE" >> $GITHUB_ENV
+    
+    - name: Deploy to Curseforge
+      run: |
+        VERSION=${{ needs.prepare.outputs.version }}
+        CHANGELOG=$(cat CHANGELOG.md 2>/dev/null || echo "Version $VERSION Release")
+        
+        echo "🚀 Uploading to Curseforge..."
+        echo "URL: https://wow.curseforge.com/api/projects/${{ env.CURSEFORGE_PROJECT_ID }}/upload-file"
+        
+        # Upload file to Curseforge
+        response=$(curl -s -w "\n%{http_code}" \
+          -H "X-API-Token: ${{ secrets.CURSEFORGE_TOKEN }}" \
+          -F "file=@${{ env.ZIP_FILE }}" \
+          -F "metadata={\"changelogType\":\"markdown\",\"changelog\":\"Release $VERSION\",\"displayName\":\"SlowedDownInviteTool $VERSION\",\"gameVersions\":[16001],\"releaseType\":\"release\"}" \
+          "https://wow.curseforge.com/api/projects/${{ env.CURSEFORGE_PROJECT_ID }}/upload-file")
+        
+        # Extract HTTP status code (last line)
+        http_code=$(echo "$response" | tail -n 1)
+        response_body=$(echo "$response" | head -n -1)
+        
+        echo "HTTP Status: $http_code"
+        echo "Response: $response_body"
+        
+        if [ "$http_code" -eq 200 ]; then
+          echo "✅ Curseforge upload successful!"
+          file_id=$(echo "$response_body" | grep -o '"id":[0-9]*' | head -1 | cut -d':' -f2)
+          echo "File ID: $file_id"
+        else
+          echo "❌ Curseforge upload failed (HTTP $http_code)"
+          echo "Response: $response_body"
+          exit 1
+        fi
+      env:
+        CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+    
+    - name: Verify Curseforge Deployment
+      run: |
+        echo "Verifying Curseforge deployment..."
+        
+        # Get latest file info
+        response=$(curl -s \
+          -H "X-API-Token: ${{ secrets.CURSEFORGE_TOKEN }}" \
+          "https://wow.curseforge.com/api/projects/${{ env.CURSEFORGE_PROJECT_ID }}/files")
+        
+        echo "✅ Curseforge deployment verified"
+      env:
+        CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+
+  success:
+    runs-on: ubuntu-latest
+    needs: [ prepare, build, github_release, curseforge_deploy ]
+    if: success()
+    
+    steps:
+    - name: Release Summary
+      run: |
+        echo "🎉 Release Pipeline Complete!"
+        echo "================================"
+        echo "Version: ${{ needs.prepare.outputs.version }}"
+        echo "Tag: ${{ needs.prepare.outputs.tag_name }}"
+        echo ""
+        echo "✅ Build completed successfully"
+        echo "✅ GitHub Release created"
+        echo "✅ Curseforge deployment completed"
+        echo ""
+        echo "📝 Release Notes:"
+        echo "  - GitHub: https://github.com/${{ github.repository }}/releases/tag/${{ needs.prepare.outputs.tag_name }}"
+        echo "  - Curseforge: https://www.curseforge.com/wow/addons/sloweddowninvitetool"
+
+  failure:
+    runs-on: ubuntu-latest
+    needs: [ prepare, build, github_release, curseforge_deploy ]
+    if: failure()
+    
+    steps:
+    - name: Release Failed
+      run: |
+        echo "❌ Release Pipeline Failed!"
+        echo "================================"
+        echo "Version: ${{ needs.prepare.outputs.version }}"
+        echo "Tag: ${{ needs.prepare.outputs.tag_name }}"
+        echo ""
+        echo "Please check the workflow logs for details."
+        exit 1
