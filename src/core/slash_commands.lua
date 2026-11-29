@@ -28,6 +28,18 @@ local function GetMainWindow(create)
 		addon.ConfigUI:ApplyToWindow(window)
 	end
 	
+	-- Bring back the group imported before the last reload; a broken save must not block the window
+	if window.RestoreImportedData then
+		local restored, restoreError = pcall(window.RestoreImportedData, window)
+		if not restored then
+			addon.log.error("Could not restore the saved import: %s", tostring(restoreError))
+		end
+	end
+	
+	-- Frames are shown on creation, so hide the window again; the caller decides about showing it.
+	-- Otherwise the first Toggle would close the window that was just created.
+	window:Hide()
+	
 	return window
 end
 

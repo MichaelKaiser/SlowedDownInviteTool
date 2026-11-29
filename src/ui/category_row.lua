@@ -10,6 +10,8 @@ local addonName, addon = ...
 local CategoryRow = {}
 CategoryRow.__index = CategoryRow
 
+local ROLE_ICON_KEYS = { Tank = "Tank", Heiler = "Heal", DD = "DD" }
+
 function CategoryRow:new(parent, categoryName, roleType)
     local self = setmetatable({}, CategoryRow)
     
@@ -25,7 +27,7 @@ function CategoryRow:new(parent, categoryName, roleType)
     -- State
     self.isExpanded = true  -- Default expanded
     self.memberCount = 0
-    self.height = addon.Styles.Dimensions.RowHeadingHeight
+    self.height = addon.Styles.GetMetrics().heading
     
     -- Children
     self.children = {}  -- Character rows
@@ -79,41 +81,55 @@ end
 -- Header Content Creation
 -- ============================================================================
 
+-- Re-reads the font dependent sizes; called by the owning table before every layout pass.
+function CategoryRow:UpdateMetrics()
+    local metrics = addon.Styles.GetMetrics()
+    self.height = metrics.heading
+    
+    if self.frame then
+        self.frame:SetHeight(self.height)
+    end
+    if self.roleIcon then
+        self.roleIcon:SetSize(metrics.icon, metrics.icon)
+    end
+end
+
 function CategoryRow:CreateHeader()
+    local Colors = addon.Styles.Colors
+    
     -- Expand/Collapse Button ("+")
     self.expandButton = self:CreateExpandButton()
-    self.expandButton:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 8, -6)
+    self.expandButton:SetPoint("LEFT", self.frame, "LEFT", 12, 0)
     
-    -- Category Label (e.g., "Tank" or "Heiler")
-    self.labelText = self.frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    self.labelText:SetPoint("TOPLEFT", self.expandButton, "TOPRIGHT", 8, 0)
+    -- Role icon
+    local iconPath = self:GetRoleIconPath()
+    local labelAnchor = self.expandButton
+    if iconPath then
+        self.roleIcon = self.frame:CreateTexture(nil, "ARTWORK")
+        self.roleIcon:SetSize(addon.Styles.GetMetrics().icon, addon.Styles.GetMetrics().icon)
+        self.roleIcon:SetPoint("LEFT", self.expandButton, "RIGHT", 6, 0)
+        self.roleIcon:SetTexture(iconPath)
+        labelAnchor = self.roleIcon
+    end
+    
+    -- Category Label (e.g., "Tank" or "Heiler"); the role is identified by the icon, so the text stays neutral
+    self.labelText = self.frame:CreateFontString(nil, "ARTWORK", "SDIT_FontHighlight")
+    self.labelText:SetPoint("LEFT", labelAnchor, "RIGHT", 6, 0)
     self.labelText:SetText(self:GetDisplayLabel())
-    
-    -- Apply color based on role type
-    self:ApplyRoleColor()
+    self.labelText:SetTextColor(Colors.TextPrimary.r, Colors.TextPrimary.g, Colors.TextPrimary.b, Colors.TextPrimary.a)
     
     -- Member Count
-    self.countText = self.frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    self.countText:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -16, -6)
+    self.countText = self.frame:CreateFontString(nil, "ARTWORK", "SDIT_FontHighlight")
+    self.countText:SetPoint("RIGHT", self.frame, "RIGHT", -16, 0)
     self.countText:SetText(string.format("(%d)", self.memberCount))
-    self.countText:SetTextColor(
-        addon.Styles.Colors.TextSecondary.r,
-        addon.Styles.Colors.TextSecondary.g,
-        addon.Styles.Colors.TextSecondary.b,
-        addon.Styles.Colors.TextSecondary.a
-    )
+    self.countText:SetTextColor(Colors.TextSecondary.r, Colors.TextSecondary.g, Colors.TextSecondary.b, Colors.TextSecondary.a)
     
     -- Separator line at bottom
     local separator = self.frame:CreateLine()
     separator:SetStartPoint("TOPLEFT", self.frame, "BOTTOMLEFT", 0, 0)
     separator:SetEndPoint("TOPRIGHT", self.frame, "BOTTOMRIGHT", 0, 0)
     separator:SetThickness(1)
-    separator:SetColorTexture(
-        addon.Styles.Colors.Border.r,
-        addon.Styles.Colors.Border.g,
-        addon.Styles.Colors.Border.b,
-        addon.Styles.Colors.Border.a
-    )
+    separator:SetColorTexture(Colors.Border.r, Colors.Border.g, Colors.Border.b, Colors.Border.a)
     
     addon.log.debug("Header created for category: %s - %s", self.categoryName, self.roleType)
 end
@@ -128,7 +144,7 @@ function CategoryRow:CreateExpandButton()
     button:SetBackdropColor(0, 0, 0, 0)  -- Transparent
     
     -- Text "+"
-    local text = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    local text = button:CreateFontString(nil, "ARTWORK", "SDIT_FontHighlight")
     text:SetPoint("CENTER", button, "CENTER")
     text:SetText(self.isExpanded and "-" or "+")
     text:SetTextColor(
@@ -181,33 +197,12 @@ function CategoryRow:GetDisplayLabel()
     return roleLabels[self.roleType] or self.roleType
 end
 
-function CategoryRow:ApplyRoleColor()
-    if not self.labelText then
-        return
+function CategoryRow:GetRoleIconPath()
+    local iconHandler = addon.IconHandler
+    if not iconHandler or not iconHandler.GetRoleIcon then
+        return nil
     end
-    
-    if self.roleType == "Tank" then
-        self.labelText:SetTextColor(
-            addon.Styles.Colors.Tank.r,
-            addon.Styles.Colors.Tank.g,
-            addon.Styles.Colors.Tank.b,
-            addon.Styles.Colors.Tank.a
-        )
-    elseif self.roleType == "Heiler" then
-        self.labelText:SetTextColor(
-            addon.Styles.Colors.Heal.r,
-            addon.Styles.Colors.Heal.g,
-            addon.Styles.Colors.Heal.b,
-            addon.Styles.Colors.Heal.a
-        )
-    elseif self.roleType == "DD" then
-        self.labelText:SetTextColor(
-            addon.Styles.Colors.DPS.r,
-            addon.Styles.Colors.DPS.g,
-            addon.Styles.Colors.DPS.b,
-            addon.Styles.Colors.DPS.a
-        )
-    end
+    return iconHandler.GetRoleIcon(ROLE_ICON_KEYS[self.roleType])
 end
 
 -- ============================================================================

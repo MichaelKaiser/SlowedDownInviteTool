@@ -10,6 +10,12 @@ local addonName, addon = ...
 local CharacterRow = {}
 CharacterRow.__index = CharacterRow
 
+-- Column layout (x offsets are derived from these widths)
+local NAME_WIDTH = 130
+local CLASS_WIDTH = 80
+local DROPDOWN_WIDTH = 200
+local ZONE_WIDTH = 90
+
 function CharacterRow:new(parent, memberData)
     local self = setmetatable({}, CharacterRow)
     
@@ -23,11 +29,13 @@ function CharacterRow:new(parent, memberData)
     self.classText = nil
     self.checkBox = nil
     self.checkBoxIcon = nil
+    self.dropdown = nil
+    self.memberSelection = nil  -- Set by the owning table; needed for the character dropdown
     
     -- State
     self.isChecked = true  -- Default checked
     self.isInGroup = false  -- Green checkmark if already in group
-    self.height = addon.Styles.Dimensions.RowHeight
+    self.height = addon.Styles.GetMetrics().row
     
     return self
 end
@@ -63,14 +71,31 @@ end
 -- Content Creation
 -- ============================================================================
 
+-- Re-reads the font dependent sizes; called by the owning table before every layout pass.
+function CharacterRow:UpdateMetrics()
+    local metrics = addon.Styles.GetMetrics()
+    self.height = metrics.row
+    
+    if self.frame then
+        self.frame:SetHeight(self.height)
+    end
+    if self.dropdown then
+        self.dropdown:SetHeight(metrics.control)
+    end
+    if self.checkBox then
+        self.checkBox:SetSize(metrics.checkbox)
+    end
+end
+
 function CharacterRow:CreateContent()
     local startX = 24  -- Left padding
     
     -- Character/Discord Name
-    self.nameText = self.frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    self.nameText:SetPoint("TOPLEFT", self.frame, "TOPLEFT", startX, -6)
-    self.nameText:SetWidth(150)
+    self.nameText = self.frame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    self.nameText:SetPoint("LEFT", self.frame, "LEFT", startX, 0)
+    self.nameText:SetWidth(NAME_WIDTH)
     self.nameText:SetJustifyH("LEFT")
+    self.nameText:SetWordWrap(false)
     
     local displayName = self:GetDisplayName()
     self.nameText:SetText(displayName)
@@ -80,25 +105,58 @@ function CharacterRow:CreateContent()
     
     -- Class info (optional)
     if self.memberData.class then
-        self.classText = self.frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        self.classText:SetPoint("TOPLEFT", self.nameText, "TOPRIGHT", 16, 0)
+        self.classText = self.frame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+        self.classText:SetPoint("LEFT", self.frame, "LEFT", startX + NAME_WIDTH + 8, 0)
+        self.classText:SetWidth(CLASS_WIDTH)
+        self.classText:SetJustifyH("LEFT")
+        self.classText:SetWordWrap(false)
         self.classText:SetText(self.memberData.class)
         self.classText:SetTextColor(0.7, 0.7, 0.75, 1.0)
     end
     
-    -- Zone/Info (middle column)
-    self.zoneText = self.frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    self.zoneText:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 350, -6)
-    self.zoneText:SetWidth(150)
-    self.zoneText:SetJustifyH("LEFT")
+    -- Checkbox (right side); the zone text is anchored to it
+    self:CreateCheckBox()
+    
+    -- Zone/Info (right of the dropdown column)
+    self.zoneText = self.frame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    self.zoneText:SetPoint("RIGHT", self.checkBox.frame, "LEFT", -8, 0)
+    self.zoneText:SetWidth(ZONE_WIDTH)
+    self.zoneText:SetJustifyH("RIGHT")
+    self.zoneText:SetWordWrap(false)
     
     -- Default to online status
     local zoneInfo = self:GetZoneInfo()
     self.zoneText:SetText(zoneInfo)
     addon.Styles.ApplyTextStyle(self.zoneText, "secondary")
     
-    -- Checkbox (right side)
-    self:CreateCheckBox()
+    -- Members without a character name pick one from the online guild members
+    if not self:HasCharacterName() and self.memberSelection and addon.Dropdown then
+        self:CreateDropdown()
+    end
+end
+
+function CharacterRow:HasCharacterName()
+    return self.memberData.char ~= nil and self.memberData.char ~= ""
+end
+
+function CharacterRow:CreateDropdown()
+    local dropdown = addon.Dropdown:new(self.frame, {})
+    dropdown.width = DROPDOWN_WIDTH
+    dropdown.height = addon.Styles.GetMetrics().control
+    dropdown:CreateFrame()
+    dropdown.frame:ClearAllPoints()
+    dropdown.frame:SetPoint("LEFT", self.frame, "LEFT", 24 + NAME_WIDTH + 8 + CLASS_WIDTH + 8, 0)
+    
+    self.memberSelection:RegisterDropdown(self.memberData, dropdown)
+    
+    -- Guild roster data changes while the window is open, so refresh whenever the list is opened
+    dropdown.onBeforeOpen = function()
+        self.memberSelection:UpdateDropdownOptions(self.memberData)
+    end
+    
+    self.dropdown = dropdown
+    
+    return dropdown
 end
 
 function CharacterRow:GetDisplayName()
@@ -123,16 +181,16 @@ end
 -- ============================================================================
 
 function CharacterRow:CreateCheckBox()
-    local checkboxX = -32  -- Right padding
+    -- Create checkbox using new Checkbox component, anchored to the right edge of the row
+    self.checkBox = addon.Checkbox:new(self.frame, 0, 0, addon.Styles.GetMetrics().checkbox)
+    self.checkBox.frame:ClearAllPoints()
+    self.checkBox.frame:SetPoint("RIGHT", self.frame, "RIGHT", -12, 0)
     
-    -- Create checkbox using new Checkbox component
-    self.checkBox = addon.Checkbox:new(self.frame, self.frame:GetWidth() + checkboxX - 10, -5, 20)
-    
-    -- Set initial state
+    -- Set initial state (yellow so a selection is easy to spot)
     self.checkBox:SetCheckColor(
-        addon.Styles.Colors.TextPrimary.r,
-        addon.Styles.Colors.TextPrimary.g,
-        addon.Styles.Colors.TextPrimary.b
+        addon.Styles.Colors.Selected.r,
+        addon.Styles.Colors.Selected.g,
+        addon.Styles.Colors.Selected.b
     )
     
     self.checkBox:SetBorderColor(
@@ -151,9 +209,17 @@ function CharacterRow:CreateCheckBox()
         
         addon.log.debug("Character row checkbox toggled: %s = %s", 
             self:GetDisplayName(), tostring(self.isChecked))
+        self:NotifyCheckedChanged()
     end
     
     self:UpdateCheckBoxAppearance()
+end
+
+-- The owning table registers onCheckedChanged to follow the selection (e.g. to light up the invite button).
+function CharacterRow:NotifyCheckedChanged()
+    if self.onCheckedChanged then
+        self.onCheckedChanged(self)
+    end
 end
 
 function CharacterRow:UpdateCheckBoxAppearance()
@@ -186,6 +252,7 @@ function CharacterRow:ToggleChecked()
     
     self.isChecked = not self.isChecked
     self:UpdateCheckBoxAppearance()
+    self:NotifyCheckedChanged()
     
     addon.log.debug("Character row checked: %s = %s", self:GetDisplayName(), tostring(self.isChecked))
 end
@@ -197,6 +264,7 @@ function CharacterRow:SetChecked(checked)
     
     self.isChecked = checked or false
     self:UpdateCheckBoxAppearance()
+    self:NotifyCheckedChanged()
 end
 
 function CharacterRow:IsChecked()
@@ -206,6 +274,7 @@ end
 function CharacterRow:SetInGroup(inGroup)
     self.isInGroup = inGroup or false
     self:UpdateCheckBoxAppearance()
+    self:NotifyCheckedChanged()
     
     if inGroup then
         addon.log.debug("Character marked as in group: %s", self:GetDisplayName())

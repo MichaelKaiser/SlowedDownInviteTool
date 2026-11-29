@@ -15,6 +15,7 @@ helpers.InstallWoWMocks()
 local addon = helpers.Load(
     "src.utils.json",
     "src.utils.validator",
+    "src.ui.styles",
     "src.ui.text_input",
     "src.ui.import_dialog",
     "src.core.import_manager"
@@ -165,12 +166,49 @@ TestRunner:Describe("TextInputField", function(it)
         AssertEqual(field:GetText(), "")
     end)
     
-    it("resizes frame, edit box and scroll frame together", function()
+    it("resizes frame and edit box together, leaving room for the scroll bar", function()
         local field = TextInputField:new(CreateFrame("Frame"), 400, 200)
         field:SetSize(500, 300)
         AssertEqual(field.frame:GetWidth(), 500)
-        AssertEqual(field.editBox:GetWidth(), 490)
-        AssertEqual(field.scrollBar:GetHeight(), 290)
+        AssertEqual(field.frame:GetHeight(), 300)
+        AssertEqual(field.editBox:GetWidth(), 468)
+        AssertEqual(field.editBox:GetHeight(), 292)
+    end)
+    
+    it("uses a plain multi-line edit box inside the scroll frame", function()
+        local field = TextInputField:new(CreateFrame("Frame"), 400, 200)
+        
+        -- InputBoxTemplate is single-line and draws its own border textures above the text area
+        AssertNil(field.editBox.template)
+        AssertEqual(field.editBox.parent, field.scrollBar)
+        AssertEqual(field.scrollBar.scrollChild, field.editBox)
+    end)
+    
+    it("keeps the edit box inside the frame including the scroll bar", function()
+        local field = TextInputField:new(CreateFrame("Frame"), 400, 200)
+        AssertEqual(field.editBox:GetWidth(), 400 - 8 - 24)
+        AssertEqual(field.editBox:GetHeight(), 200 - 8)
+        
+        local topLeft, bottomRight = field.scrollBar.points[1], field.scrollBar.points[2]
+        AssertEqual(topLeft[1], "TOPLEFT")
+        AssertEqual(bottomRight[1], "BOTTOMRIGHT")
+        AssertEqual(bottomRight[4], -28)
+    end)
+    
+    it("follows the scroll frame width", function()
+        local field = TextInputField:new(CreateFrame("Frame"), 400, 200)
+        field.scrollBar.scripts.OnSizeChanged(field.scrollBar, 300, 150)
+        AssertEqual(field.editBox:GetWidth(), 300)
+    end)
+    
+    it("focuses the edit box when the empty area is clicked", function()
+        local field = TextInputField:new(CreateFrame("Frame"), 400, 200)
+        local focused = 0
+        field.editBox.SetFocus = function() focused = focused + 1 end
+        
+        field.frame.scripts.OnMouseDown()
+        field.scrollBar.scripts.OnMouseDown()
+        AssertEqual(focused, 2)
     end)
     
     it("shows and hides its frame", function()
@@ -257,9 +295,40 @@ TestRunner:Describe("ImportDialog lifecycle", function(it)
     
     it("uses localized captions", function()
         local dialog = NewDialog()
-        AssertEqual(dialog.importBtn:GetText(), addon.L_enUS.BUTTON_IMPORT)
-        AssertEqual(dialog.cancelBtn:GetText(), addon.L_enUS.BUTTON_CANCEL)
+        AssertEqual(dialog.importBtn.label:GetText(), addon.L_enUS.BUTTON_IMPORT)
+        AssertEqual(dialog.cancelBtn.label:GetText(), addon.L_enUS.BUTTON_CANCEL)
         AssertEqual(dialog.titleBar:GetText(), addon.L_enUS.IMPORT_DIALOG_TITLE)
+    end)
+    
+    it("places Cancel on the left and Import on the right", function()
+        local dialog = NewDialog()
+        AssertEqual(dialog.cancelBtn.points[1][1], "BOTTOMLEFT")
+        AssertEqual(dialog.importBtn.points[1][1], "BOTTOMRIGHT")
+        AssertTrue(dialog.cancelBtn.points[1][5] == dialog.importBtn.points[1][5], "buttons share the baseline")
+    end)
+    
+    it("uses the flat addon button style instead of Blizzard templates", function()
+        local dialog = NewDialog()
+        for _, button in ipairs({ dialog.importBtn, dialog.cancelBtn }) do
+            AssertEqual(button.template, "BackdropTemplate")
+            AssertNotNil(button.label)
+        end
+        AssertEqual(dialog.frame:GetBackdrop().bgFile, "Interface\\Buttons\\WHITE8X8")
+    end)
+    
+    it("lays the text input out between the instructions and the error area", function()
+        local dialog = NewDialog()
+        local dialogHeight, dialogWidth = dialog.frame:GetHeight(), dialog.frame:GetWidth()
+        local input = dialog.textInput.frame
+        local top = -input.points[1][5]
+        local errorPoint = dialog.errorFrame.points[1]
+        
+        AssertTrue(input:GetWidth() <= dialogWidth - 2 * input.points[1][4], "input fits the dialog width")
+        AssertTrue(input:GetHeight() > 200, "input is tall enough for a pasted export")
+        AssertTrue(dialogHeight - top - input:GetHeight() >= errorPoint[5] + dialog.errorFrame:GetHeight(),
+            "input must not overlap the error area")
+        AssertTrue(errorPoint[5] >= dialog.cancelBtn:GetHeight() + dialog.cancelBtn.points[1][5],
+            "error area must not overlap the buttons")
     end)
 end)
 
@@ -592,6 +661,31 @@ TestRunner:Describe("ImportManager", function(it)
         summary = manager:GetStatusSummary()
         AssertEqual(summary.lastEventName, "Molten Core Night")
         AssertEqual(summary.loadedMembers, 3)
+    end)
+    
+    it("saves the import and rebuilds the table from it after a reload", function()
+        local originalData = addon.data
+        local stored
+        addon.data = {
+            LoadEventData = function(_, name, instance, members) stored = { eventName = name, instance = instance, members = members } end,
+            GetEventData = function() return stored or { eventName = "", instance = "", members = {} } end,
+        }
+        
+        local manager = NewManager()
+        AssertFalse(manager:RestoreSavedData(), "Nothing saved yet")
+        
+        manager:OnImportSuccess(ParsedExport())
+        AssertEqual(stored.eventName, "Molten Core Night")
+        AssertEqual(#stored.members, 3)
+        
+        local container = NewContainer()
+        local reloaded = NewManager(container)
+        AssertTrue(reloaded:RestoreSavedData())
+        AssertEqual(reloaded:GetLoadedMemberCount(), 3)
+        AssertEqual(reloaded:GetLastEventName(), "Molten Core Night")
+        AssertEqual(reloaded:GetLastEventInstance(), "Molten Core")
+        
+        addon.data = originalData
     end)
     
     it("resets state and clears the container", function()

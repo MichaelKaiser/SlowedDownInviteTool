@@ -50,11 +50,13 @@ function Checkbox:new(parent, x, y, size)
     self.frame:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
     self.frame:SetBackdropBorderColor(unpack(self.borderColor))
     
-    -- Checkmark font string
-    self.checkmark = self.frame:CreateFontString(nil, "OVERLAY")
-    self.checkmark:SetFont("Fonts/FRIZQT__.TTF", 14, "OUTLINE")
-    self.checkmark:SetPoint("CENTER", self.frame, "CENTER", 0, 0)
-    self.checkmark:SetText("")
+    -- Checkmark texture (the client fonts have no check glyph)
+    self.checkTexture = self.frame:CreateTexture(nil, "OVERLAY")
+    self.checkTexture:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    self.checkTexture:SetDesaturated(true)
+    self.checkTexture:SetSize((size or 20) + 4, (size or 20) + 4)
+    self.checkTexture:SetPoint("CENTER", self.frame, "CENTER", 0, 0)
+    self.checkTexture:Hide()
     
     -- Callbacks
     self.onStateChanged = nil
@@ -149,23 +151,19 @@ function Checkbox:_UpdateDisplay()
     end
     
     if self.state == Checkbox.STATE_UNCHECKED then
-        self.checkmark:SetText("")
+        self.checkTexture:Hide()
         self.frame:SetBackdropColor(0.1, 0.1, 0.1, 0.8)
         self.frame:EnableMouse(true)
         
     elseif self.state == Checkbox.STATE_CHECKED then
-        self.checkmark:SetText("✓")
-        self.checkmark:SetTextColor(unpack(self.checkColor))
-        self.checkmark:SetShadowColor(0, 0, 0, 1)
-        self.checkmark:SetShadowOffset(1, -1)
+        self.checkTexture:Show()
+        self.checkTexture:SetVertexColor(unpack(self.checkColor))
         self.frame:SetBackdropColor(0.15, 0.15, 0.15, 0.8)
         self.frame:EnableMouse(true)
         
     elseif self.state == Checkbox.STATE_CHECKED_NOCLICK then
-        self.checkmark:SetText("✓")
-        self.checkmark:SetTextColor(unpack(self.alreadyInGroupColor))
-        self.checkmark:SetShadowColor(0, 0, 0, 1)
-        self.checkmark:SetShadowOffset(1, -1)
+        self.checkTexture:Show()
+        self.checkTexture:SetVertexColor(unpack(self.alreadyInGroupColor))
         self.frame:SetBackdropColor(0.15, 0.25, 0.15, 0.8)
         self.frame:SetBackdropBorderColor(unpack(self.alreadyInGroupColor))
         self.frame:EnableMouse(false)
@@ -179,7 +177,7 @@ end
 function Checkbox:SetCheckColor(r, g, b)
     self.checkColor = { r, g, b }
     if self.state == Checkbox.STATE_CHECKED then
-        self.checkmark:SetTextColor(r, g, b)
+        self.checkTexture:SetVertexColor(r, g, b)
     end
 end
 
@@ -213,6 +211,11 @@ end
 -- ============================================================================
 -- Position & Size
 -- ============================================================================
+
+function Checkbox:SetSize(size)
+    self.frame:SetSize(size, size)
+    self.checkTexture:SetSize(size + 4, size + 4)
+end
 
 function Checkbox:SetPoint(point, relTo, relPoint, x, y)
     self.frame:SetPoint(point, relTo, relPoint, x, y)

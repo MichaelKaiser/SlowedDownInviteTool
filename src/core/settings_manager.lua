@@ -20,8 +20,8 @@ local DEFAULT_CONFIG = {
 	},
 	
 	window = {
-		width = 400,
-		height = 600,
+		width = 680,
+		height = 560,
 		borderWidth = 2,
 		opacity = 0.9,
 		locked = false,
@@ -32,11 +32,24 @@ local DEFAULT_CONFIG = {
 	appearance = {
 		backgroundColor = {r=0.1, g=0.1, b=0.1, a=0.9},
 		fontSize = 12,
-		fontName = "frizqt",
+		fontName = "Friz Quadrata TT",
 		fontPath = "Fonts\\FRIZQT__.TTF",
 	},
 	
 	profilePerChar = true,
+}
+
+local LEGACY_DEFAULT_WINDOW_SIZES = {
+	{ width = 400, height = 600 },
+	{ width = 680, height = 640 },
+}
+
+-- Font keys of earlier versions; fonts are now stored by their LibSharedMedia name.
+local LEGACY_FONT_NAMES = {
+	frizqt = "Friz Quadrata TT",
+	arialnarrow = "Arial Narrow",
+	skurri = "Skurri",
+	morpheus = "Morpheus",
 }
 
 -- ============================================================================
@@ -51,6 +64,19 @@ function SettingsManager:InitializeConfig()
 	
 	-- Apply defaults for missing values
 	self:ApplyDefaults(SDIT_Config, DEFAULT_CONFIG)
+	
+	-- Former default sizes did not fit the table; adopt the current default unless the user changed the size.
+	local window = SDIT_Config.window
+	for _, legacy in ipairs(LEGACY_DEFAULT_WINDOW_SIZES) do
+		if window.width == legacy.width and window.height == legacy.height then
+			window.width = DEFAULT_CONFIG.window.width
+			window.height = DEFAULT_CONFIG.window.height
+			break
+		end
+	end
+	
+	local appearance = SDIT_Config.appearance
+	appearance.fontName = LEGACY_FONT_NAMES[appearance.fontName] or appearance.fontName
 	
 	addon.log.debug("Configuration initialized")
 	return SDIT_Config
@@ -240,12 +266,12 @@ function SettingsManager:ValidateConfig()
 	-- Validate window sizes
 	if outOfRange(config.window.width, 300, 1200) then
 		table.insert(issues, "Window width out of valid range (300-1200)")
-		config.window.width = 400
+		config.window.width = DEFAULT_CONFIG.window.width
 	end
 	
 	if outOfRange(config.window.height, 400, 1600) then
 		table.insert(issues, "Window height out of valid range (400-1600)")
-		config.window.height = 600
+		config.window.height = DEFAULT_CONFIG.window.height
 	end
 	
 	-- Validate border width

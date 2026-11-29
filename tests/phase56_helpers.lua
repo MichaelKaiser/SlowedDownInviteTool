@@ -67,6 +67,8 @@ function methods:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
 function methods:SetBackdropBorderColor(r, g, b, a) self.borderColor = { r, g, b, a } end
 function methods:IsMouseOver() return false end
 function methods:CreateFontString() return NewWidget("FontString", self) end
+function methods:CreateTexture() return NewWidget("Texture", self) end
+function methods:SetVertexColor(r, g, b, a) self.vertexColor = { r, g, b, a } end
 
 function helpers.CreateFrame(kind, _, parent)
     return NewWidget(kind, parent)

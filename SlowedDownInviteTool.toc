@@ -39,6 +39,7 @@ src/core/raid_manager.lua
 src/core/slash_commands.lua
 src/core/command_router.lua
 
+src/ui/fonts.lua
 src/ui/styles.lua
 src/ui/styles_extended.lua
 src/ui/icon_handler.lua

@@ -78,10 +78,17 @@ function Frame:SetAlpha(alpha) self.alpha = alpha end
 function Frame:GetAlpha() return self.alpha end
 function Frame:SetMovable(movable) self.movable = movable end
 function Frame:IsMovable() return self.movable end
-function Frame:SetBackdrop(backdrop) self.backdrop = backdrop end
+function Frame:SetBackdrop(backdrop)
+    -- Modern clients only provide the backdrop API on frames created with BackdropTemplate.
+    if not tostring(self.template):find("BackdropTemplate", 1, true) then
+        error("SetBackdrop called on a frame created without BackdropTemplate", 2)
+    end
+    self.backdrop = backdrop
+end
 function Frame:GetBackdrop() return self.backdrop end
 function Frame:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g, b, a } end
 function Frame:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
+function Frame:SetScrollChild(child) self.scrollChild = child end
 function Frame:CreateFontString(name) return NewFrame("FontString", name, self) end
 
 function Frame:Fire(event, ...)
@@ -105,8 +112,10 @@ end
 function helpers.InstallWoWMocks()
     _G.date = _G.date or os.date
     helpers.addon.logger:EnableChat(false)
-    _G.CreateFrame = function(kind, name, parent)
-        return NewFrame(kind, name, parent)
+    _G.CreateFrame = function(kind, name, parent, template)
+        local frame = NewFrame(kind, name, parent)
+        frame.template = template
+        return frame
     end
     _G.UIParent = _G.UIParent or NewFrame("Frame", "UIParent")
     _G.SlashCmdList = _G.SlashCmdList or {}

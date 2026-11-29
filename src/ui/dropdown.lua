@@ -22,7 +22,7 @@ function Dropdown:new(parent, options)
     self.frame = nil
     self.buttonFrame = nil
     self.buttonText = nil
-    self.arrowText = nil
+    self.arrowIcon = nil
     self.menuFrame = nil
     self.menuItems = {}
     
@@ -56,18 +56,20 @@ function Dropdown:CreateFrame()
     self.buttonFrame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.9)
     
     -- Button text (selected value)
-    self.buttonText = self.buttonFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    self.buttonText:SetPoint("TOPLEFT", self.buttonFrame, "TOPLEFT", 8, -4)
+    self.buttonText = self.buttonFrame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    self.buttonText:SetPoint("LEFT", self.buttonFrame, "LEFT", 8, 0)
     self.buttonText:SetWidth(self.width - 30)
     self.buttonText:SetJustifyH("LEFT")
     self.buttonText:SetText("")
     addon.Styles.ApplyTextStyle(self.buttonText, "normal")
     
-    -- Arrow text
-    self.arrowText = self.buttonFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    self.arrowText:SetPoint("TOPRIGHT", self.buttonFrame, "TOPRIGHT", -8, -4)
-    self.arrowText:SetText("▼")
-    self.arrowText:SetTextColor(0.7, 0.7, 0.75, 1.0)
+    -- Arrow icon (the client fonts have no triangle glyph)
+    self.arrowIcon = self.buttonFrame:CreateTexture(nil, "ARTWORK")
+    self.arrowIcon:SetTexture("Interface\\Buttons\\Arrow-Down-Up")
+    self.arrowIcon:SetSize(16, 16)
+    self.arrowIcon:SetPoint("RIGHT", self.buttonFrame, "RIGHT", -6, 0)
+    self.arrowIcon:SetDesaturated(true)
+    self.arrowIcon:SetVertexColor(0.85, 0.85, 0.9, 1.0)
     
     -- Button click handler
     self.buttonFrame:SetScript("OnClick", function()
@@ -85,6 +87,11 @@ function Dropdown:CreateFrame()
         end
     end)
     
+    -- The menu is not a child of this frame, so close it whenever the dropdown gets hidden
+    self.frame:SetScript("OnHide", function()
+        self:Close()
+    end)
+    
     return self.frame
 end
 
@@ -92,25 +99,36 @@ end
 -- Menu Creation
 -- ============================================================================
 
+-- Items are at least as tall as the dropdown button so larger fonts still fit
+function Dropdown:GetItemHeight()
+    return math.max(24, self.height + 2)
+end
+
 function Dropdown:CreateMenu()
-    if self.menuFrame then
-        self.menuFrame:Hide()
-        self.menuFrame = nil
+    -- Calculate menu height (all items are drawn, so the background has to cover them)
+    local menuHeight = (#self.options + 1) * self:GetItemHeight()
+    
+    -- The menu frame and its item buttons are created once and reused, because frames are never freed
+    if not self.menuFrame then
+        -- Lives outside the owning row so that a scroll frame around the row does not clip it
+        self.menuFrame = CreateFrame("Frame", nil, UIParent or self.frame, "BackdropTemplate")
+        self.menuFrame:SetFrameStrata("DIALOG")
+        self.menuFrame:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", 0, -2)
+        
+        -- Menu background
+        self.menuFrame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
+        self.menuFrame:SetBackdropColor(0.12, 0.12, 0.15, 0.95)
+        self.menuFrame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.9)
+        
+        self.itemPool = {}
     end
     
-    -- Calculate menu height
-    local menuHeight = math.min(#self.options + 1, 8) * 24  -- Max 8 visible items
-    
-    -- Menu frame (dropdown list)
-    self.menuFrame = CreateFrame("Frame", nil, self.frame, "BackdropTemplate")
+    self.menuFrame:Hide()
     self.menuFrame:SetSize(self.width, menuHeight)
-    self.menuFrame:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", 0, -2)
     
-    -- Menu background
-    self.menuFrame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
-    self.menuFrame:SetBackdropColor(0.12, 0.12, 0.15, 0.95)
-    self.menuFrame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.9)
-    
+    for _, item in ipairs(self.menuItems) do
+        item.frame:Hide()
+    end
     self.menuItems = {}
     
     -- Add empty option
@@ -121,37 +139,28 @@ function Dropdown:CreateMenu()
         local displayText = option.displayName or option.name or tostring(option)
         self:_AddMenuItem(i, displayText, false)
     end
-    
-    self.menuFrame:Hide()
 end
 
-function Dropdown:_AddMenuItem(value, text, isEmpty)
+local function ApplyMenuItemTextStyle(slot)
+    if slot.isEmpty then
+        slot.fontString:SetTextColor(0.5, 0.5, 0.55, 1.0)
+    else
+        addon.Styles.ApplyTextStyle(slot.fontString, "normal")
+    end
+end
+
+function Dropdown:_CreateMenuItemSlot()
     local itemFrame = CreateFrame("Button", nil, self.menuFrame, "BackdropTemplate")
-    local itemHeight = 24
-    local itemIndex = #self.menuItems + 1
-    local yOffset = -(itemIndex - 1) * itemHeight
-    
-    itemFrame:SetSize(self.width, itemHeight)
-    itemFrame:SetPoint("TOPLEFT", self.menuFrame, "TOPLEFT", 0, yOffset)
-    
-    -- Item background
     itemFrame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
     itemFrame:SetBackdropColor(0.12, 0.12, 0.15, 0.6)
     
-    -- Item text
-    local itemText = itemFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    itemText:SetPoint("TOPLEFT", itemFrame, "TOPLEFT", 8, -4)
-    itemText:SetWidth(self.width - 16)
+    local itemText = itemFrame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    itemText:SetPoint("LEFT", itemFrame, "LEFT", 8, 0)
     itemText:SetJustifyH("LEFT")
-    itemText:SetText(text)
     
-    if isEmpty then
-        itemText:SetTextColor(0.5, 0.5, 0.55, 1.0)
-    else
-        addon.Styles.ApplyTextStyle(itemText, "normal")
-    end
+    -- value/text/isEmpty change when the slot is reused for another option
+    local slot = { frame = itemFrame, fontString = itemText }
     
-    -- Hover effect
     itemFrame:SetScript("OnEnter", function()
         itemFrame:SetBackdropColor(0.3, 0.3, 0.35, 0.8)
         itemText:SetTextColor(1.0, 1.0, 1.0, 1.0)
@@ -159,26 +168,48 @@ function Dropdown:_AddMenuItem(value, text, isEmpty)
     
     itemFrame:SetScript("OnLeave", function()
         itemFrame:SetBackdropColor(0.12, 0.12, 0.15, 0.6)
-        if isEmpty then
-            itemText:SetTextColor(0.5, 0.5, 0.55, 1.0)
-        else
-            addon.Styles.ApplyTextStyle(itemText, "normal")
-        end
+        ApplyMenuItemTextStyle(slot)
     end)
     
-    -- Click handler
     itemFrame:SetScript("OnClick", function()
-        self:SetSelected(value, text)
+        self:SetSelected(slot.value, slot.text)
         self:Close()
     end)
     
+    return slot
+end
+
+function Dropdown:_AddMenuItem(value, text, isEmpty)
+    local itemHeight = self:GetItemHeight()
+    local itemIndex = #self.menuItems + 1
+    
+    local slot = self.itemPool[itemIndex]
+    if not slot then
+        slot = self:_CreateMenuItemSlot()
+        self.itemPool[itemIndex] = slot
+    end
+    
+    slot.value = value
+    slot.text = text
+    slot.isEmpty = isEmpty
+    
+    slot.frame:SetSize(self.width, itemHeight)
+    slot.frame:ClearAllPoints()
+    slot.frame:SetPoint("TOPLEFT", self.menuFrame, "TOPLEFT", 0, -(itemIndex - 1) * itemHeight)
+    slot.frame:SetBackdropColor(0.12, 0.12, 0.15, 0.6)
+    slot.fontString:SetWidth(self.width - 16)
+    slot.fontString:SetText(text)
+    ApplyMenuItemTextStyle(slot)
+    slot.frame:Show()
+    
     table.insert(self.menuItems, {
-        frame = itemFrame,
+        frame = slot.frame,
         text = text,
         value = value,
         isEnabled = not isEmpty,
     })
 end
+
 
 -- ============================================================================
 -- Menu Display
@@ -193,6 +224,11 @@ function Dropdown:Toggle()
 end
 
 function Dropdown:Open()
+    -- Lets the owner refresh the options right before the list is shown
+    if self.onBeforeOpen then
+        self.onBeforeOpen()
+    end
+    
     if not self.menuFrame then
         self:CreateMenu()
     end
@@ -264,10 +300,8 @@ function Dropdown:SetOptions(options)
     self.selectedValue = nil
     self.buttonText:SetText("")
     
-    -- Recreate menu with new options
+    -- Rebuild the menu with the new options
     if self.menuFrame then
-        self.menuFrame:Hide()
-        self.menuFrame = nil
         self:CreateMenu()
     end
     
@@ -293,6 +327,15 @@ function Dropdown:SetWidth(width)
         if self.menuFrame then
             self.menuFrame:SetWidth(width)
         end
+    end
+end
+
+function Dropdown:SetHeight(height)
+    self.height = height
+    
+    if self.frame then
+        self.frame:SetHeight(height)
+        self.buttonFrame:SetHeight(height)
     end
 end
 

@@ -5,19 +5,7 @@ local addonName, addon = ...
 
 local ConfigUI = {}
 
-local FONT_PATHS = {
-	frizqt = "Fonts\\FRIZQT__.TTF",
-	arialnarrow = "Fonts\\ARIALN.TTF",
-	skurri = "Fonts\\skurri.ttf",
-	morpheus = "Fonts\\MORPHEUS.ttf",
-}
-
-local FONT_NAMES = {
-	frizqt = "FRIZQT__.TTF",
-	arialnarrow = "ArialNarrow",
-	skurri = "Skurri",
-	morpheus = "MorpheusUI",
-}
+local DEFAULT_FONT_NAME = "Friz Quadrata TT"
 
 local DEFAULT_BACKGROUND_COLOR = { r = 0.1, g = 0.1, b = 0.1, a = 0.9 }
 
@@ -170,7 +158,10 @@ local function CreateConfigOptions()
 						name = L.CONFIG_FONT,
 						desc = L.CONFIG_DESC_FONT,
 						type = "select",
-						values = FONT_NAMES,
+						-- Evaluated whenever the dialog refreshes, so fonts registered by other addons show up
+						values = function()
+							return addon.FontManager:GetFontValues()
+						end,
 						get = "GetFontName",
 						set = "SetFontName",
 					},
@@ -197,7 +188,6 @@ local function CreateConfigOptions()
 end
 
 ConfigUI.CreateOptions = CreateConfigOptions
-ConfigUI.FONT_PATHS = FONT_PATHS
 
 -- ============================================================================
 -- Configuration Getters
@@ -216,11 +206,11 @@ function ConfigUI:GetDebugMode()
 end
 
 function ConfigUI:GetWindowWidth()
-	return Settings():GetSetting("window", "width", 400)
+	return Settings():GetSetting("window", "width", 680)
 end
 
 function ConfigUI:GetWindowHeight()
-	return Settings():GetSetting("window", "height", 600)
+	return Settings():GetSetting("window", "height", 560)
 end
 
 function ConfigUI:GetBorderWidth()
@@ -241,7 +231,7 @@ function ConfigUI:GetFontSize()
 end
 
 function ConfigUI:GetFontName()
-	return Settings():GetSetting("appearance", "fontName", "frizqt")
+	return Settings():GetSetting("appearance", "fontName", DEFAULT_FONT_NAME)
 end
 
 function ConfigUI:GetProfilePerChar()
@@ -332,14 +322,31 @@ end
 function ConfigUI:SetFontSize(info, value)
 	Settings():SetSetting("appearance", "fontSize", value)
 	addon.log.debug("Font size set to: %s", tostring(value))
+	
+	if addon.FontManager then
+		addon.FontManager:Apply()
+	end
+	
+	WithMainWindow(function(window)
+		if window.OnFontChanged then
+			window:OnFontChanged()
+		end
+	end)
 end
 
 function ConfigUI:SetFontName(info, value)
 	Settings():SetSetting("appearance", "fontName", value)
-	if FONT_PATHS[value] then
-		Settings():SetSetting("appearance", "fontPath", FONT_PATHS[value])
+	
+	local path = addon.FontManager and addon.FontManager:ResolvePath(value)
+	if path then
+		Settings():SetSetting("appearance", "fontPath", path)
 	end
 	addon.log.debug("Font name set to: %s", tostring(value))
+	
+	-- The shared font objects update every visible text at once
+	if addon.FontManager then
+		addon.FontManager:Apply()
+	end
 end
 
 function ConfigUI:SetProfilePerChar(info, value)

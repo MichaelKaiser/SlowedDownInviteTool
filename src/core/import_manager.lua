@@ -107,6 +107,11 @@ function ImportManager:OnImportSuccess(data)
         return false
     end
     
+    -- Keep the imported group across reloads
+    if addon.data and addon.data.LoadEventData then
+        addon.data:LoadEventData(eventName, eventInstance, members)
+    end
+    
     if self.onImportComplete then
         self.onImportComplete(eventName, eventInstance, #members)
     end
@@ -114,6 +119,31 @@ function ImportManager:OnImportSuccess(data)
     addon.log.debug("ImportManager: Import completed successfully")
     
     return true
+end
+
+-- Rebuilds the table from the data saved by the last successful import.
+function ImportManager:RestoreSavedData()
+    if not addon.data or not addon.data.GetEventData then
+        return false
+    end
+    
+    local saved = addon.data:GetEventData()
+    if #saved.members == 0 then
+        return false
+    end
+    
+    self.lastEventName = saved.eventName
+    self.lastEventInstance = saved.instance
+    self.lastImportedData = {
+        event = { name = saved.eventName, instance = saved.instance },
+        members = saved.members,
+    }
+    
+    local loaded = self:LoadMembersIntoTable(saved.members)
+    
+    addon.log.debug("ImportManager: Restored saved import: %s", tostring(loaded))
+    
+    return loaded
 end
 
 function ImportManager:OnImportCancel()
@@ -261,6 +291,10 @@ function ImportManager:Reset()
     
     if self.memberSelection then
         self.memberSelection:ClearAllSelections()
+    end
+    
+    if addon.data and addon.data.ClearEventData then
+        addon.data:ClearEventData()
     end
     
     addon.log.debug("ImportManager: Reset complete")
