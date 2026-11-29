@@ -8,8 +8,9 @@
 | **2** | JSON & Validation | ✅ Done | 2,200+ | 165+ | ✅ |
 | **3** | UI Framework | ✅ Done | 1,000+ | 21+ | ✅ |
 | **4** | Table System | ✅ Done | 1,085 | 25+ | ✅ |
-| **5** | Character Selection | 🔄 Next | — | — | — |
-| **6-18** | Further Phases | ⏳ Planned | — | — | — |
+| **5** | Character Selection | ✅ Done | 1,604 | 32+ | ✅ |
+| **6** | Checkboxes & Invite | 🔄 Next | — | — | — |
+| **7-18** | Further Phases | ⏳ Planned | — | — | — |
 
 ---
 

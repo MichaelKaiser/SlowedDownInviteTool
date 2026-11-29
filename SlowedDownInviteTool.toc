@@ -23,11 +23,13 @@ src/utils/validator.lua
 src/utils/table_utils.lua
 src/utils/performance.lua
 src/utils/schemas.lua
+src/utils/guild_api.lua
 
 src/core/addon.lua
 src/core/events.lua
 src/core/data.lua
 src/core/config.lua
+src/core/member_selection.lua
 
 src/ui/styles.lua
 src/ui/window_manager.lua
@@ -35,5 +37,6 @@ src/ui/main_window.lua
 src/ui/category_row.lua
 src/ui/character_row.lua
 src/ui/table_container.lua
+src/ui/dropdown.lua
 
 main.lua

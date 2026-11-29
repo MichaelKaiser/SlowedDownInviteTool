@@ -1,0 +1,421 @@
+-- SlowedDownInviteTool - Member Selection Manager
+-- Manages dynamic character selection with guild integration
+
+local addonName, addon = ...
+
+-- ============================================================================
+-- Member Selection Manager Class
+-- ============================================================================
+
+local MemberSelectionManager = {}
+MemberSelectionManager.__index = MemberSelectionManager
+
+function MemberSelectionManager:new()
+    local self = setmetatable({}, MemberSelectionManager)
+    
+    -- Guild API reference
+    self.guildAPI = addon.GuildMemberAPI:new()
+    
+    -- Tracking
+    self.memberSelections = {}  -- {memberData → selectedCharName}
+    self.selectedCharacters = {}  -- Set of selected character names
+    self.dropdownComponents = {}  -- Map of CharacterRow → Dropdown
+    
+    -- Callbacks
+    self.onSelectionChanged = nil
+    
+    return self
+end
+
+-- ============================================================================
+-- Selection Tracking
+-- ============================================================================
+
+function MemberSelectionManager:SetMemberSelection(memberData, selectedCharName)
+    if not memberData then
+        return false
+    end
+    
+    -- Remove from previous selection set if exists
+    local previousSelection = self.memberSelections[memberData]
+    if previousSelection then
+        self.selectedCharacters[previousSelection] = nil
+    end
+    
+    -- Add new selection
+    if selectedCharName then
+        self.memberSelections[memberData] = selectedCharName
+        self.selectedCharacters[selectedCharName] = memberData
+    else
+        self.memberSelections[memberData] = nil
+    end
+    
+    if self.onSelectionChanged then
+        self.onSelectionChanged(memberData, selectedCharName)
+    end
+    
+    addon.log.debug("Member selection updated: %s → %s", 
+        self:_GetMemberIdentifier(memberData), 
+        selectedCharName or "(cleared)")
+    
+    return true
+end
+
+function MemberSelectionManager:GetMemberSelection(memberData)
+    if not memberData then
+        return nil
+    end
+    
+    return self.memberSelections[memberData]
+end
+
+function MemberSelectionManager:ClearMemberSelection(memberData)
+    return self:SetMemberSelection(memberData, nil)
+end
+
+function MemberSelectionManager:ClearAllSelections()
+    self.memberSelections = {}
+    self.selectedCharacters = {}
+    
+    addon.log.debug("All member selections cleared")
+end
+
+-- ============================================================================
+-- Character Conflict Detection
+-- ============================================================================
+
+function MemberSelectionManager:IsCharacterAlreadySelected(characterName)
+    if not characterName then
+        return false
+    end
+    
+    return self.selectedCharacters[characterName] ~= nil
+end
+
+function MemberSelectionManager:FindConflict(memberData, characterName)
+    -- Check if this character is selected by another member
+    local existingMember = self.selectedCharacters[characterName]
+    
+    if existingMember and existingMember ~= memberData then
+        return existingMember  -- Return conflicting member
+    end
+    
+    return nil
+end
+
+function MemberSelectionManager:ResolveConflict(conflictingMember, newMember, characterName)
+    -- Move selection from conflicting member to new member
+    self:SetMemberSelection(conflictingMember, nil)
+    self:SetMemberSelection(newMember, characterName)
+    
+    addon.log.debug("Conflict resolved: character transferred from one member to another")
+    
+    return true
+end
+
+-- ============================================================================
+-- Dropdown Option Generation
+-- ============================================================================
+
+function MemberSelectionManager:GenerateDropdownOptions(memberData, excludeAlreadySelected)
+    excludeAlreadySelected = excludeAlreadySelected ~= false
+    
+    if not memberData then
+        return {}
+    end
+    
+    -- Get online guild members
+    local onlineMembers = self.guildAPI:GetOnlineMembers()
+    
+    local options = {}
+    
+    for _, member in ipairs(onlineMembers) do
+        -- Skip if already selected by another member (conflict detection)
+        if excludeAlreadySelected and self:IsCharacterAlreadySelected(member.name) then
+            local alreadyBy = self.selectedCharacters[member.name]
+            -- Only skip if it's not the current member
+            if alreadyBy ~= memberData then
+                goto continue
+            end
+        end
+        
+        -- Build display text with level and class
+        local displayText = string.format("%s (%d %s)", 
+            member.name, 
+            member.level, 
+            member.class)
+        
+        table.insert(options, {
+            name = member.name,
+            displayName = displayText,
+            class = member.class,
+            level = member.level,
+            zone = member.zone,
+        })
+        
+        ::continue::
+    end
+    
+    -- Sort by level descending, then by name
+    table.sort(options, function(a, b)
+        if a.level ~= b.level then
+            return a.level > b.level
+        end
+        return a.name < b.name
+    end)
+    
+    addon.log.debug("Generated %d dropdown options for member", #options)
+    
+    return options
+end
+
+function MemberSelectionManager:UpdateDropdownOptions(memberData)
+    if not memberData then
+        return false
+    end
+    
+    -- Refresh guild data
+    self.guildAPI:UpdateOnlineStatus(true)
+    
+    -- Get associated dropdown
+    local dropdown = self.dropdownComponents[memberData]
+    
+    if not dropdown then
+        addon.log.warn("No dropdown found for member")
+        return false
+    end
+    
+    -- Generate new options
+    local options = self:GenerateDropdownOptions(memberData)
+    
+    -- Update dropdown
+    dropdown:SetOptions(options)
+    
+    -- Restore previous selection if still valid
+    local previousSelection = self:GetMemberSelection(memberData)
+    if previousSelection then
+        dropdown:SetSelectedByName(previousSelection)
+    end
+    
+    addon.log.debug("Dropdown options updated for member")
+    
+    return true
+end
+
+function MemberSelectionManager:UpdateAllDropdowns()
+    local count = 0
+    
+    for memberData, dropdown in pairs(self.dropdownComponents) do
+        if self:UpdateDropdownOptions(memberData) then
+            count = count + 1
+        end
+    end
+    
+    addon.log.debug("Updated %d dropdowns", count)
+    
+    return count
+end
+
+-- ============================================================================
+-- Dropdown Registration
+-- ============================================================================
+
+function MemberSelectionManager:RegisterDropdown(memberData, dropdown)
+    if not memberData or not dropdown then
+        return false
+    end
+    
+    self.dropdownComponents[memberData] = dropdown
+    
+    -- Generate initial options
+    local options = self:GenerateDropdownOptions(memberData)
+    dropdown:SetOptions(options)
+    
+    -- Set selection callback
+    dropdown.onSelectionChanged = function(selectedIndex, selectedValue)
+        if selectedIndex then
+            self:SetMemberSelection(memberData, selectedValue.name)
+        else
+            self:ClearMemberSelection(memberData)
+        end
+    end
+    
+    addon.log.debug("Dropdown registered for member")
+    
+    return true
+end
+
+function MemberSelectionManager:UnregisterDropdown(memberData)
+    if not memberData then
+        return false
+    end
+    
+    self.dropdownComponents[memberData] = nil
+    self:ClearMemberSelection(memberData)
+    
+    addon.log.debug("Dropdown unregistered for member")
+    
+    return true
+end
+
+-- ============================================================================
+-- Query Functions
+-- ============================================================================
+
+function MemberSelectionManager:GetSelectedMembers()
+    local selected = {}
+    
+    for memberData, characterName in pairs(self.memberSelections) do
+        table.insert(selected, {
+            memberData = memberData,
+            characterName = characterName,
+        })
+    end
+    
+    return selected
+end
+
+function MemberSelectionManager:GetSelectionCount()
+    return addon.table_utils.Count(self.memberSelections)
+end
+
+function MemberSelectionManager:GetUnselectedMembers()
+    local unselected = {}
+    
+    for memberData in pairs(self.memberSelections) do
+        if not self:GetMemberSelection(memberData) then
+            table.insert(unselected, memberData)
+        end
+    end
+    
+    return unselected
+end
+
+-- ============================================================================
+-- Character Resolution
+-- ============================================================================
+
+function MemberSelectionManager:ResolveCharacterZone(memberData)
+    -- Priority: selected character → char name → online member
+    
+    local selectedChar = self:GetMemberSelection(memberData)
+    if selectedChar then
+        return self.guildAPI:GetCharacterZone(selectedChar)
+    end
+    
+    local charName = memberData.char
+    if charName and charName ~= "" then
+        return self.guildAPI:GetCharacterZone(charName)
+    end
+    
+    -- Try Discord name
+    if memberData.discord and memberData.discord.name then
+        return self.guildAPI:GetCharacterZone(memberData.discord.name)
+    end
+    
+    return nil
+end
+
+function MemberSelectionManager:ResolveCharacterLevel(memberData)
+    local selectedChar = self:GetMemberSelection(memberData)
+    if selectedChar then
+        return self.guildAPI:GetCharacterLevel(selectedChar)
+    end
+    
+    local charName = memberData.char
+    if charName and charName ~= "" then
+        return self.guildAPI:GetCharacterLevel(charName)
+    end
+    
+    return 0
+end
+
+function MemberSelectionManager:ResolveFinalCharacterName(memberData)
+    -- Priority: selected character → char name → discord name
+    
+    local selectedChar = self:GetMemberSelection(memberData)
+    if selectedChar then
+        return selectedChar
+    end
+    
+    if memberData.char and memberData.char ~= "" then
+        return memberData.char
+    end
+    
+    if memberData.discord and memberData.discord.name then
+        return memberData.discord.name
+    end
+    
+    return nil
+end
+
+-- ============================================================================
+-- Helper Functions
+-- ============================================================================
+
+function MemberSelectionManager:_GetMemberIdentifier(memberData)
+    if not memberData then
+        return "Unknown"
+    end
+    
+    if memberData.char and memberData.char ~= "" then
+        return memberData.char
+    elseif memberData.discord and memberData.discord.name then
+        return memberData.discord.name
+    else
+        return "Unknown"
+    end
+end
+
+-- ============================================================================
+-- Persistence (ready for Phase 5.5)
+-- ============================================================================
+
+function MemberSelectionManager:SaveSelections(eventName)
+    local serialized = {}
+    
+    for i, selection in ipairs(self:GetSelectedMembers()) do
+        table.insert(serialized, {
+            memberIdentifier = self:_GetMemberIdentifier(selection.memberData),
+            characterName = selection.characterName,
+        })
+    end
+    
+    addon.log.debug("Member selections saved: %d selections", #serialized)
+    
+    return serialized
+end
+
+function MemberSelectionManager:RestoreSelections(savedSelections, memberList)
+    if not savedSelections or not memberList then
+        return 0
+    end
+    
+    local restored = 0
+    
+    for _, saved in ipairs(savedSelections) do
+        -- Find matching member in list
+        for _, memberData in ipairs(memberList) do
+            if self:_GetMemberIdentifier(memberData) == saved.memberIdentifier then
+                self:SetMemberSelection(memberData, saved.characterName)
+                restored = restored + 1
+                break
+            end
+        end
+    end
+    
+    addon.log.debug("Member selections restored: %d selections", restored)
+    
+    return restored
+end
+
+-- ============================================================================
+-- Export
+-- ============================================================================
+
+addon.MemberSelectionManager = MemberSelectionManager
+addon.core.MemberSelectionManager = MemberSelectionManager
+
+addon.log.debug("Member selection manager loaded")
+
+return MemberSelectionManager
