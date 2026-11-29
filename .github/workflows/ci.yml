@@ -20,37 +20,16 @@ jobs:
     
     - name: Run Unit Tests
       run: |
-        echo "Running Phase 1-10 tests..."
+        echo "Running Unit Tests..."
+        export LUA_PATH="./tests/?.lua;./src/?.lua;./?.lua;./tests/?/init.lua;./src/?/init.lua;./?/init.lua;;"
         
-        # Set LUA_PATH to find modules properly
-        export LUA_PATH="./tests/?.lua;./src/?.lua;./?lua;./tests/?/init.lua;./src/?/init.lua;./?/init.lua;;"
+        # Run all test files that exist
+        for test_file in tests/test_*.lua; do
+          echo "Running $test_file..."
+          lua5.1 "$test_file" || exit 1
+        done
         
-        # Run all test files from project root
-        lua5.1 tests/test_phase1_core.lua || exit 1
-        lua5.1 tests/test_phase2_json.lua || exit 1
-        lua5.1 tests/test_phase3_ui.lua || exit 1
-        lua5.1 tests/test_phase4_table.lua || exit 1
-        lua5.1 tests/test_phase5_integration.lua || exit 1
-        lua5.1 tests/test_phase6_invite.lua || exit 1
-        lua5.1 tests/test_phase7_import.lua || exit 1
-        lua5.1 tests/test_phase8_commands.lua || exit 1
-        lua5.1 tests/test_phase9_config.lua || exit 1
-        lua5.1 tests/test_phase10_locale.lua || exit 1
-        echo "Phase 1-10 tests complete!"
-    
-    - name: Run Extended Tests
-      run: |
-        echo "Running Phase 11-14 tests..."
-        
-        # Set LUA_PATH to find modules properly
-        export LUA_PATH="./tests/?.lua;./src/?.lua;./?lua;./tests/?/init.lua;./src/?/init.lua;./?/init.lua;;"
-        
-        lua5.1 tests/test_phase11_styling.lua || exit 1
-        lua5.1 tests/test_phase13_raid.lua || exit 1
-        lua5.1 tests/test_phase14_comprehensive.lua || exit 1
-        lua5.1 tests/test_phase14_performance.lua || exit 1
-        lua5.1 tests/test_phase14_ui.lua || exit 1
-        echo "Phase 11-14 tests complete!"
+        echo "✅ All unit tests passed!"
     
     - name: Validate Addon Structure
       run: |
@@ -64,7 +43,7 @@ jobs:
     - name: Lint Lua Files
       run: |
         echo "Checking Lua file syntax..."
-        for file in src/**/*.lua; do
+        find src -name "*.lua" | while read file; do
           echo "Checking $file..."
           lua5.1 -c "$file" > /dev/null 2>&1 || (echo "ERROR: Syntax error in $file" && exit 1)
         done
@@ -73,7 +52,7 @@ jobs:
     - name: Check File Sizes
       run: |
         echo "Checking file sizes..."
-        for file in src/**/*.lua; do
+        find src -name "*.lua" | while read file; do
           size=$(wc -c < "$file")
           if [ $size -gt 100000 ]; then
             echo "WARNING: $file is large ($size bytes)"
