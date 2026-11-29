@@ -70,12 +70,12 @@ Name: *
 [CURSEFORGE_TOKEN____________]
 
 Secret: *
-[62913f7c-8996-46e7-ac86-0addcd610742________________]
+[[YOUR_CURSEFORGE_TOKEN]________________]
 ```
 
 **Wichtig:**
 - **Name genau schreiben:** `CURSEFORGE_TOKEN` (Großbuchstaben, kein Unterschied bei Copy-Paste)
-- **Secret kopieren:** `62913f7c-8996-46e7-ac86-0addcd610742`
+- **Secret kopieren:** `[YOUR_CURSEFORGE_TOKEN]`
 - **Nichts verändern!**
 
 **Klick:** [Add secret]
@@ -177,7 +177,7 @@ Nach erfolgreicher Verifikation:
 
 ### "Invalid token"
 ❌ FALSCH: `62913f7c-8996-46e7-ac86` (Unvollständig)
-✅ RICHTIG: `62913f7c-8996-46e7-ac86-0addcd610742` (Komplett)
+✅ RICHTIG: `[YOUR_CURSEFORGE_TOKEN]` (Komplett)
 
 ### "Secret löschen/ändern"
 1. Klick auf Secret
@@ -202,3 +202,4 @@ Nach erfolgreicher Verifikation:
 ---
 
 **Wenn alles fertig: CI Pipeline sollte in 5-10 Minuten durchlaufen!** ✅
+

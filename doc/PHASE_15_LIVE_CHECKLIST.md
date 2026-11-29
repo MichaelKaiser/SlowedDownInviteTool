@@ -34,14 +34,14 @@ https://github.com/MichaelKaiser/SlowedDownInviteTool/settings
 **Secret 1:**
 ```
 Name:  CURSEFORGE_TOKEN
-Value: 62913f7c-8996-46e7-ac86-0addcd610742
+Value: [YOUR_CURSEFORGE_TOKEN]
 ```
 Klick: "Add secret"
 
 **Secret 2:**
 ```
 Name:  CURSEFORGE_PROJECT_ID
-Value: 1839477
+Value: [YOUR_PROJECT_ID]
 ```
 Klick: "Add secret"
 
@@ -177,7 +177,7 @@ git push origin v1.0.0
 
 ## 🔐 WICHTIG: TOKENS & SECRETS
 
-**Curseforge Token**: 62913f7c-8996-46e7-ac86-0addcd610742
+**Curseforge Token**: [YOUR_CURSEFORGE_TOKEN]
 - ✅ In GitHub Secrets gespeichert
 - ✅ Nicht in Code festgeschrieben
 - ✅ Nur GitHub Actions kann zugreifen
@@ -202,3 +202,4 @@ Nach Abschluss dieser Checkliste:
 ---
 
 **Hälfte jetzt diese Checkliste ab und berichte Ergebnisse!**
+

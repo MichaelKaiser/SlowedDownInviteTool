@@ -144,7 +144,7 @@ git push origin v1.0.0
 **Einmalig erforderlich**:
 1. GitHub Repository (lokal vorhanden)
 2. GitHub Secrets Konfiguration:
-   - CURSEFORGE_TOKEN: 62913f7c-8996-46e7-ac86-0addcd610742
+   - CURSEFORGE_TOKEN: [YOUR_CURSEFORGE_TOKEN]
    - CURSEFORGE_PROJECT_ID: 1839477
 3. Test-Release durchführen
 
@@ -247,3 +247,4 @@ Mit dieser CI/CD Pipeline:
 ---
 
 **Nächster Checkpoint**: Phase 16 (zukünftig)
+

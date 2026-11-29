@@ -64,7 +64,7 @@ Alle technischen Komponenten sind implementiert und zu GitHub hochgeladen!
 **Folge:** doc/GITHUB_SECRETS_VISUAL_GUIDE.md
 
 **Add 2 Secrets:**
-1. `CURSEFORGE_TOKEN` = `62913f7c-8996-46e7-ac86-0addcd610742`
+1. `CURSEFORGE_TOKEN` = `[YOUR_CURSEFORGE_TOKEN]`
 2. `CURSEFORGE_PROJECT_ID` = `1839477`
 
 ### SCHRITT B: CI Pipeline überwachen (10 Min)
@@ -308,3 +308,4 @@ Die CI/CD Pipeline ist:
 **Datum**: 2026-11-29
 **Repository**: https://github.com/MichaelKaiser/SlowedDownInviteTool
 **Branch**: phase-15-ci-cd
+

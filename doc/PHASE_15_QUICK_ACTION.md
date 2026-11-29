@@ -21,7 +21,7 @@ https://github.com/MichaelKaiser/SlowedDownInviteTool/settings
 
 **Secret 1:**
 - Name: `CURSEFORGE_TOKEN`
-- Value: `62913f7c-8996-46e7-ac86-0addcd610742`
+- Value: `[YOUR_CURSEFORGE_TOKEN]`
 - Klick: "Add secret"
 
 **Secret 2:**
@@ -177,3 +177,4 @@ git push origin v1.0.1
 ---
 
 **Viel Erfolg!** 🎉
+

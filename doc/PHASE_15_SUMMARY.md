@@ -199,7 +199,7 @@ Alle erforderlichen Komponenten wurden implementiert und verifiziert:
 Vor Produktivnutzung müssen folgende Schritte manuell durchgeführt werden:
 
 1. **GitHub Secrets einrichten** (siehe GITHUB_SECRETS_SETUP.md):
-   - `CURSEFORGE_TOKEN`: 62913f7c-8996-46e7-ac86-0addcd610742
+   - `CURSEFORGE_TOKEN`: [YOUR_CURSEFORGE_TOKEN]
    - `CURSEFORGE_PROJECT_ID`: 1839477
 
 2. **Test Release durchführen**:
@@ -358,3 +358,4 @@ Phase 15 implementiert eine **professionelle CI/CD Pipeline** für das SlowedDow
 ---
 
 **Phase 15 erfolgreich abgeschlossen!** ✅
+

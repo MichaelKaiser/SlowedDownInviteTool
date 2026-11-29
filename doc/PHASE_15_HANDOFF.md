@@ -67,7 +67,7 @@ Alle technischen Komponenten der GitHub CI/CD Pipeline sind implementiert, getes
 
 **Aktion**: 
 1. Secrets and variables → Actions
-2. Add Secret 1: `CURSEFORGE_TOKEN` = `62913f7c-8996-46e7-ac86-0addcd610742`
+2. Add Secret 1: `CURSEFORGE_TOKEN` = `[YOUR_CURSEFORGE_TOKEN]`
 3. Add Secret 2: `CURSEFORGE_PROJECT_ID` = `1839477`
 
 #### SCHRITT 2: CI Pipeline (10 Min)
@@ -296,3 +296,4 @@ Alle Komponenten sind implementiert, getestet, und bereit für User.
 **Erstellt durch**: Copilot SDK
 **Datum**: 2026-11-29
 **Status**: READY FOR USER HANDOFF ✅
+

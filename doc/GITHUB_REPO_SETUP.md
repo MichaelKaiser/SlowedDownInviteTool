@@ -34,26 +34,26 @@ Bevor die GitHub Workflows laufen können, müssen folgende Schritte manuell dur
 
 ```
 Name: CURSEFORGE_TOKEN
-Value: 62913f7c-8996-46e7-ac86-0addcd610742
+Value: [YOUR_CURSEFORGE_TOKEN]
 ```
 
 **Schritte**:
 1. Klicke auf "New repository secret"
 2. Name: `CURSEFORGE_TOKEN`
-3. Value: `62913f7c-8996-46e7-ac86-0addcd610742`
+3. Value: `[Dein Curseforge API Token - Siehe Curseforge Account Settings]`
 4. Klicke "Add secret"
 
 ### Secret 2: CURSEFORGE_PROJECT_ID
 
 ```
 Name: CURSEFORGE_PROJECT_ID
-Value: 1839477
+Value: [YOUR_PROJECT_ID]
 ```
 
 **Schritte**:
 1. Klicke auf "New repository secret"
 2. Name: `CURSEFORGE_PROJECT_ID`
-3. Value: `1839477`
+3. Value: `[Deine Addon Project-ID von Curseforge]`
 4. Klicke "Add secret"
 
 ### Verifikation

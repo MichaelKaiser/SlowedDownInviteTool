@@ -287,3 +287,4 @@ Bei Fragen oder Problemen:
 1. Logs im GitHub Actions Tab überprüfen
 2. [GitHub Actions Docs](https://docs.github.com/en/actions) lesen
 3. [Curseforge API Docs](https://support.curseforge.com/en/articles/4432223) konsultieren
+

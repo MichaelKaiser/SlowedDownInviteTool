@@ -7,7 +7,7 @@ Diese Anleitung erklärt, wie man die erforderlichen GitHub Secrets für die aut
 - GitHub Repository mit Admin-Zugriff
 - Curseforge Credentials:
   - **Project ID**: 1839477
-  - **API Token**: 62913f7c-8996-46e7-ac86-0addcd610742
+  - **API Token**: [YOUR_CURSEFORGE_TOKEN]
 
 ## Schritt 1: GitHub Repository öffnen
 
@@ -25,7 +25,7 @@ Diese Anleitung erklärt, wie man die erforderlichen GitHub Secrets für die aut
 2. Fülle folgendes aus:
    ```
    Name: CURSEFORGE_TOKEN
-   Secret: 62913f7c-8996-46e7-ac86-0addcd610742
+   Secret: [YOUR_CURSEFORGE_TOKEN]
    ```
 3. Klicke auf **Add secret**
 
@@ -105,3 +105,4 @@ git push origin v1.0.0
 
 - [GitHub Secrets Dokumentation](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions)
 - [Curseforge API Dokumentation](https://support.curseforge.com/en/articles/4432223)
+

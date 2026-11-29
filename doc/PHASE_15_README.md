@@ -24,7 +24,7 @@ Schritt-für-Schritt GitHub Vorbereitung
 
 ### 3. **GITHUB_SECRETS_SETUP.md** - Secrets Konfiguration
 Detaillierte Anleitung für GitHub Secrets
-- CURSEFORGE_TOKEN: 62913f7c-8996-46e7-ac86-0addcd610742
+- CURSEFORGE_TOKEN: [YOUR_CURSEFORGE_TOKEN]
 - CURSEFORGE_PROJECT_ID: 1839477
 - Sicherheitshinweise
 - Token-Updates
@@ -204,3 +204,4 @@ Siehe: **DEPLOYMENT_GUIDE.md** für mehr FAQs
 ---
 
 **Phase 15 implementiert eine professionelle CI/CD Pipeline für vollautomatisierte Releases!** 🚀
+

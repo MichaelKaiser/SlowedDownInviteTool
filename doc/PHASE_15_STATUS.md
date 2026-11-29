@@ -67,7 +67,7 @@
 
 ### Curseforge Credentials (Provided)
 - **Project ID**: 1839477
-- **API Token**: 62913f7c-8996-46e7-ac86-0addcd610742
+- **API Token**: [YOUR_CURSEFORGE_TOKEN]
 
 ### GitHub Setup
 - **Main Branch**: main
@@ -186,3 +186,4 @@ git push origin v1.0.1
 - Windows & Linux compatible
 
 **Phase 15: GitHub Setup & CI/CD** will enable fully automated releases!
+
