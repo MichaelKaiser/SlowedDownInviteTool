@@ -131,29 +131,30 @@ function MemberSelectionManager:GenerateDropdownOptions(memberData, excludeAlrea
     
     for _, member in ipairs(onlineMembers) do
         -- Skip if already selected by another member (conflict detection)
+        local shouldSkip = false
         if excludeAlreadySelected and self:IsCharacterAlreadySelected(member.name) then
             local alreadyBy = self.selectedCharacters[member.name]
             -- Only skip if it's not the current member
             if alreadyBy ~= memberData then
-                goto continue
+                shouldSkip = true
             end
         end
         
-        -- Build display text with level and class
-        local displayText = string.format("%s (%d %s)", 
-            member.name, 
-            member.level, 
-            member.class)
-        
-        table.insert(options, {
-            name = member.name,
-            displayName = displayText,
-            class = member.class,
-            level = member.level,
-            zone = member.zone,
-        })
-        
-        ::continue::
+        if not shouldSkip then
+            -- Build display text with level and class
+            local displayText = string.format("%s (%d %s)", 
+                member.name, 
+                member.level, 
+                member.class)
+            
+            table.insert(options, {
+                name = member.name,
+                displayName = displayText,
+                class = member.class,
+                level = member.level,
+                zone = member.zone,
+            })
+        end
     end
     
     -- Sort by level descending, then by name
@@ -282,8 +283,8 @@ end
 function MemberSelectionManager:GetUnselectedMembers()
     local unselected = {}
     
-    for memberData in pairs(self.memberSelections) do
-        if not self:GetMemberSelection(memberData) then
+    for memberData, characterName in pairs(self.memberSelections) do
+        if not characterName then
             table.insert(unselected, memberData)
         end
     end

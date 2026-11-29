@@ -125,73 +125,45 @@ end
 function CharacterRow:CreateCheckBox()
     local checkboxX = -32  -- Right padding
     
-    -- Checkbox frame
-    self.checkBox = CreateFrame("Frame", nil, self.frame)
-    self.checkBox:SetSize(20, 20)
-    self.checkBox:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", checkboxX, -5)
-    self.checkBox:EnableMouse(true)
+    -- Create checkbox using new Checkbox component
+    self.checkBox = addon.Checkbox:new(self.frame, self.frame:GetWidth() + checkboxX - 10, -5, 20)
     
-    -- Background
-    self.checkBox:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
-    self.checkBox:SetBackdropColor(0.2, 0.2, 0.22, 0.6)
-    self.checkBox:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
+    -- Set initial state
+    self.checkBox:SetCheckColor(
+        addon.Styles.Colors.TextPrimary.r,
+        addon.Styles.Colors.TextPrimary.g,
+        addon.Styles.Colors.TextPrimary.b
+    )
     
-    -- Checkmark text
-    self.checkBoxIcon = self.checkBox:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    self.checkBoxIcon:SetPoint("CENTER", self.checkBox, "CENTER")
-    self.checkBoxIcon:SetText("✓")
+    self.checkBox:SetBorderColor(
+        addon.Styles.Colors.BorderDefault.r,
+        addon.Styles.Colors.BorderDefault.g,
+        addon.Styles.Colors.BorderDefault.b
+    )
     
-    self:UpdateCheckBoxAppearance()
-    
-    -- Click handler
-    self.checkBox:SetScript("OnClick", function()
-        if not self.isInGroup then
-            self:ToggleChecked()
+    -- Callback
+    self.checkBox.onStateChanged = function(state)
+        if state == addon.Checkbox.STATE_CHECKED then
+            self.isChecked = true
+        else
+            self.isChecked = false
         end
-    end)
-    
-    -- Hover effect
-    self.checkBox:SetScript("OnEnter", function()
-        if not self.isInGroup then
-            self.checkBox:SetBackdropColor(0.3, 0.3, 0.35, 0.9)
-        end
-    end)
-    
-    self.checkBox:SetScript("OnLeave", function()
-        self.checkBox:SetBackdropColor(0.2, 0.2, 0.22, 0.6)
-    end)
+        
+        addon.log.debug("Character row checkbox toggled: %s = %s", 
+            self:GetDisplayName(), tostring(self.isChecked))
+    end
 end
 
 function CharacterRow:UpdateCheckBoxAppearance()
     if self.isInGroup then
         -- Green checkmark for already in group (not clickable)
-        self.checkBoxIcon:SetTextColor(
-            addon.Styles.Colors.Success.r,
-            addon.Styles.Colors.Success.g,
-            addon.Styles.Colors.Success.b,
-            addon.Styles.Colors.Success.a
-        )
-        self.checkBox:EnableMouse(false)
-        self.checkBox:SetBackdropColor(0.1, 0.1, 0.12, 0.3)
+        self.checkBox:SetAlreadyInGroup()
     elseif self.isChecked then
         -- Normal checkmark
-        self.checkBoxIcon:SetTextColor(
-            addon.Styles.Colors.TextPrimary.r,
-            addon.Styles.Colors.TextPrimary.g,
-            addon.Styles.Colors.TextPrimary.b,
-            addon.Styles.Colors.TextPrimary.a
-        )
-        self.checkBox:EnableMouse(true)
+        self.checkBox:SetState(addon.Checkbox.STATE_CHECKED)
     else
         -- Empty checkbox
-        self.checkBoxIcon:SetText("☐")
-        self.checkBoxIcon:SetTextColor(
-            addon.Styles.Colors.TextSecondary.r,
-            addon.Styles.Colors.TextSecondary.g,
-            addon.Styles.Colors.TextSecondary.b,
-            addon.Styles.Colors.TextSecondary.a
-        )
-        self.checkBox:EnableMouse(true)
+        self.checkBox:SetState(addon.Checkbox.STATE_UNCHECKED)
     end
 end
 
