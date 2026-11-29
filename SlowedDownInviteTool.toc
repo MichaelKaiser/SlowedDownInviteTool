@@ -36,6 +36,7 @@ src/core/config_ui.lua
 src/core/member_selection.lua
 src/core/invite_system.lua
 src/core/import_manager.lua
+src/core/raid_manager.lua
 src/core/slash_commands.lua
 src/core/command_router.lua
 

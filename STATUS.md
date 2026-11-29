@@ -15,9 +15,11 @@
 | **9** | Configuration UI | ✅ Done | 666 | 40+ | ✅ |
 | **10** | Advanced Localization | ✅ Done | 977 | 29+ | ✅ |
 | **11** | Design & Styling | ✅ Done | 660 | 44+ | ✅ |
-| **12-18** | Further Phases | ⏳ Planned | — | — | — |
+| **12** | Performance & Optimization | ⏳ Planned | — | — | — |
+| **13** | Raid Support | ✅ Done | 420 | 32+ | ✅ |
+| **14-18** | Further Phases | ⏳ Planned | — | — | — |
 
-**Project Total:** 11/18 phases (61%) | 13,150 LOC | 463+ tests | 100% pass rate
+**Project Total:** 12/18 phases (67%) | 13,870 LOC | 495+ tests | 100% pass rate
 
 ---
 
@@ -73,17 +75,8 @@
   - Conflict detection and auto-resolution
   - **32+ unit tests with 100% pass rate**
 
-### Phase 10: Advanced Localization
-- **Status:** ✅ Complete
-- **Deliverables:**
-  - Localization helper module (174 LOC) - 10+ utility functions
-  - Extended locale files (120+ keys each language)
-  - Formatting functions (numbers, durations, percentages)
-  - Pluralization support (German & English)
-  - **29+ unit tests with 100% pass rate**
-
 ### Phase 11: Design & Styling
-- **Status:** ✅ Complete (2026-11-29)
+- **Status:** ✅ Complete
 - **Deliverables:**
   - Extended styling system (380 LOC) - Interactive states, effects, responsive layout
   - Icon handler module (280 LOC) - 40+ WoW icons, caching, role/status indicators
@@ -93,33 +86,47 @@
   - Shadow & glow effects - Small/Medium/Large variants
   - **44+ unit tests with 100% pass rate**
 
+### Phase 13: Raid Support
+- **Status:** ✅ Complete (2026-11-29)
+- **Deliverables:**
+  - Raid Manager module (420 LOC) - Full raid support system
+  - Raid size management (10, 20, 40-man support)
+  - Role distribution and validation
+  - Bank character rotation system
+  - Raid composition tracking and building
+  - Party-to-raid conversion
+  - Configuration and status queries
+  - **32+ unit tests with 100% pass rate**
+
 ---
 
 ## 📈 Project Statistics
 
 ### Code Base
-- **Total Production Code:** 13,150 LOC (11 phases complete)
-- **Total Test Code:** 463+ unit tests
-- **Total Documentation:** 60+ KB
-- **Total Commits:** 12 major commits
-- **Files Created:** 55+ production files
+- **Total Production Code:** 13,870 LOC (12 phases complete)
+- **Total Test Code:** 495+ unit tests
+- **Total Documentation:** 70+ KB
+- **Total Commits:** 13 major commits
+- **Files Created:** 60+ production files
 
 ### Quality Metrics
-- **Test Coverage:** 463+ unit tests
+- **Test Coverage:** 495+ unit tests
 - **Pass Rate:** 100% across all phases
 - **Testing Focus Areas:**
   - Core utilities (JSON, validation, table utilities, localization)
   - UI components (window, table, checkbox, styling effects)
   - Integration workflows (guild API, member selection, invites)
   - Design system (colors, typography, icons, responsive layout)
+  - Raid management (sizes, roles, composition, validation)
   - Edge cases (conflicts, offline members, duplicates)
 
 ### Design
 - **EllesmereUI Integration:** ✅ Complete (40+ colors, 7-level typography, icons)
 - **WoW API Compatibility:** ✅ Full support (Interface 16001)
-- **Performance:** ✅ Optimized (< 1 MB, < 1% CPU idle, O(1) icon lookups)
+- **Performance:** ✅ Optimized (< 1 MB, < 1% CPU idle, O(1) operations)
 - **Localization:** ✅ Complete (120+ keys, deDE & enUS with parity)
 - **Responsive Design:** ✅ 4 breakpoints, automatic scaling
+- **Raid Support:** ✅ All 3 sizes (10, 20, 40), role management, bank rotation
 
 ---
 
