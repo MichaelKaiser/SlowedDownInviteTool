@@ -4,39 +4,45 @@
 local addonName, addon = ...
 
 local function InitializeCommands()
-	-- Initialize minimap button if library is available
+	if addon.ConfigUI and addon.ConfigUI.Init then
+		addon.ConfigUI:Init()
+	end
+	
 	if addon.MinimapButton and addon.MinimapButton.Init then
 		addon.MinimapButton.Init()
-		addon.log.debug("Minimap button initialized")
 	else
 		addon.log.warn("Minimap button module not available")
 	end
 	
-	-- Slash commands are auto-initialized via module load
 	addon.log.debug("Command Router initialized")
 end
 
--- Hook into addon initialization
 local lifecycleFrame = CreateFrame("Frame")
 lifecycleFrame:RegisterEvent("ADDON_LOADED")
-lifecycleFrame:SetScript("OnEvent", function(self, event, addon_name)
-	if event == "ADDON_LOADED" and addon_name == addonName then
-		-- Initialize commands after all modules are loaded
-		if IsPlayerLoggedIn() then
-			InitializeCommands()
-		else
-			local checkFrame = CreateFrame("Frame")
-			checkFrame:RegisterEvent("PLAYER_LOGIN")
-			checkFrame:SetScript("OnEvent", function(self2, event2)
-				if event2 == "PLAYER_LOGIN" then
-					InitializeCommands()
-					self2:UnregisterAllEvents()
-				end
-			end)
-		end
-		self:UnregisterAllEvents()
+lifecycleFrame:SetScript("OnEvent", function(self, event, loadedAddonName)
+	if event ~= "ADDON_LOADED" or loadedAddonName ~= addonName then
+		return
 	end
+	
+	-- All files are loaded now; make sure our handler wins over main.lua's /sdit registration
+	addon.core.RegisterSlashCommands()
+	
+	if (IsLoggedIn or IsPlayerLoggedIn)() then
+		InitializeCommands()
+	else
+		local loginFrame = CreateFrame("Frame")
+		loginFrame:RegisterEvent("PLAYER_LOGIN")
+		loginFrame:SetScript("OnEvent", function(loginSelf, loginEvent)
+			if loginEvent == "PLAYER_LOGIN" then
+				InitializeCommands()
+				loginSelf:UnregisterAllEvents()
+			end
+		end)
+	end
+	
+	self:UnregisterAllEvents()
 end)
 
-addon.log.debug("Command Router module loaded")
+addon.core.InitializeCommands = InitializeCommands
 
+addon.log.debug("Command Router module loaded")

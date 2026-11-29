@@ -21,15 +21,14 @@ jobs:
     - name: Run Unit Tests
       run: |
         echo "Running Unit Tests..."
-        cd tests
+        export LUA_PATH="./tests/?.lua;./src/?.lua;./?.lua;./tests/?/init.lua;./src/?/init.lua;./?/init.lua;;"
         
         # Run all test files that exist
-        for test_file in test_*.lua; do
+        for test_file in tests/test_*.lua; do
           echo "Running $test_file..."
-          lua5.1 "$test_file" || (echo "FAILED: $test_file" && exit 1)
+          lua5.1 "$test_file" || exit 1
         done
         
-        cd ..
         echo "✅ All unit tests passed!"
     
     - name: Validate Addon Structure
@@ -44,10 +43,7 @@ jobs:
     - name: Lint Lua Files
       run: |
         echo "Checking Lua file syntax..."
-        find src -name "*.lua" | while read file; do
-          echo "Checking $file..."
-          lua5.1 -c "$file" > /dev/null 2>&1 || (echo "ERROR: Syntax error in $file" && exit 1)
-        done
+        find src tests main.lua -name "*.lua" -print0 | xargs -0 -n1 luac5.1 -p
         echo "✅ All Lua files valid"
     
     - name: Check File Sizes
@@ -124,6 +120,11 @@ jobs:
         # Copy source files
         cp -r src build/SlowedDownInviteTool/
         
+        # Copy bundled libraries and game-ready textures (the source PNGs are not loadable by WoW)
+        cp -r libs build/SlowedDownInviteTool/
+        mkdir -p build/SlowedDownInviteTool/assets
+        cp assets/*.tga build/SlowedDownInviteTool/assets/
+        
         # Create the zip
         cd build
         zip -r SlowedDownInviteTool.zip SlowedDownInviteTool/
@@ -137,9 +138,15 @@ jobs:
         
         size=$(wc -c < build/SlowedDownInviteTool.zip)
         echo "✅ Package created: $size bytes"
+        
+        # The package must contain everything the TOC and the code load at runtime
+        for required in libs/embeds.xml libs/LibStub/LibStub.lua assets/minimap_icon.tga assets/role_tank.tga src/core/namespace.lua; do
+          unzip -l build/SlowedDownInviteTool.zip | grep -q "SlowedDownInviteTool/$required" || (echo "ERROR: $required missing in package" && exit 1)
+        done
+        echo "✅ Package contents verified"
     
     - name: Upload Build Artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: SlowedDownInviteTool-build
         path: build/SlowedDownInviteTool.zip

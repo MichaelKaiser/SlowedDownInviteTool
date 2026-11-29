@@ -1,542 +1,514 @@
 -- SlowedDownInviteTool - Phase 4 UI Tests
--- Tests for table system components
+-- Tests for table system components (character rows, category rows, table container)
 
-local addonName = "SlowedDownInviteTool"
-local addon = _G[addonName]
+local testFramework = require("tests.test_framework")
+local TestRunner = testFramework.TestRunner
+local Assert = testFramework.Assert
+local AssertEqual = testFramework.AssertEqual
+local AssertNotNil = testFramework.AssertNotNil
+local AssertTrue = testFramework.AssertTrue
+local AssertFalse = testFramework.AssertFalse
 
--- ============================================================================
--- Test Framework Setup
--- ============================================================================
+local uiHelpers = require("tests.ui_helpers")
+local addon = require("tests.bootstrap").addon
 
-local TestRunner = {}
-TestRunner.__index = TestRunner
+uiHelpers.InstallWoWMock()
 
-function TestRunner:new()
-    local self = setmetatable({}, TestRunner)
-    self.tests = {}
-    self.passed = 0
-    self.failed = 0
-    self.results = {}
-    return self
+-- Same order as the TOC
+require("src.ui.styles")
+require("src.ui.styles_extended")
+require("src.ui.checkbox")
+require("src.ui.category_row")
+require("src.ui.character_row")
+require("src.ui.table_container")
+
+local function NewParent()
+    local parent = CreateFrame("Frame")
+    parent:SetSize(580, 400)
+    return parent
 end
 
-function TestRunner:test(name, fn)
-    table.insert(self.tests, { name = name, fn = fn })
-end
-
-function TestRunner:runAll()
-    print("\n" .. string.rep("=", 70))
-    print("PHASE 4 TABLE SYSTEM TESTS")
-    print(string.rep("=", 70) .. "\n")
-    
-    for _, testCase in ipairs(self.tests) do
-        local success, err = pcall(testCase.fn)
-        
-        if success then
-            self.passed = self.passed + 1
-            print("✓ " .. testCase.name)
-        else
-            self.failed = self.failed + 1
-            print("✗ " .. testCase.name)
-            print("  Error: " .. tostring(err))
-        end
-        
-        table.insert(self.results, { name = testCase.name, success = success, error = err })
-    end
-    
-    print("\n" .. string.rep("=", 70))
-    print(string.format("Results: %d passed, %d failed out of %d tests", 
-        self.passed, self.failed, self.passed + self.failed))
-    print(string.rep("=", 70) .. "\n")
-    
-    return self.failed == 0
-end
-
-local runner = TestRunner:new()
-
--- ============================================================================
--- Mock WoW API (if not already loaded)
--- ============================================================================
-
-if not _G.CreateFrame then
-    _G.CreateFrame = function(frameType, name, parent, template)
-        local frame = {}
-        frame.width = 100
-        frame.height = 100
-        frame.x = 0
-        frame.y = 0
-        frame.shown = true
-        frame.children = {}
-        
-        function frame:SetSize(w, h)
-            self.width = w
-            self.height = h
-        end
-        
-        function frame:SetWidth(w)
-            self.width = w
-        end
-        
-        function frame:SetHeight(h)
-            self.height = h
-        end
-        
-        function frame:GetWidth()
-            return self.width
-        end
-        
-        function frame:GetHeight()
-            return self.height
-        end
-        
-        function frame:SetPoint(point, relativeTo, relativePoint, x, y)
-            self.point = point
-            self.x = x or 0
-            self.y = y or 0
-        end
-        
-        function frame:EnableMouse(enabled)
-            self.mouseEnabled = enabled
-        end
-        
-        function frame:SetScript(scriptType, fn)
-            self[scriptType] = fn
-        end
-        
-        function frame:SetBackdrop(backdrop)
-            self.backdrop = backdrop
-        end
-        
-        function frame:SetBackdropColor(r, g, b, a)
-            self.backdropColor = {r, g, b, a}
-        end
-        
-        function frame:SetBackdropBorderColor(r, g, b, a)
-            self.backdropBorderColor = {r, g, b, a}
-        end
-        
-        function frame:CreateFontString(name, layer, template)
-            local fontString = {}
-            fontString.text = ""
-            fontString.r = 1
-            fontString.g = 1
-            fontString.b = 1
-            fontString.a = 1
-            
-            function fontString:SetPoint(point, relativeTo, relativePoint, x, y)
-            end
-            
-            function fontString:SetWidth(w)
-                self.width = w
-            end
-            
-            function fontString:SetJustifyH(align)
-                self.justifyH = align
-            end
-            
-            function fontString:SetText(text)
-                self.text = text or ""
-            end
-            
-            function fontString:GetText()
-                return self.text
-            end
-            
-            function fontString:SetTextColor(r, g, b, a)
-                self.r = r
-                self.g = g
-                self.b = b
-                self.a = a or 1
-            end
-            
-            function fontString:Show()
-                self.shown = true
-            end
-            
-            function fontString:Hide()
-                self.shown = false
-            end
-            
-            function fontString:IsShown()
-                return self.shown
-            end
-            
-            return fontString
-        end
-        
-        function frame:Show()
-            self.shown = true
-        end
-        
-        function frame:Hide()
-            self.shown = false
-        end
-        
-        function frame:IsShown()
-            return self.shown
-        end
-        
-        return frame
-    end
+local function NewMember(char, role, status, discordName)
+    return {
+        char = char,
+        discord = discordName and { name = discordName } or nil,
+        class = "Warrior",
+        role = role,
+        status = status,
+    }
 end
 
 -- ============================================================================
 -- Character Row Tests
 -- ============================================================================
 
-runner:test("CharacterRow: Create with member data", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = {
-        char = "Baturios",
-        discord = { name = "Baturios | Micha", id = "123456" },
-        class = "Shaman",
-        role = "Heal",
-        status = "active",
-        note = "Test note"
-    }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    
-    assert(charRow ~= nil, "CharacterRow should be created")
-    assert(charRow.memberData == memberData, "MemberData should be stored")
-    assert(charRow.height > 0, "Height should be set")
-end)
+TestRunner:Describe("Phase 4 - Character Row", function(it)
 
-runner:test("CharacterRow: Get display name from character", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = {
-        char = "Baturios",
-        discord = { name = "Discord Name" },
-        class = "Shaman"
-    }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    local displayName = charRow:GetDisplayName()
-    
-    assert(displayName == "Baturios", "Should return character name")
-end)
+    it("should create with member data", function()
+        local memberData = {
+            char = "Baturios",
+            discord = { name = "Baturios | Micha", id = "123456" },
+            class = "Shaman",
+            role = "Heal",
+            status = "active",
+            note = "Test note"
+        }
 
-runner:test("CharacterRow: Get display name from discord when char is null", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = {
-        char = nil,
-        discord = { name = "Discord User" },
-        class = "Shaman"
-    }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    local displayName = charRow:GetDisplayName()
-    
-    assert(displayName == "Discord User", "Should return discord name when char is null")
-end)
+        local charRow = addon.CharacterRow:new(NewParent(), memberData)
 
-runner:test("CharacterRow: Checkbox default checked state", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = { char = "Test", class = "Warrior", role = "Tank" }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    
-    assert(charRow.isChecked == true, "Checkbox should be checked by default")
-    assert(charRow.isInGroup == false, "Should not be in group by default")
-end)
+        AssertNotNil(charRow)
+        AssertTrue(charRow.memberData == memberData)
+        Assert(charRow.height > 0, "Height should be set")
+    end)
 
-runner:test("CharacterRow: Toggle checkbox state", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = { char = "Test", class = "Warrior" }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    
-    charRow:ToggleChecked()
-    assert(charRow.isChecked == false, "Checkbox should be unchecked after toggle")
-    
-    charRow:ToggleChecked()
-    assert(charRow.isChecked == true, "Checkbox should be checked after second toggle")
-end)
+    it("should prefer the character name for display", function()
+        local charRow = addon.CharacterRow:new(NewParent(), {
+            char = "Baturios",
+            discord = { name = "Discord Name" },
+            class = "Shaman"
+        })
 
-runner:test("CharacterRow: Cannot toggle when in group", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = { char = "Test", class = "Warrior" }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    charRow:SetInGroup(true)
-    
-    charRow:ToggleChecked()
-    assert(charRow.isChecked == true, "Cannot toggle when in group")
-end)
+        AssertEqual(charRow:GetDisplayName(), "Baturios")
+    end)
 
-runner:test("CharacterRow: Set checked state", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = { char = "Test", class = "Warrior" }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    charRow:SetChecked(false)
-    
-    assert(charRow.isChecked == false, "Should be unchecked")
-    assert(charRow:IsChecked() == false, "IsChecked() should return false")
-end)
+    it("should fall back to the discord name when char is nil", function()
+        local charRow = addon.CharacterRow:new(NewParent(), {
+            char = nil,
+            discord = { name = "Discord User" },
+            class = "Shaman"
+        })
 
-runner:test("CharacterRow: Mark as in group", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = { char = "Test", class = "Warrior" }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    charRow:SetInGroup(true)
-    
-    assert(charRow:IsInGroup() == true, "Should be marked as in group")
-end)
+        AssertEqual(charRow:GetDisplayName(), "Discord User")
+    end)
 
-runner:test("CharacterRow: Get member data", function()
-    local parentFrame = CreateFrame("Frame")
-    local memberData = { char = "Test", class = "Warrior", role = "Tank" }
-    
-    local charRow = addon.CharacterRow:new(parentFrame, memberData)
-    local retrieved = charRow:GetMemberData()
-    
-    assert(retrieved == memberData, "Should return stored member data")
+    it("should be checked and not in group by default", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+
+        AssertTrue(charRow.isChecked)
+        AssertFalse(charRow.isInGroup)
+    end)
+
+    it("should toggle the checked state", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+
+        charRow:ToggleChecked()
+        AssertFalse(charRow.isChecked)
+
+        charRow:ToggleChecked()
+        AssertTrue(charRow.isChecked)
+    end)
+
+    it("should not toggle when in group", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow:SetInGroup(true)
+
+        charRow:ToggleChecked()
+        AssertTrue(charRow.isChecked)
+        AssertFalse(charRow:IsChecked())
+    end)
+
+    it("should set the checked state", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow:SetChecked(false)
+
+        AssertFalse(charRow.isChecked)
+        AssertFalse(charRow:IsChecked())
+    end)
+
+    it("should mark as in group", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow:SetInGroup(true)
+
+        AssertTrue(charRow:IsInGroup())
+    end)
+
+    it("should return the member data", function()
+        local memberData = NewMember("Test", "Tank", "active")
+        local charRow = addon.CharacterRow:new(NewParent(), memberData)
+
+        AssertTrue(charRow:GetMemberData() == memberData)
+    end)
+
+    it("should build content with a checked checkbox", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow:CreateFrame(0)
+        charRow:CreateContent()
+
+        AssertEqual(charRow.frame.template, "BackdropTemplate")
+        AssertEqual(charRow.nameText.text, "Test")
+        AssertEqual(charRow.checkBox:GetState(), addon.Checkbox.STATE_CHECKED)
+    end)
+
+    it("should sync the checkbox with the row state", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow:CreateFrame(0)
+        charRow:CreateContent()
+
+        charRow:ToggleChecked()
+        AssertEqual(charRow.checkBox:GetState(), addon.Checkbox.STATE_UNCHECKED)
+
+        charRow:SetInGroup(true)
+        AssertEqual(charRow.checkBox:GetState(), addon.Checkbox.STATE_CHECKED_NOCLICK)
+
+        charRow:SetInGroup(false)
+        AssertEqual(charRow.checkBox:GetState(), addon.Checkbox.STATE_UNCHECKED)
+        AssertTrue(charRow.checkBox.enabled)
+
+        charRow:SetChecked(true)
+        AssertEqual(charRow.checkBox:GetState(), addon.Checkbox.STATE_CHECKED)
+    end)
+
+    it("should follow clicks on the checkbox", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow:CreateFrame(0)
+        charRow:CreateContent()
+
+        charRow.checkBox.frame.scripts.OnClick(charRow.checkBox.frame, "LeftButton", false)
+
+        AssertFalse(charRow:IsChecked())
+    end)
 end)
 
 -- ============================================================================
--- Category Row Tests (from previous phase)
+-- Category Row Tests
 -- ============================================================================
 
-runner:test("CategoryRow: Create category row", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local catRow = addon.CategoryRow:new(parentFrame, "Angemeldet", "Tank")
-    
-    assert(catRow ~= nil, "CategoryRow should be created")
-    assert(catRow.categoryName == "Angemeldet", "Category name should be set")
-    assert(catRow.roleType == "Tank", "Role type should be set")
-end)
+TestRunner:Describe("Phase 4 - Category Row", function(it)
 
-runner:test("CategoryRow: Add child row", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local catRow = addon.CategoryRow:new(parentFrame, "Angemeldet", "Tank")
-    local charRow = addon.CharacterRow:new(parentFrame, { char = "Test" })
-    
-    catRow:AddChild(charRow)
-    
-    assert(catRow:GetChildCount() == 1, "Should have one child")
-end)
+    it("should create a category row", function()
+        local catRow = addon.CategoryRow:new(NewParent(), "Angemeldet", "Tank")
 
-runner:test("CategoryRow: Expand and collapse", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local catRow = addon.CategoryRow:new(parentFrame, "Angemeldet", "Tank")
-    local charRow = addon.CharacterRow:new(parentFrame, { char = "Test" })
-    catRow:AddChild(charRow)
-    
-    catRow:SetExpanded(false)
-    assert(catRow.isExpanded == false, "Should be collapsed")
-    
-    catRow:SetExpanded(true)
-    assert(catRow.isExpanded == true, "Should be expanded")
+        AssertNotNil(catRow)
+        AssertEqual(catRow.categoryName, "Angemeldet")
+        AssertEqual(catRow.roleType, "Tank")
+    end)
+
+    it("should add child rows", function()
+        local parent = NewParent()
+        local catRow = addon.CategoryRow:new(parent, "Angemeldet", "Tank")
+
+        catRow:AddChild(addon.CharacterRow:new(parent, { char = "Test" }))
+
+        AssertEqual(catRow:GetChildCount(), 1)
+    end)
+
+    it("should remove child rows", function()
+        local parent = NewParent()
+        local catRow = addon.CategoryRow:new(parent, "Angemeldet", "Tank")
+        local child = addon.CharacterRow:new(parent, { char = "Test" })
+        catRow:AddChild(child)
+
+        AssertTrue(catRow:RemoveChild(child))
+        AssertEqual(catRow:GetChildCount(), 0)
+        AssertFalse(catRow:RemoveChild(child))
+    end)
+
+    it("should expand and collapse", function()
+        local parent = NewParent()
+        local catRow = addon.CategoryRow:new(parent, "Angemeldet", "Tank")
+        catRow:AddChild(addon.CharacterRow:new(parent, { char = "Test" }))
+
+        catRow:SetExpanded(false)
+        AssertFalse(catRow.isExpanded)
+
+        catRow:SetExpanded(true)
+        AssertTrue(catRow.isExpanded)
+    end)
+
+    it("should build the header with matching expand symbol and count", function()
+        local parent = NewParent()
+        local catRow = addon.CategoryRow:new(parent, "Angemeldet", "Heiler")
+        catRow:AddChild(addon.CharacterRow:new(parent, { char = "Test" }))
+        catRow:CreateFrame(0)
+        catRow:CreateHeader()
+
+        AssertEqual(catRow.frame.template, "BackdropTemplate")
+        AssertEqual(catRow.labelText.text, "Heiler")
+        AssertEqual(catRow.countText.text, "(1)")
+        AssertEqual(catRow.expandButtonText.text, "-")
+
+        catRow:Collapse()
+        AssertEqual(catRow.expandButtonText.text, "+")
+    end)
+
+    it("should hide the frames of removed and cleared children", function()
+        local parent = NewParent()
+        local catRow = addon.CategoryRow:new(parent, "Angemeldet", "Tank")
+        local first = addon.CharacterRow:new(parent, { char = "A" })
+        local second = addon.CharacterRow:new(parent, { char = "B" })
+        first:CreateFrame(0)
+        second:CreateFrame(0)
+        catRow:AddChild(first)
+        catRow:AddChild(second)
+
+        catRow:RemoveChild(first)
+        AssertFalse(first:IsShown())
+
+        catRow:ClearChildren()
+        AssertFalse(second:IsShown())
+        AssertEqual(catRow:GetChildCount(), 0)
+    end)
+
+    it("should notify the owner when toggled", function()
+        local catRow = addon.CategoryRow:new(NewParent(), "Angemeldet", "Tank")
+        local notified = 0
+        catRow.onToggled = function() notified = notified + 1 end
+
+        catRow:Collapse()
+        catRow:Expand()
+
+        AssertEqual(notified, 2)
+    end)
 end)
 
 -- ============================================================================
 -- Table Container Tests
 -- ============================================================================
 
-runner:test("TableContainer: Create container", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    
-    assert(container ~= nil, "TableContainer should be created")
-    assert(container.width > 0, "Width should be set")
-    assert(container.height > 0, "Height should be set")
+TestRunner:Describe("Phase 4 - Table Container", function(it)
+
+    it("should create a container", function()
+        local container = addon.TableContainer:new(NewParent())
+
+        AssertNotNil(container)
+        Assert(container.width > 0, "Width should be set")
+        Assert(container.height > 0, "Height should be set")
+    end)
+
+    it("should initialize the default categories with all roles", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+
+        for _, categoryName in ipairs({ "Angemeldet", "Bank", "Später" }) do
+            local category = container.categories[categoryName]
+            AssertNotNil(category, categoryName)
+            AssertNotNil(category.Tank)
+            AssertNotNil(category.Heiler)
+            AssertNotNil(category.DD)
+        end
+    end)
+
+    it("should add a member to the matching category row", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+
+        local success = container:AddMember({
+            char = "Baturios",
+            discord = { name = "Baturios | Micha" },
+            class = "Shaman",
+            role = "Heal",
+            status = "active"
+        })
+
+        AssertTrue(success)
+        AssertEqual(container.categories["Angemeldet"].Heiler:GetChildCount(), 1)
+        AssertEqual(container.categories["Angemeldet"].Tank:GetChildCount(), 0)
+    end)
+
+    it("should reject members with unknown status or role", function()
+        local container = addon.TableContainer:new(NewParent())
+
+        AssertFalse(container:AddMember(nil))
+        AssertFalse(container:AddMember(NewMember("A", "Tank", "unknown")))
+        AssertFalse(container:AddMember(NewMember("A", "Healer", "active")))
+        AssertEqual(container:GetMemberCount(), 0)
+    end)
+
+    it("should map the status to a category", function()
+        local container = addon.TableContainer:new(NewParent())
+
+        AssertEqual(container:GetCategoryForStatus("active"), "Angemeldet")
+        AssertEqual(container:GetCategoryForStatus("bank"), "Bank")
+        AssertEqual(container:GetCategoryForStatus("late"), "Später")
+    end)
+
+    it("should map the role to a display name", function()
+        local container = addon.TableContainer:new(NewParent())
+
+        AssertEqual(container:GetRoleDisplayName("Tank"), "Tank")
+        AssertEqual(container:GetRoleDisplayName("Heal"), "Heiler")
+        AssertEqual(container:GetRoleDisplayName("DD"), "DD")
+        AssertEqual(container:GetRoleDisplayName("DPS"), "DD")
+    end)
+
+    it("should count members", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+
+        container:AddMember(NewMember("Test", "Heal", "active", "Test"))
+        container:AddMember(NewMember("Other", "DPS", "bank"))
+
+        AssertEqual(container:GetMemberCount(), 2)
+    end)
+
+    it("should return only checked members", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+
+        container:AddMember(NewMember("Checked", "Tank", "active"))
+        container:AddMember(NewMember("Unchecked", "Tank", "active"))
+        container:AddMember(NewMember("InGroup", "Tank", "active"))
+
+        local rows = container.categories["Angemeldet"].Tank.children
+        rows[2]:SetChecked(false)
+        rows[3]:SetInGroup(true)
+
+        local checked = container:GetCheckedMembers()
+
+        AssertEqual(#checked, 1)
+        AssertEqual(checked[1].char, "Checked")
+    end)
+
+    it("should clear members", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+        container:AddMember(NewMember("Test", "Tank", "active", "Test"))
+
+        AssertEqual(container:GetMemberCount(), 1)
+        container:ClearMembers()
+        AssertEqual(container:GetMemberCount(), 0)
+    end)
+
+    it("should set the category expanded state", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+
+        AssertTrue(container:SetCategoryExpanded("Angemeldet", "Tank", false))
+        AssertFalse(container.categories["Angemeldet"].Tank.isExpanded)
+        AssertFalse(container:SetCategoryExpanded("Unknown", "Tank", false))
+        AssertFalse(container:SetCategoryExpanded("Angemeldet", "Unknown", false))
+    end)
+
+    it("should set the size", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:SetSize(800, 600)
+
+        AssertEqual(container.width, 800)
+        AssertEqual(container.height, 600)
+    end)
+
+    it("should resize the frames once created", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+        container:CreateFrame()
+
+        container:SetSize(800, 600)
+
+        AssertEqual(container.frame.width, 800)
+        AssertEqual(container.scrollFrame.width, 780)
+        AssertEqual(container.contentFrame.width, 780)
+    end)
 end)
 
-runner:test("TableContainer: Initialize default categories", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    assert(container.categories["Angemeldet"] ~= nil, "Should have Angemeldet category")
-    assert(container.categories["Bank"] ~= nil, "Should have Bank category")
-    assert(container.categories["Später"] ~= nil, "Should have Später category")
-end)
+-- ============================================================================
+-- Layout Tests
+-- ============================================================================
 
-runner:test("TableContainer: Add member to container", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    local memberData = {
-        char = "Baturios",
-        discord = { name = "Baturios | Micha" },
-        class = "Shaman",
-        role = "Heal",
-        status = "active"
-    }
-    
-    local success = container:AddMember(memberData)
-    
-    assert(success == true, "Member should be added successfully")
-end)
+TestRunner:Describe("Phase 4 - Table Layout", function(it)
 
-runner:test("TableContainer: Get category for status", function()
-    local parentFrame = CreateFrame("Frame")
-    local container = addon.TableContainer:new(parentFrame)
-    
-    assert(container:GetCategoryForStatus("active") == "Angemeldet", "active should map to Angemeldet")
-    assert(container:GetCategoryForStatus("bank") == "Bank", "bank should map to Bank")
-    assert(container:GetCategoryForStatus("late") == "Später", "late should map to Später")
-end)
+    local function NewLayoutContainer()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+        container:CreateFrame()
+        container:AddMember(NewMember("Warrior1", "Tank", "active"))
+        container:AddMember(NewMember("Healer1", "Heal", "active"))
+        container:AddMember(NewMember(nil, "DPS", "late", "LateUser"))
+        container:RefreshLayout()
+        return container
+    end
 
-runner:test("TableContainer: Get role display name", function()
-    local parentFrame = CreateFrame("Frame")
-    local container = addon.TableContainer:new(parentFrame)
-    
-    assert(container:GetRoleDisplayName("Tank") == "Tank", "Tank should stay Tank")
-    assert(container:GetRoleDisplayName("Heal") == "Heiler", "Heal should map to Heiler")
-    assert(container:GetRoleDisplayName("DPS") == "DD", "DPS should map to DD")
-end)
+    it("should render all category rows and their children", function()
+        local container = NewLayoutContainer()
 
-runner:test("TableContainer: Get member count", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    local memberData = {
-        char = "Test",
-        discord = { name = "Test" },
-        class = "Warrior",
-        role = "Heal",
-        status = "active"
-    }
-    
-    container:AddMember(memberData)
-    
-    assert(container:GetMemberCount() >= 1, "Should have at least one member")
-end)
+        -- 3 categories x 3 roles + 3 members
+        AssertEqual(#container.allRows, 12)
+        AssertEqual(container.categories["Später"].DD.children[1].nameText.text, "LateUser")
+    end)
 
-runner:test("TableContainer: Get checked members", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    local memberData = {
-        char = "Test",
-        discord = { name = "Test" },
-        class = "Warrior",
-        role = "Tank",
-        status = "active"
-    }
-    
-    container:AddMember(memberData)
-    
-    local checked = container:GetCheckedMembers()
-    
-    assert(type(checked) == "table", "Should return table of checked members")
-end)
+    it("should stack rows downwards", function()
+        local container = NewLayoutContainer()
+        local dimensions = addon.Styles.Dimensions
 
-runner:test("TableContainer: Clear members", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    local memberData = {
-        char = "Test",
-        discord = { name = "Test" },
-        class = "Warrior",
-        role = "Tank",
-        status = "active"
-    }
-    
-    container:AddMember(memberData)
-    local countBefore = container:GetMemberCount()
-    
-    container:ClearMembers()
-    local countAfter = container:GetMemberCount()
-    
-    assert(countBefore > 0, "Should have members before clear")
-    assert(countAfter == 0, "Should have no members after clear")
-end)
+        local tankRow = container.categories["Angemeldet"].Tank
+        local warrior = tankRow.children[1]
+        local healRow = container.categories["Angemeldet"].Heiler
 
-runner:test("TableContainer: Set category expanded", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    local success = container:SetCategoryExpanded("Angemeldet", "Tank", false)
-    
-    assert(success == true, "Should set category expanded state")
-end)
+        AssertEqual(tankRow.frame.lastY, 0)
+        AssertEqual(warrior.frame.lastY, -dimensions.RowHeadingHeight)
+        AssertEqual(healRow.frame.lastY, -(dimensions.RowHeadingHeight + dimensions.RowHeight))
+    end)
 
-runner:test("TableContainer: Set size", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:SetSize(800, 600)
-    
-    assert(container.width == 800, "Width should be updated")
-    assert(container.height == 600, "Height should be updated")
+    it("should relayout when a category is collapsed through its button", function()
+        local container = NewLayoutContainer()
+        local tankRow = container.categories["Angemeldet"].Tank
+
+        tankRow.expandButton.scripts.OnClick()
+
+        AssertFalse(tankRow.isExpanded)
+        AssertFalse(tankRow.children[1]:IsShown())
+        AssertEqual(#container.allRows, 11)
+
+        tankRow.expandButton.scripts.OnClick()
+
+        AssertTrue(tankRow.children[1]:IsShown())
+        AssertEqual(#container.allRows, 12)
+    end)
+
+    it("should hide the rows of cleared members", function()
+        local container = NewLayoutContainer()
+        local warrior = container.categories["Angemeldet"].Tank.children[1]
+
+        container:ClearMembers()
+
+        AssertFalse(warrior:IsShown())
+        container:RefreshLayout()
+        AssertEqual(#container.allRows, 9)
+    end)
 end)
 
 -- ============================================================================
 -- Integration Tests
 -- ============================================================================
 
-runner:test("Integration: Full member workflow", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    -- Add multiple members
-    local members = {
-        { char = "Warrior1", class = "Warrior", role = "Tank", status = "active" },
-        { char = "Healer1", class = "Priest", role = "Heal", status = "active" },
-        { char = nil, discord = { name = "LateUser" }, class = "Mage", role = "DPS", status = "late" }
-    }
-    
-    for _, memberData in ipairs(members) do
-        container:AddMember(memberData)
-    end
-    
-    assert(container:GetMemberCount() >= 3, "Should have at least 3 members")
-    
-    -- Verify category organization
-    assert(container.categories["Angemeldet"] ~= nil, "Should have Angemeldet members")
-    assert(container.categories["Später"] ~= nil, "Should have Senare members")
+TestRunner:Describe("Phase 4 - Integration", function(it)
+
+    it("should handle a full member workflow", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+
+        local members = {
+            { char = "Warrior1", class = "Warrior", role = "Tank", status = "active" },
+            { char = "Healer1", class = "Priest", role = "Heal", status = "active" },
+            { char = nil, discord = { name = "LateUser" }, class = "Mage", role = "DPS", status = "late" }
+        }
+
+        for _, memberData in ipairs(members) do
+            AssertTrue(container:AddMember(memberData))
+        end
+
+        AssertEqual(container:GetMemberCount(), 3)
+        AssertEqual(container.categories["Angemeldet"].Tank:GetChildCount(), 1)
+        AssertEqual(container.categories["Angemeldet"].Heiler:GetChildCount(), 1)
+        AssertEqual(container.categories["Später"].DD:GetChildCount(), 1)
+        AssertEqual(container.categories["Bank"].Tank:GetChildCount(), 0)
+    end)
+
+    it("should handle mixed char/discord names", function()
+        local container = addon.TableContainer:new(NewParent())
+        container:InitializeDefaultCategories()
+
+        AssertTrue(container:AddMember({
+            char = "CharName", discord = { name = "DiscordName" }, class = "Warrior", role = "Tank", status = "active"
+        }))
+        AssertTrue(container:AddMember({
+            char = nil, discord = { name = "OnlyDiscord" }, class = "Mage", role = "DPS", status = "active"
+        }))
+
+        local tankRow = container.categories["Angemeldet"].Tank.children[1]
+        local dpsRow = container.categories["Angemeldet"].DD.children[1]
+        AssertEqual(tankRow:GetDisplayName(), "CharName")
+        AssertEqual(dpsRow:GetDisplayName(), "OnlyDiscord")
+    end)
 end)
 
-runner:test("Integration: Mixed char/discord names", function()
-    local parentFrame = CreateFrame("Frame")
-    
-    local container = addon.TableContainer:new(parentFrame)
-    container:InitializeDefaultCategories()
-    
-    -- Add member with char name
-    local member1 = { char = "CharName", discord = { name = "DiscordName" }, class = "Warrior", role = "Tank", status = "active" }
-    local success1 = container:AddMember(member1)
-    
-    -- Add member without char name
-    local member2 = { char = nil, discord = { name = "OnlyDiscord" }, class = "Mage", role = "DPS", status = "active" }
-    local success2 = container:AddMember(member2)
-    
-    assert(success1 == true, "Should add member with char name")
-    assert(success2 == true, "Should add member without char name")
-end)
-
--- ============================================================================
--- Run Tests
--- ============================================================================
-
-local allPassed = runner:runAll()
-
-return {
-    passed = runner.passed,
-    failed = runner.failed,
-    total = runner.passed + runner.failed,
-    results = runner.results,
-    success = allPassed
-}
+TestRunner:Run()

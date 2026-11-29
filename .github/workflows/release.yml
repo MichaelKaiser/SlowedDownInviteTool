@@ -82,6 +82,11 @@ jobs:
         # Copy source directory
         cp -r src build/SlowedDownInviteTool/
         
+        # Copy bundled libraries and game-ready textures (the source PNGs are not loadable by WoW)
+        cp -r libs build/SlowedDownInviteTool/
+        mkdir -p build/SlowedDownInviteTool/assets
+        cp assets/*.tga build/SlowedDownInviteTool/assets/
+        
         # Create the zip file
         cd build
         zip -r "SlowedDownInviteTool-$VERSION.zip" SlowedDownInviteTool/
@@ -96,11 +101,17 @@ jobs:
         size=$(wc -c < "build/SlowedDownInviteTool-$VERSION.zip")
         echo "✅ Package created: SlowedDownInviteTool-$VERSION.zip ($size bytes)"
         
+        # The package must contain everything the TOC and the code load at runtime
+        for required in libs/embeds.xml libs/LibStub/LibStub.lua assets/minimap_icon.tga assets/role_tank.tga src/core/namespace.lua; do
+          unzip -l "build/SlowedDownInviteTool-$VERSION.zip" | grep -q "SlowedDownInviteTool/$required" || (echo "ERROR: $required missing in package" && exit 1)
+        done
+        echo "✅ Package contents verified"
+        
         # Store package name for later jobs
         echo "PACKAGE_NAME=SlowedDownInviteTool-$VERSION.zip" >> $GITHUB_ENV
     
     - name: Upload Build Artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: addon-release
         path: build/SlowedDownInviteTool-${{ needs.prepare.outputs.version }}.zip
@@ -114,7 +125,7 @@ jobs:
     - uses: actions/checkout@v3
     
     - name: Download Build Artifact
-      uses: actions/download-artifact@v3
+      uses: actions/download-artifact@v4
       with:
         name: addon-release
         path: ./release
@@ -161,7 +172,7 @@ jobs:
     - uses: actions/checkout@v3
     
     - name: Download Build Artifact
-      uses: actions/download-artifact@v3
+      uses: actions/download-artifact@v4
       with:
         name: addon-release
         path: ./release

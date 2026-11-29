@@ -390,9 +390,9 @@ function RaidManager:IsRaidReady()
     local composition = self:GetRaidComposition()
     local requirements = self:CalculateRoleRequirements(self.targetRaidSize)
     
-    if #composition.tanks >= requirements.tanks and
-       #composition.healers >= requirements.healers and
-       #composition.dps >= requirements.dps then
+    if #(composition.tanks or {}) >= requirements.tanks and
+       #(composition.healers or {}) >= requirements.healers and
+       #(composition.dps or {}) >= requirements.dps then
         return true, "raid_ready"
     end
     
@@ -488,7 +488,7 @@ function RaidManager:SetConfig(configTable)
 end
 
 function RaidManager:GetConfig()
-    return addon.table_utils.DeepClone(self.config)
+    return addon.TableUtils:DeepClone(self.config)
 end
 
 -- ============================================================================

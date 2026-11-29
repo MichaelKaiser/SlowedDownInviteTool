@@ -3,57 +3,96 @@
 
 local addonName, addon = ...
 
--- Check if LibDBIcon is available
-local LibDBIcon = LibStub:GetLibrary("LibDBIcon-1.0", true)
-local LibDataBroker = LibStub:GetLibrary("LibDataBroker-1.1", true)
+local BUTTON_NAME = "SlowedDownInviteTool"
 
-if not LibDBIcon or not LibDataBroker then
-	addon.log.warn("LibDBIcon or LibDataBroker not available, minimap button will be limited")
+local registered = false
+
+-- Libraries are optional; resolve them lazily so a missing LibStub never breaks addon loading.
+local function GetLibrary(name)
+	local libStub = _G.LibStub
+	if not libStub then
+		return nil
+	end
+	return libStub:GetLibrary(name, true)
 end
 
--- Database structure for LibDBIcon
-local minimapDB = {
-	name = "SlowedDownInviteTool",
-	type = "data source",
-	icon = 134400, -- Default minimap icon
-	OnClick = function(self, button)
-		if button == "LeftButton" then
-			-- Left click: toggle main window
-			if addon.MainWindow and addon.MainWindow.frame then
-				if addon.MainWindow.frame:IsVisible() then
-					addon.MainWindow:Toggle()
-				else
-					addon.MainWindow:Show()
-				end
-			end
-		elseif button == "RightButton" then
-			-- Right click: open config (placeholder for Phase 9)
-			addon.log.info("Configuration will be available in Phase 9")
+local function GetMinimapSettings()
+	return addon.SettingsManager:GetMinimapConfig()
+end
+
+local function OnClick(self, button)
+	if button == "LeftButton" then
+		local window = addon.core.GetMainWindow(true)
+		if window and window.frame then
+			window:Toggle()
 		end
-	end,
-	OnTooltip = function(self)
-		if GameTooltip then
-			local title = GetAddOnMetadata(addonName, "Title") or "SlowedDownInviteTool"
-			local version = GetAddOnMetadata(addonName, "Version") or "0.1.0"
-			GameTooltip:AddLine(title .. " v" .. version)
-			GameTooltip:AddLine("|cFFBFFFFF/sdit|r - Toggle window")
-			GameTooltip:AddLine("|cFFBFFFFF/sdit config|r - Configuration")
-			GameTooltip:Show()
+	elseif button == "RightButton" then
+		if addon.ConfigUI then
+			addon.ConfigUI:OpenConfig()
 		end
-	end,
-}
+	end
+end
+
+local function OnTooltip(tooltip)
+	local getMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+	local title = (getMetadata and getMetadata(addonName, "Title")) or addonName
+	local version = (getMetadata and getMetadata(addonName, "Version")) or "0.1.0"
+	
+	tooltip:AddLine(title .. " v" .. version)
+	tooltip:AddLine("|cFFBFFFFF" .. addon.L.MINIMAP_BUTTON_HINT .. "|r")
+end
 
 local function InitMinimapButton()
-	if LibDataBroker and LibDBIcon then
-		local dataObject = LibDataBroker:NewDataObject("SlowedDownInviteTool", minimapDB)
-		LibDBIcon:Register("SlowedDownInviteTool", dataObject, addon.config.minimap or {})
-		addon.log.debug("Minimap button registered with LibDBIcon")
-	else
+	local LibDBIcon = GetLibrary("LibDBIcon-1.0")
+	local LibDataBroker = GetLibrary("LibDataBroker-1.1")
+	
+	if not LibDBIcon or not LibDataBroker then
 		addon.log.warn("Minimap button initialization failed - libraries unavailable")
+		return false
 	end
+	
+	if registered then
+		return true
+	end
+	
+	local dataObject = LibDataBroker:NewDataObject(BUTTON_NAME, {
+		type = "launcher",
+		icon = addon.ASSET_PATH .. "minimap_icon.tga",
+		OnClick = OnClick,
+		OnTooltipShow = OnTooltip,
+	})
+	
+	local settings = GetMinimapSettings()
+	settings.hide = settings.show == false
+	LibDBIcon:Register(BUTTON_NAME, dataObject, settings)
+	registered = true
+	
+	addon.log.debug("Minimap button registered with LibDBIcon")
+	return true
+end
+
+-- Applies the "show minimap button" setting to the registered button.
+local function RefreshMinimapButton()
+	if not registered then
+		return InitMinimapButton()
+	end
+	
+	local LibDBIcon = GetLibrary("LibDBIcon-1.0")
+	local settings = GetMinimapSettings()
+	settings.hide = settings.show == false
+	
+	if settings.hide then
+		LibDBIcon:Hide(BUTTON_NAME)
+	else
+		LibDBIcon:Show(BUTTON_NAME)
+	end
+	return true
 end
 
 addon.MinimapButton = {
 	Init = InitMinimapButton,
+	Refresh = RefreshMinimapButton,
+	OnClick = OnClick,
 }
 
+addon.log.debug("Minimap button module loaded")

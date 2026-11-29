@@ -32,15 +32,43 @@ local function skipWhitespace(str, pos)
     return pos
 end
 
+-- Every parse function returns (value, nextPos) on success and (nil, errorMessage) on failure.
+local parseArray, parseObject
+
+local simpleEscapes = {
+    ['"'] = '"',
+    ['\\'] = '\\',
+    ['/'] = '/',
+    b = '\b',
+    f = '\f',
+    n = '\n',
+    r = '\r',
+    t = '\t',
+}
+
+local function codepointToUtf8(cp)
+    if cp < 0x80 then
+        return string.char(cp)
+    elseif cp < 0x800 then
+        return string.char(0xC0 + math.floor(cp / 0x40), 0x80 + cp % 0x40)
+    elseif cp < 0x10000 then
+        return string.char(0xE0 + math.floor(cp / 0x1000),
+            0x80 + math.floor(cp / 0x40) % 0x40, 0x80 + cp % 0x40)
+    end
+    return string.char(0xF0 + math.floor(cp / 0x40000),
+        0x80 + math.floor(cp / 0x1000) % 0x40,
+        0x80 + math.floor(cp / 0x40) % 0x40, 0x80 + cp % 0x40)
+end
+
 local function parseString(str, pos)
     pos = pos + 1  -- Skip opening quote
-    local result = ""
+    local parts = {}
     
     while pos <= #str do
         local char = str:sub(pos, pos)
         
         if char == '"' then
-            return result, pos + 1
+            return table.concat(parts), pos + 1
         elseif char == '\\' then
             pos = pos + 1
             if pos > #str then
@@ -48,30 +76,32 @@ local function parseString(str, pos)
             end
             
             local escapeChar = str:sub(pos, pos)
-            if escapeChar == '"' then
-                result = result .. '"'
-            elseif escapeChar == '\\' then
-                result = result .. '\\'
-            elseif escapeChar == '/' then
-                result = result .. '/'
-            elseif escapeChar == 'b' then
-                result = result .. '\b'
-            elseif escapeChar == 'f' then
-                result = result .. '\f'
-            elseif escapeChar == 'n' then
-                result = result .. '\n'
-            elseif escapeChar == 'r' then
-                result = result .. '\r'
-            elseif escapeChar == 't' then
-                result = result .. '\t'
+            if simpleEscapes[escapeChar] then
+                parts[#parts + 1] = simpleEscapes[escapeChar]
             elseif escapeChar == 'u' then
-                -- Unicode escape - simplified (store as-is)
-                result = result .. escapeChar
+                local hex = str:match("^%x%x%x%x", pos + 1)
+                if not hex then
+                    return nil, "Invalid unicode escape at position " .. pos
+                end
+                local codepoint = tonumber(hex, 16)
+                pos = pos + 4
+                
+                -- Combine UTF-16 surrogate pairs
+                if codepoint >= 0xD800 and codepoint <= 0xDBFF then
+                    local low = str:match("^\\u(%x%x%x%x)", pos + 1)
+                    local lowValue = low and tonumber(low, 16)
+                    if lowValue and lowValue >= 0xDC00 and lowValue <= 0xDFFF then
+                        codepoint = 0x10000 + (codepoint - 0xD800) * 0x400 + (lowValue - 0xDC00)
+                        pos = pos + 6
+                    end
+                end
+                
+                parts[#parts + 1] = codepointToUtf8(codepoint)
             else
-                result = result .. escapeChar
+                return nil, "Invalid escape sequence '\\" .. escapeChar .. "' at position " .. pos
             end
         else
-            result = result .. char
+            parts[#parts + 1] = char
         end
         
         pos = pos + 1
@@ -100,6 +130,9 @@ local function parseNumber(str, pos)
     -- Parse decimal part
     if str:sub(pos, pos) == '.' then
         pos = pos + 1
+        if not isDigit(str:sub(pos, pos)) then
+            return nil, "Invalid number at position " .. start
+        end
         while pos <= #str and isDigit(str:sub(pos, pos)) do
             pos = pos + 1
         end
@@ -179,6 +212,7 @@ end
 
 function parseArray(str, pos)
     local array = {}
+    local count = 0
     pos = pos + 1  -- Skip opening bracket
     pos = skipWhitespace(str, pos)
     
@@ -190,11 +224,13 @@ function parseArray(str, pos)
     while true do
         local value, nextPos = parseValue(str, pos)
         
-        if nextPos == nil then
-            return nil, value  -- Error message in second return
+        if type(nextPos) ~= "number" then
+            return nil, nextPos
         end
         
-        table.insert(array, value)
+        -- null leaves a hole so later items keep their index
+        count = count + 1
+        array[count] = value
         pos = nextPos
         pos = skipWhitespace(str, pos)
         
@@ -226,13 +262,13 @@ function parseObject(str, pos)
             return nil, "Expected string key in object"
         end
         
-        local key, nextPos = parseString(str, pos)
+        local key, keyEnd = parseString(str, pos)
         
-        if nextPos == nil then
-            return nil, key  -- Error message
+        if type(keyEnd) ~= "number" then
+            return nil, keyEnd
         end
         
-        pos = nextPos
+        pos = keyEnd
         pos = skipWhitespace(str, pos)
         
         -- Parse colon
@@ -245,8 +281,8 @@ function parseObject(str, pos)
         -- Parse value
         local value, nextPos = parseValue(str, pos)
         
-        if nextPos == nil then
-            return nil, value  -- Error message
+        if type(nextPos) ~= "number" then
+            return nil, nextPos
         end
         
         object[key] = value
@@ -267,7 +303,8 @@ end
 -- Public JSON Functions
 -- ============================================================================
 
-function JSON:Decode(jsonStr)
+-- Decode returns the value, or nil plus an error message. A top-level "null" also yields nil (no error).
+local function decode(jsonStr)
     if not jsonStr or type(jsonStr) ~= "string" then
         return nil, "Input must be a string"
     end
@@ -278,8 +315,8 @@ function JSON:Decode(jsonStr)
     
     local value, pos = parseValue(jsonStr, 1)
     
-    if pos == nil then
-        return nil, value  -- Error message
+    if type(pos) ~= "number" then
+        return nil, pos
     end
     
     -- Ensure we consumed all input (except trailing whitespace)
@@ -292,58 +329,85 @@ function JSON:Decode(jsonStr)
     return value
 end
 
-function JSON:Encode(value)
-    if value == nil then
-        return "null"
-    elseif type(value) == "boolean" then
-        return value and "true" or "false"
-    elseif type(value) == "number" then
-        return tostring(value)
-    elseif type(value) == "string" then
-        -- Escape special characters
-        local escaped = value
-            :gsub('\\', '\\\\')
-            :gsub('"', '\\"')
-            :gsub('\n', '\\n')
-            :gsub('\r', '\\r')
-            :gsub('\t', '\\t')
-        return '"' .. escaped .. '"'
-    elseif type(value) == "table" then
-        -- Check if array or object
-        local isArray = false
-        local maxIndex = 0
-        
-        for key in pairs(value) do
-            if type(key) == "number" and key > 0 and key == math.floor(key) then
-                maxIndex = math.max(maxIndex, key)
-                isArray = true
-            else
-                isArray = false
-                break
-            end
-        end
-        
-        if isArray then
-            -- Encode as array
-            local parts = {}
-            for i = 1, maxIndex do
-                table.insert(parts, self:Encode(value[i]))
-            end
-            return '[' .. table.concat(parts, ',') .. ']'
+local function encodeString(value)
+    local escaped = value
+        :gsub('\\', '\\\\')
+        :gsub('"', '\\"')
+        :gsub('\n', '\\n')
+        :gsub('\r', '\\r')
+        :gsub('\t', '\\t')
+        :gsub('\b', '\\b')
+        :gsub('\f', '\\f')
+        :gsub('[%z\1-\31]', function(c) return string.format('\\u%04x', c:byte()) end)
+    return '"' .. escaped .. '"'
+end
+
+local encodeValue
+
+local function encodeTable(value)
+    local isArray = true
+    local maxIndex = 0
+    local keys = {}
+    
+    for key in pairs(value) do
+        if type(key) == "number" and key > 0 and key == math.floor(key) then
+            maxIndex = math.max(maxIndex, key)
         else
-            -- Encode as object
-            local parts = {}
-            for key, val in pairs(value) do
-                if type(key) == "string" then
-                    table.insert(parts, self:Encode(key) .. ':' .. self:Encode(val))
-                end
+            isArray = false
+            if type(key) == "string" then
+                keys[#keys + 1] = key
             end
-            return '{' .. table.concat(parts, ',') .. '}'
         end
-    else
-        return "null"  -- Unknown type
+    end
+    
+    local parts = {}
+    
+    -- An empty table is encoded as an empty array
+    if isArray then
+        for i = 1, maxIndex do
+            parts[i] = encodeValue(value[i])
+        end
+        return '[' .. table.concat(parts, ',') .. ']'
+    end
+    
+    table.sort(keys)
+    for _, key in ipairs(keys) do
+        parts[#parts + 1] = encodeString(key) .. ':' .. encodeValue(value[key])
+    end
+    return '{' .. table.concat(parts, ',') .. '}'
+end
+
+function encodeValue(value)
+    local valueType = type(value)
+    
+    if valueType == "boolean" then
+        return value and "true" or "false"
+    elseif valueType == "number" then
+        if value ~= value or value == math.huge or value == -math.huge then
+            return "null"
+        end
+        return tostring(value)
+    elseif valueType == "string" then
+        return encodeString(value)
+    elseif valueType == "table" then
+        return encodeTable(value)
+    end
+    
+    return "null"  -- nil and unsupported types
+end
+
+-- Both JSON.Decode(str) and JSON:Decode(str) are supported.
+local function supportBothCallStyles(fn)
+    return function(first, ...)
+        if first == JSON then
+            return fn(...)
+        end
+        return fn(first, ...)
     end
 end
+
+JSON.Decode = supportBothCallStyles(decode)
+JSON.Encode = supportBothCallStyles(encodeValue)
 
 -- ============================================================================
 -- Export to Addon Namespace

@@ -143,8 +143,28 @@ TestRunner:Describe("JSON Parser - Decode", function(it)
     end)
     
     it("should decode unicode escapes", function()
-        local result = JSON.Decode('"\\u00e4"')  -- ä
-        AssertNotNil(result)
+        AssertEqual(JSON.Decode('"\\u00e4"'), "\195\164")  -- ä as UTF-8
+        AssertEqual(JSON.Decode('"\\u20ac"'), "\226\130\172")  -- €
+        AssertEqual(JSON.Decode('"\\ud83d\\ude00"'), "\240\159\152\128")  -- surrogate pair
+    end)
+    
+    it("should keep null members as holes in arrays", function()
+        local result = JSON.Decode('[null, 2]')
+        AssertNil(result[1])
+        AssertEqual(result[2], 2)
+    end)
+    
+    it("should omit null values in objects", function()
+        local result = JSON.Decode('{"char": null, "role": "Tank"}')
+        AssertNil(result.char)
+        AssertEqual(result.role, "Tank")
+    end)
+    
+    it("should support colon call style", function()
+        local value, err = JSON:Decode('{"a": [1]}')
+        AssertNil(err)
+        AssertEqual(value.a[1], 1)
+        AssertEqual(JSON:Encode({1, 2}), "[1,2]")
     end)
 end)
 
@@ -223,6 +243,22 @@ TestRunner:Describe("JSON Parser - Encode", function(it)
         AssertEqual(decoded.count, original.count)
         AssertEqual(decoded.active, original.active)
     end)
+    
+    it("should escape control characters and round-trip them", function()
+        local text = "tab\there\nnew \\ \"q\" \1"
+        local encoded = JSON.Encode(text)
+        AssertEqual(string.find(encoded, "[%c]"), nil)
+        AssertEqual(JSON.Decode(encoded), text)
+    end)
+    
+    it("should encode object keys in sorted order", function()
+        AssertEqual(JSON.Encode({b = 1, a = 2}), '{"a":2,"b":1}')
+    end)
+    
+    it("should encode non-finite numbers as null", function()
+        AssertEqual(JSON.Encode(math.huge), "null")
+        AssertEqual(JSON.Encode(0/0), "null")
+    end)
 end)
 
 -- ============================================================================
@@ -231,34 +267,58 @@ end)
 
 TestRunner:Describe("JSON Parser - Error Handling", function(it)
     
+    -- Decode never throws: it returns nil plus an error message
+    local function AssertDecodeFails(text)
+        local ok, value, err = pcall(JSON.Decode, text)
+        AssertTrue(ok)
+        AssertNil(value)
+        AssertTrue(type(err) == "string")
+    end
+    
     it("should error on unterminated string", function()
-        local success = pcall(function() JSON.Decode('"unterminated') end)
-        AssertFalse(success)
+        AssertDecodeFails('"unterminated')
+        AssertDecodeFails('["unterminated')
+        AssertDecodeFails('{"key": "unterminated')
     end)
     
     it("should error on invalid escape sequence", function()
-        local success = pcall(function() JSON.Decode('"invalid\\x"') end)
-        AssertFalse(success)
+        AssertDecodeFails('"invalid\\x"')
+        AssertDecodeFails('"\\u12"')
     end)
     
     it("should error on trailing comma in array", function()
-        local success = pcall(function() JSON.Decode('[1, 2,]') end)
-        AssertFalse(success)
+        AssertDecodeFails('[1, 2,]')
     end)
     
     it("should error on trailing comma in object", function()
-        local success = pcall(function() JSON.Decode('{"key": "value",}') end)
-        AssertFalse(success)
+        AssertDecodeFails('{"key": "value",}')
     end)
     
     it("should error on invalid number", function()
-        local success = pcall(function() JSON.Decode('123abc') end)
-        AssertFalse(success)
+        AssertDecodeFails('123abc')
+        AssertDecodeFails('-')
+        AssertDecodeFails('1.')
     end)
     
     it("should error on unexpected token", function()
-        local success = pcall(function() JSON.Decode('{key: "value"}') end)
-        AssertFalse(success)
+        AssertDecodeFails('{key: "value"}')
+        AssertDecodeFails('{"key" "value"}')
+    end)
+    
+    it("should error on truncated input", function()
+        AssertDecodeFails('{"event": {"name"')
+        AssertDecodeFails('[1, 2')
+    end)
+    
+    it("should error on empty and non-string input", function()
+        AssertDecodeFails('')
+        AssertDecodeFails('   ')
+        AssertDecodeFails(nil)
+        AssertDecodeFails(42)
+    end)
+    
+    it("should error on trailing characters", function()
+        AssertDecodeFails('{} x')
     end)
 end)
 

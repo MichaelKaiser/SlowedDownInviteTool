@@ -8,6 +8,7 @@ local AssertEqual = testFramework.AssertEqual
 local AssertNil = testFramework.AssertNil
 local AssertNotNil = testFramework.AssertNotNil
 local AssertTrue = testFramework.AssertTrue
+local AssertFalse = testFramework.AssertFalse
 
 -- Mock WoW globals
 _G.GetTime = function() return 0 end
@@ -15,8 +16,11 @@ _G.C_Timer = { After = function() end }
 
 -- Load modules
 local JSON = require("src.utils.json")
-local Validator = require("src.utils.validator")
+local validatorModule = require("src.utils.validator")
+local Validator = validatorModule.Validator
+local WoWValidators = validatorModule.WoWValidators
 local TableUtils = require("src.utils.table_utils")
+local Schemas = require("src.utils.schemas")
 
 -- ============================================================================
 -- Integration Tests with Realistic Data
@@ -128,24 +132,31 @@ TestRunner:Describe("Phase 2 Integration - Validation", function(it)
         local jsonString = [[{
             "event": {"name": "Raid", "instance": "MC"},
             "members": [
-                {"char": "Tank", "discord": {"name": "P1", "id": "123"}, "class": "Warrior", "spec": "Prot", "role": "Tank", "status": "active", "note": null}
+                {"char": "Tank", "discord": {"name": "P1", "id": "231797826022146048"}, "class": "Warrior", "spec": "Prot", "role": "Tank", "status": "active", "note": null},
+                {"char": null, "discord": {"name": "P2", "id": "231797826022146049"}, "class": null, "spec": null, "role": "DD", "status": "late", "note": "Later"}
             ]
         }]]
         
         local data = JSON.Decode(jsonString)
-        local validator = Validator:new()
-        
-        -- Should validate successfully
         AssertNotNil(data)
-        AssertNotNil(data.event)
-        AssertNotNil(data.members)
+        
+        local validator = Validator:new()
+        AssertTrue(WoWValidators:ValidateEventObject(data.event, validator))
+        for _, member in ipairs(data.members) do
+            AssertTrue(WoWValidators:ValidateMemberObject(member, validator))
+        end
+        AssertEqual(#validator.errors, 0)
+        
+        local valid, err = Schemas.ValidateImportPayload(data)
+        AssertTrue(valid)
+        AssertNil(err)
     end)
     
     it("should handle multiple members with different statuses", function()
         local members = {
             {char = "Tank", discord = {name = "P1", id = "1"}, class = "Warrior", spec = "Prot", role = "Tank", status = "active", note = nil},
             {char = nil, discord = {name = "P2", id = "2"}, class = "Priest", spec = "Holy", role = "Heal", status = "bank", note = "Banking"},
-            {char = "Rogue", discord = {name = "P3", id = "3"}, class = "Rogue", spec = "Assassination", role = "DPS", status = "late", note = "Will join later"}
+            {char = "Rogue", discord = {name = "P3", id = "3"}, class = "Rogue", spec = "Assassination", role = "DD", status = "late", note = "Will join later"}
         }
         
         AssertEqual(#members, 3)
@@ -241,23 +252,29 @@ end)
 TestRunner:Describe("Phase 2 Integration - Error Handling", function(it)
     
     it("should handle malformed JSON", function()
-        local success, result = pcall(function()
-            return JSON.Decode("{invalid json}")
-        end)
-        AssertTrue(success == false or result == nil)
+        local data, err = JSON.Decode("{invalid json}")
+        AssertNil(data)
+        AssertNotNil(err)
     end)
     
     it("should handle truncated JSON", function()
-        local success = pcall(function()
-            JSON.Decode('{"event": {"name"')
-        end)
-        AssertTrue(success == false)
+        local data, err = JSON.Decode('{"event": {"name"')
+        AssertNil(data)
+        AssertNotNil(err)
     end)
     
     it("should report validation errors", function()
+        local data = JSON.Decode('{"event": {"name": "Raid"}, "members": [{"discord": {"name": "P", "id": "1"}, "role": "Healer", "status": "active"}]}')
+        AssertNotNil(data)
+        
         local validator = Validator:new()
-        validator:ValidateString("test", 123)
-        AssertTrue(#validator.errors > 0)
+        AssertFalse(WoWValidators:ValidateEventObject(data.event, validator))
+        AssertFalse(WoWValidators:ValidateMemberObject(data.members[1], validator))
+        AssertTrue(#validator.errors >= 3)
+        
+        local valid, err = Schemas.ValidateImportPayload(data)
+        AssertFalse(valid)
+        AssertNotNil(err)
     end)
 end)
 

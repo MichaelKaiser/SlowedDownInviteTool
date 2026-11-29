@@ -29,7 +29,7 @@ function WindowStateManager:Initialize()
         self.states = SDIT_WindowState
         addon.log.debug("Window states loaded from SavedVariables")
     else
-        self.states = {}
+        self.states = self.states or {}
         addon.log.debug("Window states initialized (empty)")
     end
 end
@@ -197,7 +197,12 @@ function WindowStateManager:ResetWindowState(windowName)
 end
 
 function WindowStateManager:ResetAllStates()
+    local windowNames = {}
     for windowName in pairs(self.states) do
+        windowNames[#windowNames + 1] = windowName
+    end
+    
+    for _, windowName in ipairs(windowNames) do
         self:ResetWindowState(windowName)
     end
     addon.log.debug("All window states reset")
@@ -220,7 +225,7 @@ function WindowStateManager:CountStates()
 end
 
 function WindowStateManager:GetAllStates()
-    return addon.TableUtils.DeepClone(self.states)
+    return addon.TableUtils:DeepClone(self.states)
 end
 
 -- ============================================================================

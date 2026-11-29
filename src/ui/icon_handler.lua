@@ -27,10 +27,10 @@ local WoWIcons = {
     Warlock = "Interface\\Icons\\ClassIcon_Warlock",
     Druid = "Interface\\Icons\\ClassIcon_Druid",
     
-    -- Role-specific
-    TankIcon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
-    HealIcon = "Interface\\Icons\\Spell_Nature_Rejuvenation",
-    DPSIcon = "Interface\\Icons\\Ability_Rogue_Shadowstrike",
+    -- Role-specific (bundled textures)
+    TankIcon = addon.ASSET_PATH .. "role_tank.tga",
+    HealIcon = addon.ASSET_PATH .. "role_heal.tga",
+    DPSIcon = addon.ASSET_PATH .. "role_dps.tga",
     
     -- UI Icons
     CheckmarkIcon = "Interface\\Icons\\Misc_Checkbox_Check",
@@ -127,7 +127,7 @@ local function GetRoleIcon(role)
         return WoWIcons.TankIcon
     elseif role == "Heal" then
         return WoWIcons.HealIcon
-    elseif role == "DPS" then
+    elseif role == "DD" or role == "DPS" then
         return WoWIcons.DPSIcon
     end
     return nil

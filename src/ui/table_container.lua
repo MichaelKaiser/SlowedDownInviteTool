@@ -52,6 +52,16 @@ function TableContainer:CreateFrame()
     self.contentFrame:SetSize(self.width - 20, 1)  -- Height will be calculated
     self.scrollFrame:SetScrollChild(self.contentFrame)
     
+    -- Rows created before the frames existed still need their parent
+    for _, category in pairs(self.categories) do
+        for _, categoryRow in pairs(category) do
+            categoryRow.parent = self.contentFrame
+            for _, charRow in ipairs(categoryRow.children) do
+                charRow.parent = self.contentFrame
+            end
+        end
+    end
+    
     -- Scroll bar
     if self.showScrollBar then
         self.scrollBar = CreateFrame("ScrollFrame", nil, self.frame, "FauxScrollFrameTemplate")
@@ -82,6 +92,14 @@ function TableContainer:CreateCategory(categoryName)
         Heiler = addon.CategoryRow:new(self.contentFrame, categoryName, "Heiler"),
         DD = addon.CategoryRow:new(self.contentFrame, categoryName, "DD"),
     }
+    
+    local function onToggled()
+        self:OnCategoryToggled()
+    end
+    
+    for _, categoryRow in pairs(category) do
+        categoryRow.onToggled = onToggled
+    end
     
     self.categories[categoryName] = category
     
@@ -235,7 +253,7 @@ function TableContainer:GetRoleDisplayName(role)
         return "Tank"
     elseif role == "Heal" then
         return "Heiler"
-    elseif role == "DPS" then
+    elseif role == "DD" or role == "DPS" then
         return "DD"
     end
     return nil
@@ -304,7 +322,9 @@ end
 
 function TableContainer:OnCategoryToggled()
     -- Called when a category is expanded/collapsed
-    self:RefreshLayout()
+    if self.contentFrame then
+        self:RefreshLayout()
+    end
 end
 
 -- ============================================================================

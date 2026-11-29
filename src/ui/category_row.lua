@@ -39,7 +39,7 @@ end
 
 function CategoryRow:CreateFrame(yOffset)
     -- Create main frame for category row
-    self.frame = CreateFrame("Frame", nil, self.parent)
+    self.frame = CreateFrame("Frame", nil, self.parent, "BackdropTemplate")
     self.frame:SetSize(self.parent:GetWidth(), self.height)
     self.frame:SetPoint("TOPLEFT", self.parent, "TOPLEFT", 0, yOffset)
     self.frame:EnableMouse(true)
@@ -95,7 +95,7 @@ function CategoryRow:CreateHeader()
     -- Member Count
     self.countText = self.frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     self.countText:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -16, -6)
-    self.countText:SetText("(0)")
+    self.countText:SetText(string.format("(%d)", self.memberCount))
     self.countText:SetTextColor(
         addon.Styles.Colors.TextSecondary.r,
         addon.Styles.Colors.TextSecondary.g,
@@ -119,7 +119,7 @@ function CategoryRow:CreateHeader()
 end
 
 function CategoryRow:CreateExpandButton()
-    local button = CreateFrame("Button", nil, self.frame)
+    local button = CreateFrame("Button", nil, self.frame, "BackdropTemplate")
     button:SetSize(16, 16)
     button:EnableMouse(true)
     
@@ -130,7 +130,7 @@ function CategoryRow:CreateExpandButton()
     -- Text "+"
     local text = button:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     text:SetPoint("CENTER", button, "CENTER")
-    text:SetText("+")
+    text:SetText(self.isExpanded and "-" or "+")
     text:SetTextColor(
         addon.Styles.Colors.TextPrimary.r,
         addon.Styles.Colors.TextPrimary.g,
@@ -214,6 +214,13 @@ end
 -- Expand/Collapse
 -- ============================================================================
 
+-- The parent of a row is a plain frame, so the owning container registers onToggled.
+function CategoryRow:NotifyToggled()
+    if self.onToggled then
+        self.onToggled(self)
+    end
+end
+
 function CategoryRow:ToggleExpand()
     if self.isExpanded then
         self:Collapse()
@@ -241,10 +248,8 @@ function CategoryRow:Expand()
         end
     end
     
-    -- Notify parent to recalculate layout
-    if self.parent.OnCategoryToggled then
-        self.parent:OnCategoryToggled()
-    end
+    -- Notify owner to recalculate layout
+    self:NotifyToggled()
     
     addon.log.debug("Category expanded: %s - %s", self.categoryName, self.roleType)
 end
@@ -268,10 +273,8 @@ function CategoryRow:Collapse()
         end
     end
     
-    -- Notify parent to recalculate layout
-    if self.parent.OnCategoryToggled then
-        self.parent:OnCategoryToggled()
-    end
+    -- Notify owner to recalculate layout
+    self:NotifyToggled()
     
     addon.log.debug("Category collapsed: %s - %s", self.categoryName, self.roleType)
 end
@@ -296,6 +299,7 @@ function CategoryRow:RemoveChild(characterRow)
     for idx, child in ipairs(self.children) do
         if child == characterRow then
             table.remove(self.children, idx)
+            child:Hide()
             self.memberCount = #self.children
             self:UpdateMemberCount()
             return true
@@ -305,6 +309,9 @@ function CategoryRow:RemoveChild(characterRow)
 end
 
 function CategoryRow:ClearChildren()
+    for _, child in ipairs(self.children) do
+        child:Hide()
+    end
     self.children = {}
     self.memberCount = 0
     self:UpdateMemberCount()

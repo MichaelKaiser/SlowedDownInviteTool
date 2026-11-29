@@ -46,7 +46,7 @@ function Dropdown:CreateFrame()
     self.frame:SetPoint("TOPLEFT", self.parent, "TOPLEFT", 0, 0)
     
     -- Button frame (always visible)
-    self.buttonFrame = CreateFrame("Button", nil, self.frame)
+    self.buttonFrame = CreateFrame("Button", nil, self.frame, "BackdropTemplate")
     self.buttonFrame:SetSize(self.width, self.height)
     self.buttonFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, 0)
     
@@ -102,7 +102,7 @@ function Dropdown:CreateMenu()
     local menuHeight = math.min(#self.options + 1, 8) * 24  -- Max 8 visible items
     
     -- Menu frame (dropdown list)
-    self.menuFrame = CreateFrame("Frame", nil, self.frame)
+    self.menuFrame = CreateFrame("Frame", nil, self.frame, "BackdropTemplate")
     self.menuFrame:SetSize(self.width, menuHeight)
     self.menuFrame:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", 0, -2)
     
@@ -126,7 +126,7 @@ function Dropdown:CreateMenu()
 end
 
 function Dropdown:_AddMenuItem(value, text, isEmpty)
-    local itemFrame = CreateFrame("Button", nil, self.menuFrame)
+    local itemFrame = CreateFrame("Button", nil, self.menuFrame, "BackdropTemplate")
     local itemHeight = 24
     local itemIndex = #self.menuItems + 1
     local yOffset = -(itemIndex - 1) * itemHeight
@@ -271,7 +271,7 @@ function Dropdown:SetOptions(options)
         self:CreateMenu()
     end
     
-    addon.log.debug("Dropdown options updated: %d options", #options)
+    addon.log.debug("Dropdown options updated: %d options", #self.options)
 end
 
 function Dropdown:GetOptions()

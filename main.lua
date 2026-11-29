@@ -16,12 +16,13 @@ addon.DEBUG = false
 -- Namespace Setup
 -- ============================================================================
 
-addon.db = {}           -- Database & Settings
-addon.data = {}         -- Event Data
-addon.ui = {}           -- UI Components
-addon.events = {}       -- Event System
-addon.utils = {}        -- Utility Functions
-addon.core = {}         -- Core Functions
+-- Created in src/core/namespace.lua (loaded first); keep already registered modules.
+addon.db = addon.db or {}           -- Database & Settings
+addon.data = addon.data or {}       -- Event Data
+addon.ui = addon.ui or {}           -- UI Components
+addon.events = addon.events or {}   -- Event System
+addon.utils = addon.utils or {}     -- Utility Functions
+addon.core = addon.core or {}       -- Core Functions
 
 -- ============================================================================
 -- Logger System

@@ -3,6 +3,48 @@
 
 local addonName, addon = ...
 
+local INVITE_TIMEOUT = 60  -- seconds until an unanswered invite is considered expired
+
+local function CountKeys(tbl)
+    local count = 0
+    for _ in pairs(tbl) do
+        count = count + 1
+    end
+    return count
+end
+
+-- Group rosters may carry the realm ("Name-Realm"); we track short names
+local function ShortName(name)
+    return name and (name:match("^([^%-]+)") or name)
+end
+
+local function GetNumOtherPartyMembers()
+    if GetNumSubgroupMembers then
+        return GetNumSubgroupMembers()
+    end
+    return math.max((GetNumGroupMembers and GetNumGroupMembers() or 0) - 1, 0)
+end
+
+local function GetRole(unit)
+    if UnitGroupRolesAssigned then
+        return UnitGroupRolesAssigned(unit)
+    end
+    return nil
+end
+
+local function SendInvite(characterName)
+    if C_PartyInfo and C_PartyInfo.InviteUnit then
+        C_PartyInfo.InviteUnit(characterName)
+    elseif InviteUnit then
+        InviteUnit(characterName)
+    elseif InviteToRaid then
+        InviteToRaid(characterName)
+    else
+        return false
+    end
+    return true
+end
+
 -- ============================================================================
 -- Party Group API Class
 -- ============================================================================
@@ -20,7 +62,7 @@ function PartyGroupAPI:new()
     
     -- Tracking invited/in-group members
     self.groupMembers = {}  -- Set of character names currently in group
-    self.invitedMembers = {}  -- Set of character names invited (temporary)
+    self.invitedMembers = {}  -- name → time of invite (expires after INVITE_TIMEOUT)
     
     -- Callbacks
     self.onGroupStatusChanged = nil
@@ -38,13 +80,11 @@ end
 
 function PartyGroupAPI:_UpdateGroupStatus()
     -- Detect current group setup
-    self.isRaid = IsInRaid()
+    self.isRaid = IsInRaid() and true or false
+    self.raidSize = GetNumGroupMembers()
     
     if self.isRaid then
-        self.raidSize = GetNumGroupMembers()
         self.maxRaidSize = self:_GetRaidSizeLimit()
-    else
-        self.raidSize = GetNumPartyMembers()
     end
     
     -- Update group members list
@@ -57,6 +97,7 @@ function PartyGroupAPI:_ScanGroupMembers()
     if self.isRaid then
         for i = 1, GetNumGroupMembers() do
             local name, _, _, _, _, _, zone, _, _, _, role = GetRaidRosterInfo(i)
+            name = ShortName(name)
             if name then
                 self.groupMembers[name] = {
                     name = name,
@@ -69,20 +110,22 @@ function PartyGroupAPI:_ScanGroupMembers()
     else
         -- Party mode
         local playerName = UnitName("player")
-        self.groupMembers[playerName] = {
-            name = playerName,
-            role = UnitGroupRolesAssigned("player"),
-            zone = GetZoneText(),
-            inGroup = true
-        }
+        if playerName then
+            self.groupMembers[playerName] = {
+                name = playerName,
+                role = GetRole("player"),
+                zone = GetZoneText(),
+                inGroup = true
+            }
+        end
         
-        for i = 1, GetNumPartyMembers() do
+        for i = 1, GetNumOtherPartyMembers() do
             local unit = "party" .. i
-            local name = UnitName(unit)
+            local name = ShortName(UnitName(unit))
             if name then
                 self.groupMembers[name] = {
                     name = name,
-                    role = UnitGroupRolesAssigned(unit),
+                    role = GetRole(unit),
                     zone = GetZoneText(),
                     inGroup = true
                 }
@@ -90,15 +133,20 @@ function PartyGroupAPI:_ScanGroupMembers()
         end
     end
     
-    addon.log.debug("Scanned %d group members", addon.table_utils.Count(self.groupMembers))
+    -- Members that joined are no longer pending
+    for name in pairs(self.groupMembers) do
+        self.invitedMembers[name] = nil
+    end
+    
+    addon.log.debug("Scanned %d group members", CountKeys(self.groupMembers))
 end
 
 function PartyGroupAPI:_GetRaidSizeLimit()
     -- WoW Forever supports 10, 20, 40 man raids
     -- Try to determine based on instance
-    local name, type, difficulty, difficultyName, maxPlayers, playerDifficulty, isDynamic, instanceID, lastGoodDifficulty, mapID = GetInstanceInfo()
+    local _, _, _, _, maxPlayers = GetInstanceInfo()
     
-    if maxPlayers then
+    if maxPlayers and maxPlayers > 0 then
         return maxPlayers
     end
     
@@ -118,11 +166,11 @@ function PartyGroupAPI:IsInRaid()
 end
 
 function PartyGroupAPI:IsInParty()
-    return GetNumPartyMembers() > 0
+    return not self.isRaid and self.raidSize > 1
 end
 
 function PartyGroupAPI:GetGroupSize()
-    return self.isRaid and self.raidSize or GetNumPartyMembers()
+    return self.raidSize
 end
 
 function PartyGroupAPI:GetMaxGroupSize()
@@ -158,7 +206,29 @@ function PartyGroupAPI:IsCharacterInvited(characterName)
         return false
     end
     
-    return self.invitedMembers[characterName] ~= nil
+    local invitedAt = self.invitedMembers[characterName]
+    if not invitedAt then
+        return false
+    end
+    
+    if (GetTime() - invitedAt) > INVITE_TIMEOUT then
+        self.invitedMembers[characterName] = nil
+        return false
+    end
+    
+    return true
+end
+
+function PartyGroupAPI:_GetPendingInviteCount()
+    local pending = 0
+    
+    for name in pairs(self.invitedMembers) do
+        if self:IsCharacterInvited(name) then
+            pending = pending + 1
+        end
+    end
+    
+    return pending
 end
 
 function PartyGroupAPI:GetGroupMembers()
@@ -193,29 +263,22 @@ function PartyGroupAPI:InvitePlayer(characterName)
         return false, "already_invited"
     end
     
-    -- Check if group is full
-    if not self:CanAddMore() then
+    -- Check if group is full (pending invites occupy a slot until they expire)
+    if self:GetFreeSlots() <= 0 then
         addon.log.warn("Cannot invite %s: group is full", characterName)
         return false, "group_full"
     end
     
-    -- Perform invitation
-    local success = false
-    
-    if self.isRaid then
-        InviteToRaid(characterName)
-        success = true
-    else
-        InviteUnit(characterName)
-        success = true
+    -- Perform invitation (InviteUnit handles both party and raid)
+    if not SendInvite(characterName) then
+        addon.log.error("Cannot invite %s: no invite API available", characterName)
+        return false, "unknown_error"
     end
     
-    if success then
-        self.invitedMembers[characterName] = true
-        addon.log.debug("Invited %s to %s", characterName, self.isRaid and "raid" or "party")
-    end
+    self.invitedMembers[characterName] = GetTime()
+    addon.log.debug("Invited %s to %s", characterName, self.isRaid and "raid" or "party")
     
-    return success, success and nil or "unknown_error"
+    return true
 end
 
 function PartyGroupAPI:InviteMultiple(characterNames)
@@ -259,7 +322,11 @@ function PartyGroupAPI:ConvertToRaid()
     end
     
     -- Convert party to raid
-    ConvertToRaid()
+    if C_PartyInfo and C_PartyInfo.ConvertToRaid then
+        C_PartyInfo.ConvertToRaid()
+    else
+        ConvertToRaid()
+    end
     
     -- Update state
     self.isRaid = true
@@ -288,7 +355,7 @@ end
 function PartyGroupAPI:SetRaidDifficulty(difficulty)
     -- difficulty: 10, 20, 40 for WoW Forever
     if difficulty ~= 10 and difficulty ~= 20 and difficulty ~= 40 then
-        addon.log.warn("Invalid raid difficulty: %d", difficulty)
+        addon.log.warn("Invalid raid difficulty: %s", tostring(difficulty))
         return false
     end
     
@@ -330,6 +397,11 @@ end
 
 function PartyGroupAPI:GetAvailableSlots()
     return self:GetMaxGroupSize() - self:GetGroupSize()
+end
+
+-- Slots left after subtracting invites that are still waiting for an answer
+function PartyGroupAPI:GetFreeSlots()
+    return self:GetAvailableSlots() - self:_GetPendingInviteCount()
 end
 
 function PartyGroupAPI:CanInviteMore(count)

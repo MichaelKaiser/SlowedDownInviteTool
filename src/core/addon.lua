@@ -24,14 +24,6 @@ local function InitializeAddon()
     
     addon.log.info("Initializing addon core...")
     
-    -- Load localization
-    if addon.L_enUS then
-        addon.L_enUS = require("src.locales.enUS")
-    end
-    if addon.L_deDE then
-        addon.L_deDE = require("src.locales.deDE")
-    end
-    
     -- Initialize configuration
     addon.config:Init()
     addon.data:Init()
@@ -83,11 +75,11 @@ end
 local function OnAddonLoaded(_, loadedAddonName)
     if loadedAddonName ~= addonName then return end
     
-    addon.log.info("Addon loaded: %s v%s", addonName, addon.VERSION)
+    addon.log.info("Addon loaded: %s v%s", addonName, tostring(addon.VERSION))
     addonState.isLoaded = true
     
     -- If player is already logged in, initialize now
-    if IsPlayerLoggedIn() then
+    if (IsLoggedIn or IsPlayerLoggedIn)() then
         InitializeAddon()
         OnPlayerLogin()
     end
@@ -125,7 +117,7 @@ addon.core.state = {
 
 local function PrintAddonStatus()
     addon.log.info("=== %s Status ===", addonName)
-    addon.log.info("Version: %s", addon.VERSION)
+    addon.log.info("Version: %s", tostring(addon.VERSION))
     addon.log.info("Loaded: %s", tostring(addonState.isLoaded))
     addon.log.info("Player Logged In: %s", tostring(addonState.isPlayerLoggedIn))
     addon.log.info("Initialized: %s", tostring(addonState.isInitialized))

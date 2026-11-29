@@ -28,8 +28,8 @@ function Checkbox:new(parent, x, y, size)
     self.frame:SetSize(size or 20, size or 20)
     self.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", x or 0, y or 0)
     
-    -- State
-    self.state = Checkbox.STATE_UNCHECKED
+    -- State (checked by default: everybody listed is invited unless unchecked)
+    self.state = Checkbox.STATE_CHECKED
     self.enabled = true
     
     -- Styling
@@ -77,7 +77,8 @@ function Checkbox:new(parent, x, y, size)
     end)
     
     self.frame:SetScript("OnLeave", function(frame)
-        self.frame:SetBackdropBorderColor(unpack(self.borderColor))
+        local color = self.state == Checkbox.STATE_CHECKED_NOCLICK and self.alreadyInGroupColor or self.borderColor
+        self.frame:SetBackdropBorderColor(unpack(color))
     end)
     
     self:_UpdateDisplay()
@@ -102,6 +103,7 @@ function Checkbox:SetState(state)
     end
     
     self.state = state
+    self.enabled = state ~= Checkbox.STATE_CHECKED_NOCLICK
     self:_UpdateDisplay()
     
     addon.log.debug("Checkbox state changed to %d", state)
@@ -114,6 +116,10 @@ function Checkbox:GetState()
 end
 
 function Checkbox:Toggle()
+    if self.state == Checkbox.STATE_CHECKED_NOCLICK then
+        return
+    end
+    
     if self.state == Checkbox.STATE_UNCHECKED then
         self:SetState(Checkbox.STATE_CHECKED)
     else
@@ -131,7 +137,6 @@ end
 
 function Checkbox:SetAlreadyInGroup()
     self:SetState(Checkbox.STATE_CHECKED_NOCLICK)
-    self.enabled = false
 end
 
 -- ============================================================================
@@ -139,6 +144,10 @@ end
 -- ============================================================================
 
 function Checkbox:_UpdateDisplay()
+    if self.state ~= Checkbox.STATE_CHECKED_NOCLICK then
+        self.frame:SetBackdropBorderColor(unpack(self.borderColor))
+    end
+    
     if self.state == Checkbox.STATE_UNCHECKED then
         self.checkmark:SetText("")
         self.frame:SetBackdropColor(0.1, 0.1, 0.1, 0.8)

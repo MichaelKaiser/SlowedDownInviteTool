@@ -5,14 +5,13 @@
 ## Notes: A powerful group and raid management tool
 ## Notes-deDE: Ein mächtiges Gruppen- und Raid-Verwaltungs-Addon
 ## SavedVariablesPerCharacter: SDIT_Config, SDIT_Data, SDIT_WindowState
+## IconTexture: Interface\AddOns\SlowedDownInviteTool\assets\addon_icon.tga
 
 # External Libraries
-libs/LibStub/LibStub.lua
-libs/LibDBIcon-1.0/LibDBIcon-1.0.lua
-libs/LibAceConfig-3.0/LibAceConfig-3.0.lua
-libs/LibAceGUI-3.0/LibAceGUI-3.0.lua
+libs/embeds.xml
 
 # Core Addon
+src/core/namespace.lua
 src/locales/locale.lua
 src/locales/enUS.lua
 src/locales/deDE.lua
