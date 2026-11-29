@@ -30,6 +30,8 @@ src/core/data.lua
 src/core/config.lua
 
 src/ui/styles.lua
+src/ui/window_manager.lua
+src/ui/main_window.lua
 src/ui/buttons.lua
 src/ui/checkbox.lua
 src/ui/dropdown.lua
@@ -38,6 +40,5 @@ src/ui/character_row.lua
 src/ui/table.lua
 src/ui/import_dialog.lua
 src/ui/minimap_button.lua
-src/ui/main_frame.lua
 
 main.lua
