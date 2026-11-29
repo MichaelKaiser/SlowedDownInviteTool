@@ -120,6 +120,11 @@ jobs:
         # Copy source files
         cp -r src build/SlowedDownInviteTool/
         
+        # Copy bundled libraries and game-ready textures (the source PNGs are not loadable by WoW)
+        cp -r libs build/SlowedDownInviteTool/
+        mkdir -p build/SlowedDownInviteTool/assets
+        cp assets/*.tga build/SlowedDownInviteTool/assets/
+        
         # Create the zip
         cd build
         zip -r SlowedDownInviteTool.zip SlowedDownInviteTool/
@@ -133,6 +138,12 @@ jobs:
         
         size=$(wc -c < build/SlowedDownInviteTool.zip)
         echo "✅ Package created: $size bytes"
+        
+        # The package must contain everything the TOC and the code load at runtime
+        for required in libs/embeds.xml libs/LibStub/LibStub.lua assets/minimap_icon.tga assets/role_tank.tga src/core/namespace.lua; do
+          unzip -l build/SlowedDownInviteTool.zip | grep -q "SlowedDownInviteTool/$required" || (echo "ERROR: $required missing in package" && exit 1)
+        done
+        echo "✅ Package contents verified"
     
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4

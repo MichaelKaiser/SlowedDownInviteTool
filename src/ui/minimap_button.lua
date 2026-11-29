@@ -57,7 +57,7 @@ local function InitMinimapButton()
 	
 	local dataObject = LibDataBroker:NewDataObject(BUTTON_NAME, {
 		type = "launcher",
-		icon = 134400,
+		icon = addon.ASSET_PATH .. "minimap_icon.tga",
 		OnClick = OnClick,
 		OnTooltipShow = OnTooltip,
 	})

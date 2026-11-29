@@ -3,6 +3,8 @@
 
 local addonName, addon = ...
 
+addon.ASSET_PATH = "Interface\\AddOns\\" .. addonName .. "\\assets\\"
+
 addon.db = addon.db or {}
 addon.data = addon.data or {}
 addon.ui = addon.ui or {}

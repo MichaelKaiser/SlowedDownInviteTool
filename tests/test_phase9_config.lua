@@ -41,8 +41,8 @@ local function NewWindow()
     return window
 end
 
-local function NewAceLibraries()
-    local libs = { registered = {}, opened = {}, closed = {} }
+local function NewAceLibraries(withBlizzardOptions)
+    local libs = { registered = {}, opened = {}, closed = {}, blizzard = {} }
     libs.AceConfig = {
         RegisterOptionsTable = function(_, name, options) table.insert(libs.registered, { name = name, options = options }) end,
     }
@@ -50,6 +50,12 @@ local function NewAceLibraries()
         Open = function(_, name) table.insert(libs.opened, name) end,
         Close = function(_, name) table.insert(libs.closed, name) end,
     }
+    if withBlizzardOptions then
+        libs.AceConfigDialog.AddToBlizOptions = function(_, name, title)
+            table.insert(libs.blizzard, { name = name, title = title })
+            return { name = title }, "SDIT_CATEGORY"
+        end
+    end
     helpers.InstallLibStub({ ["AceConfig-3.0"] = libs.AceConfig, ["AceConfigDialog-3.0"] = libs.AceConfigDialog })
     return libs
 end
@@ -502,6 +508,42 @@ TestRunner:Describe("Config dialog", function(it, suite)
         
         AssertTrue(ConfigUI:CloseConfig())
         AssertEqual(libs.closed[1], "SlowedDownInviteTool")
+    end)
+    
+    it("registers in the Blizzard options tree and opens that category", function()
+        local libs = NewAceLibraries(true)
+        local openedCategory
+        local previousSettings = _G.Settings
+        _G.Settings = { OpenToCategory = function(category) openedCategory = category end }
+        
+        local ok, err = pcall(function()
+            AssertTrue(ConfigUI:Init())
+            AssertEqual(#libs.blizzard, 1)
+            AssertEqual(libs.blizzard[1].name, "SlowedDownInviteTool")
+            
+            AssertTrue(ConfigUI:OpenConfig())
+            AssertEqual(openedCategory, "SDIT_CATEGORY")
+            AssertEqual(#libs.opened, 0)
+            AssertEqual(#libs.blizzard, 1, "panel must only be registered once")
+        end)
+        _G.Settings = previousSettings
+        if not ok then error(err, 0) end
+    end)
+    
+    it("falls back to the legacy interface options frame", function()
+        local libs = NewAceLibraries(true)
+        local opened = {}
+        local previousSettings, previousLegacy = _G.Settings, _G.InterfaceOptionsFrame_OpenToCategory
+        _G.Settings = nil
+        _G.InterfaceOptionsFrame_OpenToCategory = function(frame) table.insert(opened, frame) end
+        
+        local ok, err = pcall(function()
+            AssertTrue(ConfigUI:OpenConfig())
+            AssertEqual(#opened, 2)
+            AssertEqual(#libs.opened, 0)
+        end)
+        _G.Settings, _G.InterfaceOptionsFrame_OpenToCategory = previousSettings, previousLegacy
+        if not ok then error(err, 0) end
     end)
     
     it("is reachable via /sdit config", function()

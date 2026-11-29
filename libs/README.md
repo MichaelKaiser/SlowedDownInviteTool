@@ -1,0 +1,15 @@
+# Libraries
+
+Bundled third-party libraries, loaded through `embeds.xml` (listed in the TOC before any addon code).
+
+| Library | Used for | Source |
+| --- | --- | --- |
+| LibStub | Library loader | [WoWUIDev/Ace3](https://github.com/WoWUIDev/Ace3) (`0111af4`, 2026-11-26) |
+| CallbackHandler-1.0 | Callbacks for LibDataBroker/LibDBIcon/Ace | [WoWUIDev/Ace3](https://github.com/WoWUIDev/Ace3) |
+| AceGUI-3.0 | Widgets for the options dialog | [WoWUIDev/Ace3](https://github.com/WoWUIDev/Ace3) |
+| AceConfig-3.0 | Options tables, Blizzard options integration | [WoWUIDev/Ace3](https://github.com/WoWUIDev/Ace3) |
+| LibDataBroker-1.1 | Data object for the minimap button | [WoWAddonMirrors/LibDBIcon-1.0](https://github.com/WoWAddonMirrors/LibDBIcon-1.0) (`e918234`) |
+| LibDBIcon-1.0 | Minimap button | [WoWAddonMirrors/LibDBIcon-1.0](https://github.com/WoWAddonMirrors/LibDBIcon-1.0) (`e918234`) |
+
+The Ace3 libraries are licensed under the BSD license, see `LICENSE-Ace3.txt`.
+Only the runtime files were copied; do not modify them, update by replacing the folders.

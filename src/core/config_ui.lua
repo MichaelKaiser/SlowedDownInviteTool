@@ -364,6 +364,46 @@ end
 -- Configuration Dialog Management
 -- ============================================================================
 
+-- Entry in the Blizzard options tree (Esc > Options > AddOns), created once per AceConfigDialog instance.
+local blizzardPanel
+
+local function RegisterBlizzardPanel(AceConfig, AceConfigDialog)
+	if not AceConfigDialog.AddToBlizOptions then
+		return false
+	end
+	if blizzardPanel and blizzardPanel.dialog == AceConfigDialog then
+		return true
+	end
+	
+	local options = CreateConfigOptions()
+	AceConfig:RegisterOptionsTable(addonName, options)
+	local frame, category = AceConfigDialog:AddToBlizOptions(addonName, options.name)
+	blizzardPanel = { dialog = AceConfigDialog, frame = frame, category = category }
+	return true
+end
+
+local function OpenBlizzardPanel()
+	if not blizzardPanel then
+		return false
+	end
+	
+	-- The global Settings table is shadowed by the local helper above, so address it through _G.
+	local blizzardSettings = _G.Settings
+	if blizzardSettings and blizzardSettings.OpenToCategory then
+		blizzardSettings.OpenToCategory(blizzardPanel.category or addonName)
+		return true
+	end
+	
+	if _G.InterfaceOptionsFrame_OpenToCategory and blizzardPanel.frame then
+		-- Older clients only select the category on the second call.
+		_G.InterfaceOptionsFrame_OpenToCategory(blizzardPanel.frame)
+		_G.InterfaceOptionsFrame_OpenToCategory(blizzardPanel.frame)
+		return true
+	end
+	
+	return false
+end
+
 function ConfigUI:OpenConfig()
 	local AceConfig = GetLibrary("AceConfig-3.0")
 	local AceConfigDialog = GetLibrary("AceConfigDialog-3.0")
@@ -374,8 +414,13 @@ function ConfigUI:OpenConfig()
 		return false
 	end
 	
+	-- Re-register so the options reflect the current language.
 	AceConfig:RegisterOptionsTable(addonName, CreateConfigOptions())
-	AceConfigDialog:Open(addonName)
+	RegisterBlizzardPanel(AceConfig, AceConfigDialog)
+	
+	if not OpenBlizzardPanel() then
+		AceConfigDialog:Open(addonName)
+	end
 	addon.log.info("Configuration dialog opened")
 	return true
 end
@@ -396,10 +441,15 @@ end
 -- ============================================================================
 
 function ConfigUI:Init()
-	if not GetLibrary("AceConfig-3.0") or not GetLibrary("AceConfigDialog-3.0") then
+	local AceConfig = GetLibrary("AceConfig-3.0")
+	local AceConfigDialog = GetLibrary("AceConfigDialog-3.0")
+	
+	if not AceConfig or not AceConfigDialog then
 		addon.log.warn("AceConfig-3.0 or AceConfigDialog-3.0 not available, config UI disabled")
 		return false
 	end
+	
+	RegisterBlizzardPanel(AceConfig, AceConfigDialog)
 	
 	addon.log.info("Configuration UI initialized")
 	return true
