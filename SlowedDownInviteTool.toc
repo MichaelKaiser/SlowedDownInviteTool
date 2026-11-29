@@ -30,6 +30,8 @@ src/core/addon.lua
 src/core/events.lua
 src/core/data.lua
 src/core/config.lua
+src/core/settings_manager.lua
+src/core/config_ui.lua
 src/core/member_selection.lua
 src/core/invite_system.lua
 src/core/import_manager.lua

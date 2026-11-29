@@ -26,9 +26,13 @@ local function ProcessCommand(msg, editBox)
 		print("|cFF00FF00/sdit help|r - Show this help")
 		
 	elseif cmd == "config" or cmd == "cfg" or cmd == "settings" then
-		-- Configuration (not yet implemented in Phase 8)
-		print("|cFFFFD700Configuration UI will be available in Phase 9|r")
-		addon.log.info("Configuration will be available in Phase 9")
+		-- Configuration (Phase 9)
+		if addon.ConfigUI and addon.ConfigUI.OpenConfig then
+			addon.ConfigUI:OpenConfig()
+		else
+			print("|cFFFFD700Configuration UI not yet loaded (Phase 9)|r")
+			addon.log.info("Configuration UI not available")
+		end
 		
 	elseif cmd == "show" or cmd == "toggle" or cmd == "open" then
 		-- Show/toggle main window

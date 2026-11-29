@@ -12,9 +12,10 @@
 | **6** | Checkboxes & Invite | ✅ Done | 1,467 | 44 | ✅ |
 | **7** | Import Dialog | ✅ Done | 1,309 | 15 | ✅ |
 | **8** | Minimap & Commands | ✅ Done | 172 | 15+ | ✅ |
-| **9-18** | Further Phases | ⏳ Planned | — | — | — |
+| **9** | Configuration UI | ✅ Done | 666 | 40+ | ✅ |
+| **10-18** | Further Phases | ⏳ Planned | — | — | — |
 
-**Project Total:** 8/18 phases (44%) | 10,547 LOC | 350+ tests | 100% pass rate
+**Project Total:** 9/18 phases (50%) | 11,213 LOC | 390+ tests | 100% pass rate
 
 ---
 
