@@ -120,6 +120,8 @@ jobs:
   github_release:
     runs-on: ubuntu-latest
     needs: [ prepare, build ]
+    permissions:
+      contents: write
     
     steps:
     - uses: actions/checkout@v3
@@ -197,50 +199,71 @@ jobs:
         # Store for next step
         echo "ZIP_FILE=$ZIP_FILE" >> $GITHUB_ENV
     
+    - name: Resolve Curseforge Game Version
+      run: |
+        # The upload API needs Curseforge's own game version IDs, not the TOC interface number.
+        # Override: set the repository variable CURSEFORGE_GAME_VERSION_IDS (comma separated IDs).
+        VERSIONS_JSON=$(curl -sf -H "X-Api-Token: $CURSEFORGE_TOKEN" "https://wow.curseforge.com/api/game/versions") \
+          || { echo "ERROR: could not fetch the Curseforge game versions (check CURSEFORGE_TOKEN)"; exit 1; }
+        
+        INTERFACE=$(grep -m1 '^## Interface:' SlowedDownInviteTool.toc | sed 's/[^0-9]//g')
+        NAME="$((INTERFACE / 10000)).$(((INTERFACE / 100) % 100)).$((INTERFACE % 100))"
+        
+        if [ -n "$GAME_VERSION_IDS" ]; then
+          echo "$GAME_VERSION_IDS" | grep -Eq '^[0-9]+(,[0-9]+)*$' \
+            || { echo "ERROR: CURSEFORGE_GAME_VERSION_IDS must be comma separated numbers"; exit 1; }
+          IDS="[$GAME_VERSION_IDS]"
+          echo "Using game version IDs from CURSEFORGE_GAME_VERSION_IDS: $IDS"
+        else
+          IDS=$(echo "$VERSIONS_JSON" | jq -c --arg name "$NAME" '[.[] | select(.name == $name) | .id]')
+          echo "Interface $INTERFACE -> game version name '$NAME' -> IDs $IDS"
+        fi
+        
+        if [ "$IDS" = "[]" ]; then
+          echo "ERROR: Curseforge has no game version named '$NAME' (TOC interface $INTERFACE)."
+          echo "Pick the right ID and store it in the repository variable CURSEFORGE_GAME_VERSION_IDS, then re-run this workflow."
+          echo "--- versions matching 'forever' ---"
+          echo "$VERSIONS_JSON" | jq -r '.[] | select(.name | test("forever"; "i")) | "\(.id)\t\(.name)"'
+          echo "--- 60 newest versions ---"
+          echo "$VERSIONS_JSON" | jq -r 'sort_by(.id) | .[-60:] | .[] | "\(.id)\t\(.name)"'
+          exit 1
+        fi
+        
+        echo "GAME_VERSION_IDS_JSON=$IDS" >> $GITHUB_ENV
+      env:
+        CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        GAME_VERSION_IDS: ${{ vars.CURSEFORGE_GAME_VERSION_IDS }}
+    
     - name: Deploy to Curseforge
       run: |
         VERSION=${{ needs.prepare.outputs.version }}
-        CHANGELOG=$(cat CHANGELOG.md 2>/dev/null || echo "Version $VERSION Release")
+        CHANGELOG=$(head -c 4000 CHANGELOG.md 2>/dev/null || echo "Release $VERSION")
         
-        echo "🚀 Uploading to Curseforge..."
-        echo "URL: https://wow.curseforge.com/api/projects/${{ env.CURSEFORGE_PROJECT_ID }}/upload-file"
+        METADATA=$(jq -nc \
+          --argjson ids "$GAME_VERSION_IDS_JSON" \
+          --arg name "SlowedDownInviteTool $VERSION" \
+          --arg changelog "$CHANGELOG" \
+          '{changelog: $changelog, changelogType: "markdown", displayName: $name, gameVersions: $ids, releaseType: "release"}')
         
-        # Upload file to Curseforge
+        echo "🚀 Uploading to Curseforge (project ${{ env.CURSEFORGE_PROJECT_ID }}, game versions $GAME_VERSION_IDS_JSON)..."
         response=$(curl -s -w "\n%{http_code}" \
-          -H "X-API-Token: ${{ secrets.CURSEFORGE_TOKEN }}" \
+          -H "X-Api-Token: $CURSEFORGE_TOKEN" \
+          --form-string "metadata=$METADATA" \
           -F "file=@${{ env.ZIP_FILE }}" \
-          -F "metadata={\"changelogType\":\"markdown\",\"changelog\":\"Release $VERSION\",\"displayName\":\"SlowedDownInviteTool $VERSION\",\"gameVersions\":[16001],\"releaseType\":\"release\"}" \
           "https://wow.curseforge.com/api/projects/${{ env.CURSEFORGE_PROJECT_ID }}/upload-file")
         
-        # Extract HTTP status code (last line)
         http_code=$(echo "$response" | tail -n 1)
         response_body=$(echo "$response" | head -n -1)
-        
         echo "HTTP Status: $http_code"
         echo "Response: $response_body"
         
-        if [ "$http_code" -eq 200 ]; then
-          echo "✅ Curseforge upload successful!"
-          file_id=$(echo "$response_body" | grep -o '"id":[0-9]*' | head -1 | cut -d':' -f2)
-          echo "File ID: $file_id"
+        file_id=$(echo "$response_body" | jq -r '.id // empty' 2>/dev/null)
+        if [ "$http_code" -eq 200 ] && [ -n "$file_id" ]; then
+          echo "✅ Curseforge upload successful, file ID: $file_id"
         else
           echo "❌ Curseforge upload failed (HTTP $http_code)"
-          echo "Response: $response_body"
           exit 1
         fi
-      env:
-        CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-    
-    - name: Verify Curseforge Deployment
-      run: |
-        echo "Verifying Curseforge deployment..."
-        
-        # Get latest file info
-        response=$(curl -s \
-          -H "X-API-Token: ${{ secrets.CURSEFORGE_TOKEN }}" \
-          "https://wow.curseforge.com/api/projects/${{ env.CURSEFORGE_PROJECT_ID }}/files")
-        
-        echo "✅ Curseforge deployment verified"
       env:
         CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
 
