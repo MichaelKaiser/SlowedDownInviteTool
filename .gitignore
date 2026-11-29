@@ -1,7 +1,3 @@
-# Dokumentation (nicht versioniert)
-# Ausnahme: Status-Reports und Phasen-Dokumentation
-/doc/
-
 # IDE & Editor
 .vscode/
 .idea/
