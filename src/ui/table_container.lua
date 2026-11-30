@@ -311,6 +311,34 @@ function TableContainer:ShowRestoredSelections()
     end
 end
 
+function TableContainer:RefreshMemberStatuses()
+    local memberSelection = self.memberSelection
+    if not memberSelection then
+        return
+    end
+
+    local groupAPI = memberSelection.groupAPI
+    if groupAPI then
+        groupAPI:RefreshGroupStatus()
+    end
+
+    for _, category in pairs(self.categories) do
+        for _, categoryRow in pairs(category) do
+            for _, charRow in ipairs(categoryRow.children) do
+                local memberData = charRow:GetMemberData()
+                local characterName = memberSelection:ResolveFinalCharacterName(memberData)
+                local isInGroup = groupAPI and characterName
+                    and groupAPI:IsCharacterInGroup(characterName) or false
+
+                if charRow:IsInGroup() ~= isInGroup then
+                    charRow:SetInGroup(isInGroup)
+                end
+                charRow:UpdateZone(charRow:GetZoneInfo())
+            end
+        end
+    end
+end
+
 function TableContainer:Clear()
     -- Alias for ClearMembers()
     return self:ClearMembers()

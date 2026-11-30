@@ -18,12 +18,14 @@ local function ShortName(name)
     return name and (name:match("^([^%-]+)") or name)
 end
 
-local function GetNumOtherPartyMembers()
-    if GetNumSubgroupMembers then
-        return GetNumSubgroupMembers()
-    end
-    return math.max((GetNumGroupMembers and GetNumGroupMembers() or 0) - 1, 0)
+-- Character names may contain spaces (WoW Forever); only case and surrounding blanks are ignored
+local function NormalizeName(name)
+    name = ShortName(name)
+    return name and name:match("^%s*(.-)%s*$"):lower()
 end
+
+local MAX_PARTY_UNITS = 4
+local MAX_RAID_UNITS = 40
 
 local function GetRole(unit)
     if UnitGroupRolesAssigned then
@@ -62,6 +64,7 @@ function PartyGroupAPI:new()
     
     -- Tracking invited/in-group members
     self.groupMembers = {}  -- Set of character names currently in group
+    self.groupIndex = {}  -- normalized name → member, for tolerant lookups
     self.invitedMembers = {}  -- name → time of invite (expires after INVITE_TIMEOUT)
     
     -- Callbacks
@@ -119,18 +122,33 @@ function PartyGroupAPI:_ScanGroupMembers()
             }
         end
         
-        for i = 1, GetNumOtherPartyMembers() do
+        -- party1..4 are probed directly; the member count API is not reliable on every client
+        for i = 1, MAX_PARTY_UNITS do
             local unit = "party" .. i
             local name = ShortName(UnitName(unit))
             if name then
                 self.groupMembers[name] = {
                     name = name,
                     role = GetRole(unit),
-                    zone = GetZoneText(),
                     inGroup = true
                 }
             end
         end
+    end
+    
+    -- A raid roster that came back empty (e.g. while it is still loading) falls back to the unit tokens
+    if self.isRaid and next(self.groupMembers) == nil then
+        for i = 1, MAX_RAID_UNITS do
+            local name = ShortName(UnitName("raid" .. i))
+            if name then
+                self.groupMembers[name] = { name = name, inGroup = true }
+            end
+        end
+    end
+    
+    self.groupIndex = {}
+    for name, member in pairs(self.groupMembers) do
+        self.groupIndex[NormalizeName(name)] = member
     end
     
     -- Members that joined are no longer pending
@@ -186,11 +204,7 @@ end
 -- ============================================================================
 
 function PartyGroupAPI:IsCharacterInGroup(characterName)
-    if not characterName then
-        return false
-    end
-    
-    return self.groupMembers[characterName] ~= nil
+    return self:GetCharacterInGroup(characterName) ~= nil
 end
 
 function PartyGroupAPI:GetCharacterInGroup(characterName)
@@ -198,7 +212,18 @@ function PartyGroupAPI:GetCharacterInGroup(characterName)
         return nil
     end
     
-    return self.groupMembers[characterName]
+    local member = self.groupMembers[characterName] or self.groupIndex[NormalizeName(characterName)]
+    if member then
+        return member
+    end
+    
+    -- The client itself knows who is grouped, even when the scan above missed someone
+    local shortName = ShortName(characterName)
+    if (UnitInParty and UnitInParty(shortName)) or (UnitInRaid and UnitInRaid(shortName)) then
+        return { name = shortName, inGroup = true }
+    end
+    
+    return nil
 end
 
 function PartyGroupAPI:IsCharacterInvited(characterName)

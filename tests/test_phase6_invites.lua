@@ -163,6 +163,16 @@ TestRunner:Describe("PartyGroupAPI", function(it, suite)
         AssertEqual(#api:GetGroupMembers(), 3)
     end)
 
+    it("recognizes two-part character names regardless of case", function()
+        helpers.setGroup({ "Al Tsahir" }, false)
+        local api = addon.PartyGroupAPI:new()
+
+        AssertTrue(api:IsCharacterInGroup("Al Tsahir"))
+        AssertTrue(api:IsCharacterInGroup("al tsahir"))
+        AssertFalse(api:IsCharacterInGroup("Al"))
+        AssertFalse(api:IsCharacterInGroup("Tsahir"))
+    end)
+
     it("detects raid members and strips realm names", function()
         helpers.setGroup({ "Alice", "Bob" }, true)
         local api = addon.PartyGroupAPI:new()

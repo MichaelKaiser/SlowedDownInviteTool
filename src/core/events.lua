@@ -78,6 +78,9 @@ local function CreateWoWEventFrame()
     SafeRegister("RAID_ROSTER_UPDATE")
     SafeRegister("GUILD_ROSTER_UPDATE")
     SafeRegister("PLAYER_ENTERING_WORLD")
+    SafeRegister("ZONE_CHANGED")
+    SafeRegister("ZONE_CHANGED_INDOORS")
+    SafeRegister("ZONE_CHANGED_NEW_AREA")
     
     frame:SetScript("OnEvent", function(self, event, ...)
         addon.log.debug("WoW Event: %s", event)
@@ -86,7 +89,10 @@ local function CreateWoWEventFrame()
             EventManager:FireEvent("GROUP_CHANGED", ...)
         elseif event == "GUILD_ROSTER_UPDATE" then
             EventManager:FireEvent("GUILD_ROSTER_CHANGED", ...)
-        elseif event == "PLAYER_ENTERING_WORLD" then
+        elseif event == "PLAYER_ENTERING_WORLD"
+            or event == "ZONE_CHANGED"
+            or event == "ZONE_CHANGED_INDOORS"
+            or event == "ZONE_CHANGED_NEW_AREA" then
             EventManager:FireEvent("PLAYER_ZONE_CHANGED", ...)
         end
     end)

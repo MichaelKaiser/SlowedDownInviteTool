@@ -6,6 +6,20 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [1.0.4] - 2026-11-30 🐛 BUGFIX RELEASE
+
+### Fixed
+- Tabelle: Charaktere, die in der Gruppe/im Raid sind, zeigen einen grünen, nicht anklickbaren Haken statt der Checkbox; beim Verlassen erscheint die Checkbox wieder (Aktualisierung über Events und im Sekundentakt)
+- Gruppenerkennung: Namen mit Leerzeichen (WoW Forever) und abweichender Groß-/Kleinschreibung werden erkannt; Party-Mitglieder werden direkt über `party1`–`party4` ermittelt
+- Zone wird auch bei Mitgliedern mit bekanntem Charakternamen angezeigt, linksbündig in der Spalte der Dropdown-Boxen; ohne bekannte Zone bleibt das Feld leer (der Platzhalter „Online“ entfällt)
+- Party-Modus: Mitgliedern wurde die Zone des eigenen Spielers zugeschrieben
+- Dropdown-Box: Name und Level werden in der Klassenfarbe dargestellt, der Klassenname entfällt
+
+### Changed
+- Dropdown-Box: Einträge sind alphabetisch (ohne Beachtung der Groß-/Kleinschreibung) statt nach Level sortiert
+
+---
+
 ## [1.0.3] - 2026-11-29 🐛 BUGFIX RELEASE
 
 ### Fixed

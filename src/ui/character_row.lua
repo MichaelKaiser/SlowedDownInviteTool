@@ -114,23 +114,26 @@ function CharacterRow:CreateContent()
         self.classText:SetTextColor(0.7, 0.7, 0.75, 1.0)
     end
     
-    -- Checkbox (right side); the zone text is anchored to it
+    -- Checkbox (right side)
     self:CreateCheckBox()
     
-    -- Zone/Info (right of the dropdown column)
+    -- Zone: left aligned in the column that holds the dropdowns. Rows with a dropdown show the zone
+    -- of the picked character to the right of it, because the column itself is taken.
+    local hasDropdown = not self:HasCharacterName() and self.memberSelection and addon.Dropdown
+    local zoneX = startX + NAME_WIDTH + 8 + CLASS_WIDTH + 8
+    if hasDropdown then
+        zoneX = zoneX + DROPDOWN_WIDTH + 8
+    end
     self.zoneText = self.frame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-    self.zoneText:SetPoint("RIGHT", self.checkBox.frame, "LEFT", -8, 0)
-    self.zoneText:SetWidth(ZONE_WIDTH)
-    self.zoneText:SetJustifyH("RIGHT")
+    self.zoneText:SetPoint("LEFT", self.frame, "LEFT", zoneX, 0)
+    self.zoneText:SetWidth(hasDropdown and ZONE_WIDTH or DROPDOWN_WIDTH)
+    self.zoneText:SetJustifyH("LEFT")
     self.zoneText:SetWordWrap(false)
-    
-    -- Default to online status
-    local zoneInfo = self:GetZoneInfo()
-    self.zoneText:SetText(zoneInfo)
+    self.zoneText:SetText(self:GetZoneInfo())
     addon.Styles.ApplyTextStyle(self.zoneText, "secondary")
     
     -- Members without a character name pick one from the online guild members
-    if not self:HasCharacterName() and self.memberSelection and addon.Dropdown then
+    if hasDropdown then
         self:CreateDropdown()
     end
 end
@@ -170,10 +173,11 @@ function CharacterRow:GetDisplayName()
     end
 end
 
+-- Empty while the zone is unknown; no zone is better than a made-up status
 function CharacterRow:GetZoneInfo()
-    -- Will be updated with actual zone info later
-    -- For now, placeholder
-    return "Online"
+    local zone = self.memberSelection and self.memberSelection.ResolveCharacterZone
+        and self.memberSelection:ResolveCharacterZone(self.memberData)
+    return zone or ""
 end
 
 -- ============================================================================
@@ -291,7 +295,7 @@ end
 
 function CharacterRow:UpdateZone(zoneName)
     if self.zoneText then
-        self.zoneText:SetText(zoneName or "Unknown")
+        self.zoneText:SetText(zoneName or "")
     end
 end
 
