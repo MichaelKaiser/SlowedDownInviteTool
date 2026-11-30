@@ -10,6 +10,9 @@ local addonName, addon = ...
 local MainWindow = {}
 MainWindow.__index = MainWindow
 
+-- Seconds between two checks of who is grouped and where the listed characters are
+local STATUS_POLL_INTERVAL = 1.0
+
 -- Offsets from UIParent's TOPLEFT (y grows downward), matching SetPosition().
 local function GetFrameOffsets(frame)
     return frame:GetLeft(), UIParent:GetHeight() - frame:GetTop()
@@ -189,8 +192,51 @@ function MainWindow:GetTableContainer()
         container:InitializeDefaultCategories()
         container:RefreshLayout()
         self.tableContainer = container
+        self:RegisterTableEventListeners()
+        container:RefreshMemberStatuses()
     end
     return self.tableContainer
+end
+
+function MainWindow:RegisterTableEventListeners()
+    if self.tableEventsRegistered or not addon.events then
+        return
+    end
+
+    addon.events:RegisterEvent("GROUP_CHANGED", function()
+        if self.tableContainer then
+            self.tableContainer:RefreshMemberStatuses()
+        end
+    end)
+
+    local function refreshGuildStatuses()
+        if self.memberSelection then
+            self.memberSelection.guildAPI:UpdateOnlineStatus(true)
+        end
+        if self.tableContainer then
+            self.tableContainer:RefreshMemberStatuses()
+        end
+    end
+
+    addon.events:RegisterEvent("GUILD_ROSTER_CHANGED", refreshGuildStatuses)
+    addon.events:RegisterEvent("PLAYER_ZONE_CHANGED", refreshGuildStatuses)
+
+    -- Not every client fires the roster events reliably, so the visible window also polls
+    local elapsed = 0
+    self.frame:SetScript("OnUpdate", function(_, delta)
+        elapsed = elapsed + (delta or 0)
+        if elapsed < STATUS_POLL_INTERVAL then
+            return
+        end
+        elapsed = 0
+        if self.tableContainer then
+            local ok, err = pcall(self.tableContainer.RefreshMemberStatuses, self.tableContainer)
+            if not ok then
+                addon.log.error("Member status refresh failed: %s", tostring(err))
+            end
+        end
+    end)
+    self.tableEventsRegistered = true
 end
 
 function MainWindow:GetMemberSelection()
@@ -236,6 +282,7 @@ function MainWindow:RestoreImportedData()
         tableContainer:ShowRestoredSelections()
     end
     
+    tableContainer:RefreshMemberStatuses()
     self:UpdateInviteButton()
     
     return true
@@ -269,6 +316,7 @@ function MainWindow:GetImportManager()
         manager:SetImportDialog(dialog)
         manager.onImportComplete = function()
             self:GetTableContainer():RefreshLayout()
+            self.tableContainer:RefreshMemberStatuses()
             self:UpdateInviteButton()
         end
         

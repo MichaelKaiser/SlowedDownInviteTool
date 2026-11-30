@@ -151,11 +151,15 @@ function MemberSelectionManager:GenerateDropdownOptions(memberData, excludeAlrea
         end
         
         if not shouldSkip then
-            -- Build display text with level and class
-            local displayText = string.format("%s (%d %s)", 
-                member.name, 
-                member.level or 0, 
-                member.className or member.class or "")
+            local displayText = string.format("%s (%d)", member.name, member.level or 0)
+            local classColor = RAID_CLASS_COLORS and RAID_CLASS_COLORS[member.class]
+            if classColor and classColor.r and classColor.g and classColor.b then
+                displayText = string.format("|cff%02x%02x%02x%s|r",
+                    math.floor(classColor.r * 255 + 0.5),
+                    math.floor(classColor.g * 255 + 0.5),
+                    math.floor(classColor.b * 255 + 0.5),
+                    displayText)
+            end
             
             table.insert(options, {
                 name = member.name,
@@ -167,10 +171,11 @@ function MemberSelectionManager:GenerateDropdownOptions(memberData, excludeAlrea
         end
     end
     
-    -- Sort by level descending, then by name
+    -- Alphabetical, ignoring case
     table.sort(options, function(a, b)
-        if a.level ~= b.level then
-            return a.level > b.level
+        local nameA, nameB = a.name:lower(), b.name:lower()
+        if nameA ~= nameB then
+            return nameA < nameB
         end
         return a.name < b.name
     end)
@@ -316,20 +321,30 @@ function MemberSelectionManager:ResolveCharacterZone(memberData)
     -- Priority: selected character → char name → online member
     
     local selectedChar = self:GetMemberSelection(memberData)
-    if selectedChar then
-        return self.guildAPI:GetCharacterZone(selectedChar)
+    local characterName = selectedChar
+    if not characterName and memberData.char and memberData.char ~= "" then
+        characterName = memberData.char
+    elseif not characterName and memberData.discord and memberData.discord.name then
+        characterName = memberData.discord.name
+    end
+
+    if not characterName then
+        return nil
     end
     
-    local charName = memberData.char
-    if charName and charName ~= "" then
-        return self.guildAPI:GetCharacterZone(charName)
+    self.guildAPI:UpdateOnlineStatus()
+    local shortName = characterName:match("^([^%-]+)") or characterName
+    local status = self.guildAPI.onlineStatus[shortName]
+    local zone = status and status.isOnline and status.zone or nil
+    if zone and zone ~= "" and zone ~= "Unknown" then
+        return zone
     end
-    
-    -- Try Discord name
-    if memberData.discord and memberData.discord.name then
-        return self.guildAPI:GetCharacterZone(memberData.discord.name)
+
+    local groupMember = self.groupAPI and self.groupAPI:GetCharacterInGroup(shortName)
+    if groupMember and groupMember.zone and groupMember.zone ~= "" then
+        return groupMember.zone
     end
-    
+
     return nil
 end
 

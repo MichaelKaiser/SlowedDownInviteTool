@@ -418,13 +418,19 @@ TestRunner:Describe("MemberSelectionManager", function(it, suite)
         AssertEqual(manager:GetMemberSelection(member2), "SharedChar")
     end)
 
-    it("offers online guild members as options, sorted by level", function()
+    it("offers online guild members as options, sorted alphabetically", function()
+        helpers.setGuildRoster({
+            { name = "zed", level = 60, classFile = "MAGE", online = true },
+            { name = "Bob", level = 20, classFile = "MAGE", online = true },
+            { name = "Al Tsahir", level = 40, classFile = "WARLOCK", online = true },
+            { name = "Carol", level = 60, classFile = "MAGE", online = false },
+        })
         local manager = addon.MemberSelectionManager:new()
         local options = manager:GenerateDropdownOptions({ char = nil, discord = { name = "Disc" } })
 
-        AssertEqual(OptionNames(options), "Alice,Bob,Dave")
-        AssertEqual(options[1].displayName, "Alice (60 Warrior)")
-        AssertEqual(options[3].level, 42)
+        AssertEqual(OptionNames(options), "Al Tsahir,Bob,zed")
+        AssertEqual(options[1].displayName, "Al Tsahir (40)")
+        AssertEqual(options[1].level, 40)
     end)
 
     it("leaves out guild members who are already in the group", function()
@@ -464,6 +470,19 @@ TestRunner:Describe("MemberSelectionManager", function(it, suite)
         AssertEqual(manager.dropdownComponents[memberData], dropdown)
         AssertEqual(#dropdown:GetOptions(), 3)
         AssertFalse(manager:RegisterDropdown(nil, dropdown))
+    end)
+
+    it("shows online character names and levels in their class color", function()
+        local previousColors = _G.RAID_CLASS_COLORS
+        _G.RAID_CLASS_COLORS = {
+            WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
+        }
+        local manager = addon.MemberSelectionManager:new()
+        local options = manager:GenerateDropdownOptions({ discord = { name = "Disc" } })
+        _G.RAID_CLASS_COLORS = previousColors
+
+        AssertEqual(options[1].displayName, "|cffc79c6eAlice (60)|r")
+        AssertFalse(options[1].displayName:find("Warrior", 1, true) ~= nil)
     end)
 
     it("stores the selection made in a dropdown and clears it on the empty choice", function()
@@ -544,6 +563,8 @@ TestRunner:Describe("MemberSelectionManager", function(it, suite)
 
     it("resolves zone and level from the selected character", function()
         local manager = addon.MemberSelectionManager:new()
+        AssertEqual(manager:ResolveCharacterZone({ char = "Alice" }), "Orgrimmar")
+
         local memberData = { char = "Unknown", discord = { name = "Disc" } }
         manager.guildAPI:UpdateOnlineStatus(true)
         manager:SetMemberSelection(memberData, "Dave")

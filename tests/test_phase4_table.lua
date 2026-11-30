@@ -161,6 +161,61 @@ TestRunner:Describe("Phase 4 - Character Row", function(it)
         AssertEqual(charRow.checkBox:GetState(), addon.Checkbox.STATE_CHECKED)
     end)
 
+    it("should show group membership changes on the row checkbox", function()
+        local tableContainer = addon.TableContainer:new(NewParent())
+        tableContainer.contentFrame = tableContainer.parent
+        tableContainer:InitializeDefaultCategories()
+        tableContainer.memberSelection = {
+            groupAPI = {
+                isInGroup = false,
+                RefreshGroupStatus = function(self) end,
+                IsCharacterInGroup = function(self, name)
+                    return self.isInGroup and name == "Test"
+                end,
+            },
+            ResolveFinalCharacterName = function(self, memberData) return memberData.char end,
+            ResolveCharacterZone = function(self) return "Orgrimmar" end,
+        }
+        tableContainer:AddMember(NewMember("Test", "Tank", "active"))
+
+        local row = tableContainer.categories["Angemeldet"].Tank.children[1]
+        row:CreateFrame(0)
+        row:CreateContent()
+
+        tableContainer.memberSelection.groupAPI.isInGroup = true
+        tableContainer:RefreshMemberStatuses()
+        AssertEqual(row.checkBox:GetState(), addon.Checkbox.STATE_CHECKED_NOCLICK)
+
+        tableContainer.memberSelection.groupAPI.isInGroup = false
+        tableContainer:RefreshMemberStatuses()
+        AssertEqual(row.checkBox:GetState(), addon.Checkbox.STATE_CHECKED)
+    end)
+
+    it("should display the resolved zone for a known character left aligned in the dropdown column", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow.memberSelection = {
+            ResolveCharacterZone = function(self, memberData)
+                AssertEqual(memberData.char, "Test")
+                return "Orgrimmar"
+            end,
+        }
+        charRow:CreateFrame(0)
+        charRow:CreateContent()
+
+        AssertEqual(charRow.zoneText:GetText(), "Orgrimmar")
+        AssertEqual(charRow.zoneText.points[1][1], "LEFT")
+        AssertEqual(charRow.zoneText.points[1][4], 24 + 130 + 8 + 80 + 8)
+    end)
+
+    it("should show no zone text while the zone is unknown", function()
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow.memberSelection = { ResolveCharacterZone = function() return nil end }
+        charRow:CreateFrame(0)
+        charRow:CreateContent()
+
+        AssertEqual(charRow.zoneText:GetText(), "")
+    end)
+
     it("should follow clicks on the checkbox", function()
         local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
         charRow:CreateFrame(0)
