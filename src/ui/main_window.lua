@@ -26,6 +26,8 @@ function MainWindow:new(name)
     self.contentFrame = nil
     self.minimizeButton = nil
     self.closeButton = nil
+    self.settingsButton = nil
+    self.guildMeetingButton = nil
     self.isDragging = false
     self.dragOffsetX = 0
     self.dragOffsetY = 0
@@ -139,6 +141,22 @@ function MainWindow:CreateControlButtons()
     self.minimizeButton:SetScript("OnClick", function()
         self:ToggleMinimize()
     end)
+
+    self.settingsButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_SettingsButton",
+        self.buttonSize, self.buttonSize, "")
+    self.settingsButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -60, buttonY)
+    local settingsIcon = self.settingsButton:CreateTexture(nil, "OVERLAY")
+    settingsIcon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+    settingsIcon:SetSize(18, 18)
+    settingsIcon:SetPoint("CENTER", self.settingsButton, "CENTER", 0, 0)
+    self.settingsButton:SetScript("OnClick", function()
+        self:OpenSettings()
+    end)
+
+    local guildAPI = addon.GuildMemberAPI and addon.GuildMemberAPI:new()
+    if not guildAPI or not guildAPI:IsPlayerGuildOfficer() then
+        self.settingsButton:Hide()
+    end
     
     addon.log.debug("Control buttons created for window: %s", self.name)
 end
@@ -150,6 +168,7 @@ end
 function MainWindow:CreateFooter()
     local Styles = addon.Styles
     local padding = 8
+    local guildAPI = addon.GuildMemberAPI and addon.GuildMemberAPI:new()
     
     self.footerFrame = CreateFrame("Frame", self.name .. "_Footer", self.frame, "BackdropTemplate")
     self.footerFrame:SetSize(self.width - (self.borderWidth * 2), self.footerHeight)
@@ -172,6 +191,17 @@ function MainWindow:CreateFooter()
     self.inviteButton:SetScript("OnClick", function()
         self:OnInviteClick()
     end)
+
+    self.guildMeetingButton = Styles.CreateFlatButton(self.footerFrame, self.name .. "_GuildMeetingButton",
+        140, self.footerButtonHeight, addon.L("BUTTON_GUILD_MEETING"))
+    self.guildMeetingButton:SetPoint("CENTER", self.footerFrame, "CENTER", 0, 0)
+    self.guildMeetingButton:SetScript("OnClick", function()
+        self:OnGuildMeetingClick()
+    end)
+
+    if not guildAPI or not guildAPI:IsPlayerGuildMaster() then
+        self.guildMeetingButton:Hide()
+    end
     
     addon.log.debug("Footer created for window: %s", self.name)
     
@@ -344,7 +374,7 @@ function MainWindow:OnInviteClick()
         print("|cFFFFFF00" .. L.INFO_IMPORT_HINT .. "|r")
         return false
     end
-    
+
     local inviteSystem = self:GetInviteSystem()
     local queued, queuedCount = inviteSystem:QueueCheckedMembers(tableContainer)
     if not queued then
@@ -371,6 +401,54 @@ function MainWindow:OnInviteClick()
         end
     end
     
+    return true
+end
+
+function MainWindow:OpenSettings()
+    if not self.settingsWindow then
+        self.settingsWindow = addon.SettingsWindow:new(self)
+    end
+    self.settingsWindow:Show()
+end
+
+function MainWindow:OnGuildMeetingClick()
+    local memberSelection = self:GetMemberSelection()
+    local guildAPI = memberSelection.guildAPI
+    if not guildAPI:IsPlayerGuildMaster() then
+        addon.log.warn("Guild meeting list is only available to the guild master")
+        return false
+    end
+
+    if not IsInGuild() then
+        print("|cFFFFFF00" .. addon.L("ERROR_GUILD_NOT_FOUND") .. "|r")
+        return false
+    end
+
+    local members = guildAPI:GetGuildMembers(true)
+    if #members == 0 then
+        print("|cFFFFFF00" .. addon.L("GUILD_MEETING_EMPTY") .. "|r")
+        return false
+    end
+
+    local tableContainer = self:GetTableContainer()
+    tableContainer:ClearMembers()
+    memberSelection:ClearAllSelections()
+
+    for _, member in ipairs(members) do
+        tableContainer:AddMember({
+            char = member.name,
+            discord = { name = member.name, id = "" },
+            class = member.class,
+            classFile = member.classFileName,
+            role = "DD",
+            status = "active",
+            isOnline = member.isOnline,
+        })
+    end
+
+    tableContainer:RefreshLayout()
+    tableContainer:RefreshMemberStatuses()
+    self:UpdateInviteButton()
     return true
 end
 

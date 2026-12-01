@@ -160,6 +160,11 @@ Wenn ein Spieler keinen WoW-Charakter hat (`char: null`):
 - Bei 20 Spielern: ~2 Sekunden
 - Keine Performance-Auswirkung
 
+### Gildenversammlung und Versionsübersicht
+
+- **Gildenversammlung**: Der Gildenmeister kann im Hauptfenster den gesamten Gilden-Roster laden. Online-Charaktere sind vorausgewählt; Offline-Charaktere bleiben sichtbar und können bei Bedarf manuell ausgewählt werden.
+- **Zahnrad / Versionen**: Offiziere und Gildenmeister öffnen über das Zahnrad die Einstellungen. Der Reiter **Versionen** fragt per Gilden-Addon-Channel die installierten Addon-Versionen der aktuell erreichbaren Gildenmitglieder ab.
+
 ### Konfiguration
 
 #### Öffnen
@@ -430,6 +435,11 @@ If a player has no WoW character (`char: null`):
 - Per invitation ~100ms wait time
 - For 20 players: ~2 seconds
 - No performance impact
+
+### Guild Meeting and Version List
+
+- **Guild Meeting**: The guild master can load the complete guild roster from the main window. Online characters are selected by default; offline characters remain visible and can be selected manually.
+- **Gear / Versions**: Officers and the guild master can open Settings with the gear button. The **Versions** tab queries addon versions from currently reachable guild members over the guild addon channel.
 
 ### Configuration
 

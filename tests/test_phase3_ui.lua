@@ -327,8 +327,10 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         
         AssertEqual(window.closeButton.label.text, addon.L("BUTTON_CLOSE"))
         AssertEqual(window.minimizeButton.label.text, addon.L("BUTTON_MINIMIZE"))
+        AssertNotNil(window.settingsButton)
         AssertEqual(window.importButton.label.text, addon.L("BUTTON_IMPORT"))
         AssertEqual(window.inviteButton.label.text, addon.L("BUTTON_INVITE"))
+        AssertEqual(window.guildMeetingButton.label.text, addon.L("BUTTON_GUILD_MEETING"))
         
         local importClicks, inviteClicks = 0, 0
         window.OnImportClick = function() importClicks = importClicks + 1 end
@@ -337,6 +339,115 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         window.inviteButton.scripts.OnClick()
         AssertEqual(importClicks, 1)
         AssertEqual(inviteClicks, 1)
+    end)
+
+    it("populates guild meeting rows from the complete guild roster", function()
+        local MainWindow = require("src.ui.main_window")
+        local members = {
+            { name = "Online", class = "Mage", isOnline = true },
+            { name = "Offline", class = "Warrior", isOnline = false },
+        }
+        local added = {}
+        local window = MainWindow:new("TestGuildMeeting")
+        window.memberSelection = {
+            guildAPI = {
+                IsPlayerGuildMaster = function() return true end,
+                GetGuildMembers = function() return members end,
+            },
+            ClearAllSelections = function() end,
+        }
+        window.tableContainer = {
+            ClearMembers = function() added = {} end,
+            AddMember = function(_, member) added[#added + 1] = member end,
+            RefreshLayout = function() end,
+            RefreshMemberStatuses = function() end,
+        }
+        window.UpdateInviteButton = function() end
+        local previousIsInGuild = _G.IsInGuild
+        _G.IsInGuild = function() return true end
+
+        local populated = window:OnGuildMeetingClick()
+        _G.IsInGuild = previousIsInGuild
+        AssertTrue(populated)
+        AssertEqual(#added, 2)
+        AssertEqual(added[1].char, "Online")
+        AssertFalse(added[2].isOnline)
+    end)
+
+    it("keeps guild roster offline characters visible but unselected", function()
+        local CharacterRow = require("src.ui.character_row")
+
+        AssertFalse(CharacterRow:new(nil, { char = "Offline", isOnline = false }):IsChecked())
+        AssertTrue(CharacterRow:new(nil, { char = "Online" }):IsChecked())
+    end)
+
+    it("discovers addon versions through guild requests and guild replies", function()
+        local sentMessages = {}
+        local previousVersion = addon.VERSION
+        local previousIsInGuild = _G.IsInGuild
+        local previousChatInfo = _G.C_ChatInfo
+        local previousRegisteredPrefix = _G.registeredAddonPrefix
+        addon.VERSION = "1.0.4"
+        _G.IsInGuild = function() return true end
+        _G.C_ChatInfo = {
+            RegisterAddonMessagePrefix = function(prefix)
+                _G.registeredAddonPrefix = prefix
+                return true
+            end,
+            SendAddonMessage = function(prefix, message, channel, target)
+                sentMessages[#sentMessages + 1] = {
+                    prefix = prefix, message = message, channel = channel, target = target,
+                }
+                return true
+            end,
+        }
+
+        local communication = require("src.core.version_communication")
+        communication.versions = {}
+        AssertTrue(communication:RequestVersions())
+        AssertEqual(_G.registeredAddonPrefix, "SDIT")
+        AssertEqual(sentMessages[1].channel, "GUILD")
+        AssertEqual(sentMessages[1].message, "VERSION_REQUEST")
+
+        AssertTrue(communication:HandleMessage("SDIT", "VERSION_REQUEST", "GUILD", "Baturios Flitzeflink"))
+        AssertEqual(sentMessages[2].message, "VERSION:1.0.4")
+        AssertEqual(sentMessages[2].channel, "GUILD")
+
+        -- The own answer is received like everybody else's: the player is listed once with the full name
+        AssertTrue(communication:HandleMessage("SDIT", "VERSION:1.0.4", "GUILD", "Baturios Flitzeflink-Realm"))
+        AssertTrue(communication:HandleMessage("SDIT", "VERSION:0.2.0", "GUILD", "Other Member"))
+        local versions = communication:GetVersions()
+        AssertEqual(#versions, 2)
+        AssertEqual(versions[1].name, "Baturios Flitzeflink")
+        AssertEqual(versions[1].version, "1.0.4")
+        AssertFalse(communication:HandleMessage("SDIT", "VERSION:0.2.0", "WHISPER", "Other"))
+        AssertFalse(communication:HandleMessage("SDIT", "VERSION:invalid!", "GUILD", "Other"))
+
+        addon.VERSION = previousVersion
+        _G.IsInGuild = previousIsInGuild
+        _G.C_ChatInfo = previousChatInfo
+        _G.registeredAddonPrefix = previousRegisteredPrefix
+    end)
+
+    it("opens settings and renders responding guild member versions as a table", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local communication = require("src.core.version_communication")
+        local previousIsInGuild = _G.IsInGuild
+        _G.IsInGuild = function() return true end
+        local window = SettingsWindow:new({})
+
+        window:Show()
+        AssertTrue(window.frame:IsShown())
+        AssertEqual(window.versionTabButton.label.text, addon.L("SETTINGS_TAB_VERSIONS"))
+
+        communication:HandleMessage("SDIT", "VERSION:0.2.0", "GUILD", "Member Name-Realm")
+        communication:HandleMessage("SDIT", "VERSION:1.0.4", "GUILD", "Another Name")
+        AssertEqual(window.versionRows[1].name.text, "Another Name")
+        AssertEqual(window.versionRows[1].version.text, "1.0.4")
+        AssertEqual(window.versionRows[2].name.text, "Member Name")
+        AssertEqual(window.versionRows[2].version.text, "0.2.0")
+        window:Hide()
+        _G.IsInGuild = previousIsInGuild
     end)
     
     it("should highlight the invite button only while members are selected", function()

@@ -5,6 +5,7 @@ local testFramework = require("tests.test_framework")
 local TestRunner = testFramework.TestRunner
 local Assert = testFramework.Assert
 local AssertEqual = testFramework.AssertEqual
+local AssertNotEqual = testFramework.AssertNotEqual
 local AssertNotNil = testFramework.AssertNotNil
 local AssertNil = testFramework.AssertNil
 local AssertTrue = testFramework.AssertTrue
@@ -224,6 +225,36 @@ TestRunner:Describe("Phase 4 - Character Row", function(it)
         charRow.checkBox.frame.scripts.OnClick(charRow.checkBox.frame, "LeftButton", false)
 
         AssertFalse(charRow:IsChecked())
+    end)
+
+    it("should show character name and class in the class color", function()
+        local previousColors = _G.RAID_CLASS_COLORS
+        _G.RAID_CLASS_COLORS = {
+            WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
+            HUNTER = { r = 0.67, g = 0.83, b = 0.45 },
+        }
+
+        local charRow = addon.CharacterRow:new(NewParent(), NewMember("Test", "Tank", "active"))
+        charRow:CreateFrame(0)
+        charRow:CreateContent()
+        AssertEqual(charRow.nameText.color[1], 0.78)
+        AssertEqual(charRow.classText.color[3], 0.43)
+
+        -- German guild roster names and class tokens resolve to the same colors
+        charRow:UpdateData({ char = "Test", class = "Jägerin", role = "DD", status = "active" })
+        AssertEqual(charRow.nameText.color[2], 0.83)
+        charRow:UpdateData({ char = "Test", class = "Whatever", classFile = "HUNTER", role = "DD", status = "active" })
+        AssertEqual(charRow.classText.color[1], 0.67)
+
+        -- Without a character name only the class is colored; unknown classes stay neutral
+        charRow:UpdateData({ discord = { name = "OnlyDiscord" }, class = "Warrior", role = "DD", status = "active" })
+        AssertEqual(charRow.classText.color[1], 0.78)
+        AssertNotEqual(charRow.nameText.color[1], 0.78)
+        charRow:UpdateData({ char = "Test", class = "Unknown", role = "DD", status = "active" })
+        AssertNotEqual(charRow.classText.color[1], 0.78)
+        AssertNotEqual(charRow.nameText.color[1], 0.78)
+
+        _G.RAID_CLASS_COLORS = previousColors
     end)
 end)
 

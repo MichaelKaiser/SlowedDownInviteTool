@@ -34,6 +34,7 @@ src/core/settings_manager.lua
 src/core/config_ui.lua
 src/core/member_selection.lua
 src/core/invite_system.lua
+src/core/version_communication.lua
 src/core/import_manager.lua
 src/core/raid_manager.lua
 src/core/slash_commands.lua
@@ -45,6 +46,7 @@ src/ui/styles_extended.lua
 src/ui/icon_handler.lua
 src/ui/window_manager.lua
 src/ui/main_window.lua
+src/ui/settings_window.lua
 src/ui/category_row.lua
 src/ui/character_row.lua
 src/ui/table_container.lua

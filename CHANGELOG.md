@@ -6,6 +6,20 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [1.1.0] - 2026-12-01 ✨ FEATURE RELEASE
+
+### Added
+- Hauptfenster: Button „Gildenversammlung“ (nur für den Gildenmeister) füllt die Invite-Liste mit allen Charakteren der Gilde; Online-Charaktere sind vorausgewählt, Offline-Charaktere sichtbar, aber abgewählt
+- Einstellungsfenster (Zahnrad-Button neben „_“, nur für Offiziere und Gildenmeister) mit Karteikarten-Selektoren links und Inhalt rechts
+- Karteikarte „Versionen“: tabellarische Übersicht der installierten Addon-Versionen aller erreichbaren Gildenmitglieder mit Charaktername
+- Kommunikation über den Addon-Channel (Prefix `SDIT`, Gilden-Channel) als Grundlage für spätere Funktionen
+- Charaktername und Klassenname werden in der WoW-Klassenfarbe dargestellt (englische und deutsche Klassennamen)
+
+### Fixed
+- Die angezeigte Addon-Version wird aus der TOC gelesen und entspricht damit der installierten Release-Version
+
+---
+
 ## [1.0.4] - 2026-11-30 🐛 BUGFIX RELEASE
 
 ### Fixed
