@@ -366,6 +366,75 @@ local function ApplyStatusColor(textObject, status)
 end
 
 -- ============================================================================
+-- Class Colors
+-- ============================================================================
+
+-- Class names as they appear in imports (English) or in the guild roster of a German client,
+-- mapped to the class tokens used by RAID_CLASS_COLORS.
+local CLASS_NAMES = {
+    WARRIOR = { "Warrior", "Krieger", "Kriegerin" },
+    PALADIN = { "Paladin" },
+    HUNTER = { "Hunter", "Jäger", "Jägerin" },
+    ROGUE = { "Rogue", "Schurke", "Schurkin" },
+    PRIEST = { "Priest", "Priester", "Priesterin" },
+    SHAMAN = { "Shaman", "Schamane", "Schamanin" },
+    MAGE = { "Mage", "Magier", "Magierin" },
+    WARLOCK = { "Warlock", "Hexenmeister", "Hexenmeisterin" },
+    DRUID = { "Druid", "Druide", "Druidin" },
+    DEATHKNIGHT = { "Death Knight", "Todesritter", "Todesritterin" },
+}
+
+local function NormalizeClassName(name)
+    return (tostring(name):gsub("[%s_%-]+", ""):upper())
+end
+
+local classTokensByName = {}
+for token, names in pairs(CLASS_NAMES) do
+    classTokensByName[token] = token
+    for _, name in ipairs(names) do
+        classTokensByName[NormalizeClassName(name)] = token
+    end
+end
+
+-- Accepts a class token ("WARRIOR") or a class name in English or German; the names of the
+-- running client (LOCALIZED_CLASS_NAMES_*) are honored as well.
+local function ResolveClassToken(className)
+    if not className or className == "" then
+        return nil
+    end
+    
+    local normalized = NormalizeClassName(className)
+    if classTokensByName[normalized] then
+        return classTokensByName[normalized]
+    end
+    
+    for _, localized in ipairs({ LOCALIZED_CLASS_NAMES_MALE, LOCALIZED_CLASS_NAMES_FEMALE }) do
+        for token, name in pairs(localized or {}) do
+            if NormalizeClassName(name) == normalized then
+                return token
+            end
+        end
+    end
+    
+    return nil
+end
+
+-- classToken is optional and wins over the name; returns nil when the class is unknown.
+local function GetClassColor(className, classToken)
+    local colors = RAID_CLASS_COLORS
+    if not colors then
+        return nil
+    end
+    
+    local token = classToken and colors[classToken] and classToken or ResolveClassToken(className)
+    local color = token and colors[token]
+    if color and color.r and color.g and color.b then
+        return color
+    end
+    return nil
+end
+
+-- ============================================================================
 -- Export Styling System
 -- ============================================================================
 
@@ -391,6 +460,8 @@ addon.Styles = {
     ApplyTextStyle = ApplyTextStyle,
     ApplyRoleColor = ApplyRoleColor,
     ApplyStatusColor = ApplyStatusColor,
+    ResolveClassToken = ResolveClassToken,
+    GetClassColor = GetClassColor,
 }
 
 addon.core.Styles = addon.Styles

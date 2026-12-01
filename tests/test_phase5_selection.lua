@@ -57,6 +57,25 @@ TestRunner:Describe("GuildMemberAPI", function(it, suite)
         AssertEqual(api:GetPlayerLevel(), 60)
     end)
 
+    it("recognizes guild masters and officers through the client APIs", function()
+        local api = addon.GuildMemberAPI:new()
+        local previousLeader = _G.UnitIsGuildLeader
+        local previousOfficer = _G.UnitIsGuildOfficer
+
+        _G.UnitIsGuildLeader = function() return true end
+        _G.UnitIsGuildOfficer = function() return false end
+        AssertTrue(api:IsPlayerGuildMaster())
+        AssertTrue(api:IsPlayerGuildOfficer())
+
+        _G.UnitIsGuildLeader = function() return false end
+        _G.UnitIsGuildOfficer = function() return true end
+        AssertFalse(api:IsPlayerGuildMaster())
+        AssertTrue(api:IsPlayerGuildOfficer())
+
+        _G.UnitIsGuildLeader = previousLeader
+        _G.UnitIsGuildOfficer = previousOfficer
+    end)
+
     it("reads the roster and strips realm names", function()
         local api = addon.GuildMemberAPI:new()
         local members = api:GetGuildMembers()

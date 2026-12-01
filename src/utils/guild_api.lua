@@ -317,6 +317,39 @@ end
 -- Player Character Detection
 -- ============================================================================
 
+function GuildMemberAPI:IsPlayerGuildMaster()
+    if UnitIsGuildLeader then
+        return UnitIsGuildLeader("player") and true or false
+    end
+    if IsGuildLeader then
+        return IsGuildLeader() and true or false
+    end
+
+    if not GetGuildInfo then
+        return false
+    end
+    local _, _, rankIndex = GetGuildInfo("player")
+    return rankIndex == 0
+end
+
+function GuildMemberAPI:IsPlayerGuildOfficer()
+    if self:IsPlayerGuildMaster() then
+        return true
+    end
+    if UnitIsGuildOfficer then
+        return UnitIsGuildOfficer("player") and true or false
+    end
+    if IsGuildOfficer then
+        return IsGuildOfficer() and true or false
+    end
+
+    if not GetGuildInfo then
+        return false
+    end
+    local _, _, rankIndex = GetGuildInfo("player")
+    return rankIndex == 0 or rankIndex == 1
+end
+
 function GuildMemberAPI:GetPlayerName()
     return UnitName("player") or "Unknown"
 end

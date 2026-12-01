@@ -33,7 +33,7 @@ function CharacterRow:new(parent, memberData)
     self.memberSelection = nil  -- Set by the owning table; needed for the character dropdown
     
     -- State
-    self.isChecked = true  -- Default checked
+    self.isChecked = memberData.isOnline ~= false  -- Default checked unless the source marks this character offline
     self.isInGroup = false  -- Green checkmark if already in group
     self.height = addon.Styles.GetMetrics().row
     
@@ -111,8 +111,8 @@ function CharacterRow:CreateContent()
         self.classText:SetJustifyH("LEFT")
         self.classText:SetWordWrap(false)
         self.classText:SetText(self.memberData.class)
-        self.classText:SetTextColor(0.7, 0.7, 0.75, 1.0)
     end
+    self:ApplyClassColors()
     
     -- Checkbox (right side)
     self:CreateCheckBox()
@@ -160,6 +160,28 @@ function CharacterRow:CreateDropdown()
     self.dropdown = dropdown
     
     return dropdown
+end
+
+-- A character name and its class are shown in the class color; members known only by their
+-- Discord name or with an unknown class keep the neutral text colors.
+function CharacterRow:ApplyClassColors()
+    local classColor = addon.Styles.GetClassColor(self.memberData.class, self.memberData.classFile)
+    
+    if self.nameText then
+        if classColor and self:HasCharacterName() then
+            self.nameText:SetTextColor(classColor.r, classColor.g, classColor.b, 1.0)
+        else
+            addon.Styles.ApplyTextStyle(self.nameText, "normal")
+        end
+    end
+    
+    if self.classText then
+        if classColor then
+            self.classText:SetTextColor(classColor.r, classColor.g, classColor.b, 1.0)
+        else
+            self.classText:SetTextColor(0.7, 0.7, 0.75, 1.0)
+        end
+    end
 end
 
 function CharacterRow:GetDisplayName()
@@ -309,6 +331,8 @@ function CharacterRow:UpdateData(memberData)
     if self.classText and memberData.class then
         self.classText:SetText(memberData.class)
     end
+    
+    self:ApplyClassColors()
 end
 
 function CharacterRow:GetMemberData()

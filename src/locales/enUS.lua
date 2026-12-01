@@ -7,6 +7,13 @@ local L_enUS = {
     -- Addon Name & Titel
     ADDON_NAME = "SlowedDownInviteTool",
     WINDOW_TITLE = "InviteList",
+    SETTINGS_TITLE = "Settings",
+    SETTINGS_TAB_VERSIONS = "Versions",
+    VERSIONS_WAITING = "Collecting version reports from guild members...",
+    VERSIONS_NOT_IN_GUILD = "You must be in a guild to request versions.",
+    VERSIONS_UNAVAILABLE = "Addon channel communication is unavailable.",
+    VERSIONS_EMPTY = "No addon versions received yet.",
+    GUILD_MEETING_EMPTY = "No guild members were found.",
     
     -- Kategorie-Namen
     CATEGORY_ACTIVE = "Active",
@@ -21,6 +28,7 @@ local L_enUS = {
     -- Buttons
     BUTTON_IMPORT = "Import",
     BUTTON_INVITE = "Invite",
+    BUTTON_GUILD_MEETING = "Guild Meeting",
     BUTTON_MINIMIZE = "_",
     BUTTON_CLOSE = "×",
     BUTTON_CONFIRM = "Confirm",
@@ -70,6 +78,7 @@ local L_enUS = {
     
     -- Spalten-Header
     COLUMN_CHARACTER = "Character",
+    COLUMN_VERSION = "Version",
     COLUMN_ZONE = "Zone",
     COLUMN_STATUS = "Status",
     COLUMN_SELECT = "Select",

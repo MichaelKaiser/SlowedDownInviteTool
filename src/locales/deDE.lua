@@ -7,6 +7,13 @@ local L_deDE = {
     -- Addon-Name & Titel
     ADDON_NAME = "SlowedDownInviteTool",
     WINDOW_TITLE = "InviteList",
+    SETTINGS_TITLE = "Einstellungen",
+    SETTINGS_TAB_VERSIONS = "Versionen",
+    VERSIONS_WAITING = "Versionsmeldungen der Gildenmitglieder werden gesammelt...",
+    VERSIONS_NOT_IN_GUILD = "Für die Versionsabfrage musst du in einer Gilde sein.",
+    VERSIONS_UNAVAILABLE = "Addon-Channel-Kommunikation ist nicht verfügbar.",
+    VERSIONS_EMPTY = "Noch keine Addon-Versionen empfangen.",
+    GUILD_MEETING_EMPTY = "Es wurden keine Gildenmitglieder gefunden.",
     
     -- Kategorie-Namen
     CATEGORY_ACTIVE = "Angemeldet",
@@ -21,6 +28,7 @@ local L_deDE = {
     -- Buttons
     BUTTON_IMPORT = "Import",
     BUTTON_INVITE = "Einladen",
+    BUTTON_GUILD_MEETING = "Gildenversammlung",
     BUTTON_MINIMIZE = "_",
     BUTTON_CLOSE = "×",
     BUTTON_CONFIRM = "Bestätigen",
@@ -70,6 +78,7 @@ local L_deDE = {
     
     -- Spalten-Header
     COLUMN_CHARACTER = "Charakter",
+    COLUMN_VERSION = "Version",
     COLUMN_ZONE = "Zone",
     COLUMN_STATUS = "Status",
     COLUMN_SELECT = "Auswahl",
