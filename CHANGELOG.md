@@ -6,7 +6,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
-## [Unreleased]
+## [1.2.0] - 2026-12-20 ✨ FEATURE RELEASE
 
 ### Added
 - Verteilte, versionierte Charakter-Datenbank (Discord-ID → Discord-Name und Charaktere, Status `unconfirmed`/`confirmed`), account-weit gespeichert (`SDIT_CharacterDB`)
