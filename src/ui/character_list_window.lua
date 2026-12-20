@@ -257,6 +257,23 @@ function CharacterListWindow:GetRow(index)
     return row
 end
 
+-- The database stores no class; it is taken from the guild roster (characters outside the guild
+-- or without roster data keep the neutral text color).
+function CharacterListWindow:GetClassLookup(forceRefresh)
+    local lookup = {}
+    local canRead = addon.GuildMemberAPI and type(IsInGuild) == "function" and IsInGuild()
+        and type(GetNumGuildMembers) == "function"
+    if not canRead then
+        return lookup
+    end
+
+    self.guildAPI = self.guildAPI or addon.GuildMemberAPI:new()
+    for _, member in ipairs(self.guildAPI:GetGuildMembers(forceRefresh)) do
+        lookup[member.name:lower()] = member
+    end
+    return lookup
+end
+
 function CharacterListWindow:GetEntries()
     local entries = addon.CharacterDatabase:GetRows()
     table.sort(entries, function(a, b)
@@ -269,9 +286,10 @@ function CharacterListWindow:GetEntries()
     return entries
 end
 
-function CharacterListWindow:Render()
+function CharacterListWindow:Render(forceRefresh)
     local needle = self.filter:lower()
     local entries = self:GetEntries()
+    local classes = self:GetClassLookup(forceRefresh)
 
     for _, row in ipairs(self.rows) do
         row.frame:Hide()
@@ -284,6 +302,14 @@ function CharacterListWindow:Render()
             local row = self:GetRow(shown)
             row.character:SetText(entry.char)
             row.discord:SetText(entry.discordName)
+
+            local member = classes[entry.char:lower()]
+            local color = member and addon.Styles.GetClassColor(member.class, member.classFileName)
+            if color then
+                row.character:SetTextColor(color.r, color.g, color.b, 1.0)
+            else
+                addon.Styles.ApplyTextStyle(row.character, "normal")
+            end
             row.frame:Show()
         end
     end
@@ -305,7 +331,7 @@ end
 
 function CharacterListWindow:Show()
     self.frame:Show()
-    self:Render()
+    self:Render(true)
 end
 
 function CharacterListWindow:Hide()

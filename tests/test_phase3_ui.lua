@@ -532,6 +532,43 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         _G.SDIT_CharacterDB = previousDatabase
     end)
 
+    it("shows listed characters in their guild class color", function()
+        local CharacterListWindow = require("src.ui.character_list_window")
+        require("src.utils.guild_api")
+        local previous = {}
+        for _, name in ipairs({ "SDIT_CharacterDB", "RAID_CLASS_COLORS", "IsInGuild", "GetNumGuildMembers",
+            "GetGuildRosterInfo" }) do
+            previous[name] = _G[name]
+        end
+        _G.SDIT_CharacterDB = nil
+        _G.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
+        _G.IsInGuild = function() return true end
+        _G.GetNumGuildMembers = function() return 1, 1 end
+        _G.GetGuildRosterInfo = function(index)
+            if index == 1 then
+                return "Baturios-Realm", "Member", 1, 60, "Mage", "Orgrimmar", "", "", true, 0, "MAGE", 0, 0, false
+            end
+        end
+        addon.CharacterDatabase:ImportMappings({
+            ["231797826022146048"] = { discordName = "Micha", characters = { "Baturios", "Stranger" } },
+        })
+
+        local list = CharacterListWindow:new()
+        list:Show()
+
+        AssertEqual(list.rows[1].character.text, "Baturios")
+        AssertEqual(list.rows[1].character.color[1], 0.25)
+        AssertEqual(list.rows[1].character.color[2], 0.78)
+        AssertEqual(list.rows[1].character.color[3], 0.92)
+        -- Not in the guild roster: neutral text color
+        AssertEqual(list.rows[2].character.text, "Stranger")
+        AssertEqual(list.rows[2].character.color[1], addon.Styles.Colors.TextPrimary.r)
+
+        for name, value in pairs(previous) do
+            _G[name] = value
+        end
+    end)
+
     it("moves the settings window by its header", function()
         local SettingsWindow = require("src.ui.settings_window")
         local window = SettingsWindow:new({})

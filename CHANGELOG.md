@@ -14,7 +14,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 - Einstellungen, Karteikarte „Zuordnungsimport“: JSON-String (`{"<DiscordID>":{"discordName":"…","characters":["…"]}}`) importieren; alle importierten Zuordnungen sind `confirmed`
 - Einstellungen, Karteikarte „Manage Chars“: scrollbare Tabelle aller Zuordnungen mit Checkbox für den Status und dauerhaft sichtbarem Button „Übernehmen“
 - Beim Einladen von Mitgliedern, die sich nur mit ihrer Discord-ID angemeldet haben, wird die gewählte Kombination aus Discord-ID, Discord-Name und Charakter als `unconfirmed` an alle Online-Spieler verteilt (außer sie ist lokal schon bekannt)
-- Hauptfenster: Listen-Button (drei Balken) links neben „_“ öffnet ein verschiebbares Fenster mit einer scrollbaren Tabelle aller Charaktere und ihrer Discord-Namen; die Suche in der Kopfzeile (Lupen-Button, „x“ zum Zurücksetzen) filtert die Tabelle
+- Hauptfenster: Listen-Button (drei Balken) links neben „_“ öffnet ein verschiebbares Fenster mit einer scrollbaren Tabelle aller Charaktere und ihrer Discord-Namen; die Suche in der Kopfzeile (Lupen-Button, „x“ zum Zurücksetzen) filtert die Tabelle; Charaktere werden in ihrer Klassenfarbe dargestellt (Klasse aus der Gildenliste)
 - Die Charakter-Dropdown-Box wählt anhand der Datenbank automatisch den passenden Online-Charakter vor (bestätigte Zuordnungen zuerst)
 
 ### Changed
