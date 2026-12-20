@@ -38,25 +38,33 @@ local function CanEdit(globalName)
     return type(check) == "function" and check() and true or false
 end
 
-local function WriteNote(member, text, isPublic)
+-- Only the classic roster functions are used: C_GuildInfo.SetNote is a protected function that addons
+-- cannot call (the client raises ADDON_ACTION_FORBIDDEN, which pcall does not catch).
+local function GetNoteSetter(isPublic)
     local setter = isPublic and _G.GuildRosterSetPublicNote or _G.GuildRosterSetOfficerNote
-    if type(setter) == "function" then
-        return pcall(setter, member.guildIndex, text)
-    end
+    return type(setter) == "function" and setter or nil
+end
 
-    local setNote = C_GuildInfo and C_GuildInfo.SetNote
-    if type(setNote) == "function" and member.guid then
-        return pcall(setNote, member.guid, text, isPublic)
-    end
-    return false
+function GuildNotes.IsSupported()
+    return GetNoteSetter(true) ~= nil and GetNoteSetter(false) ~= nil
+end
+
+local function WriteNote(member, text, isPublic)
+    local setter = GetNoteSetter(isPublic)
+    return setter ~= nil and pcall(setter, member.guildIndex, text)
 end
 
 -- Writes the tags for all confirmed assignments of the database into the guild notes this player
--- may edit. Returns { updated = <notes written>, skipped = <notes that could not be written> }.
+-- may edit. Returns { updated = <notes written>, skipped = <notes that could not be written> };
+-- unsupported is set when the client offers no way for addons to change guild notes.
 function GuildNotes:Sync()
     local summary = { updated = 0, skipped = 0 }
     local database = addon.CharacterDatabase
     if not database or not addon.GuildMemberAPI or not IsInGuild or not IsInGuild() then
+        return summary
+    end
+    if not GuildNotes.IsSupported() then
+        summary.unsupported = true
         return summary
     end
 

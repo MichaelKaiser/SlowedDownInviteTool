@@ -26,6 +26,7 @@ local L_enUS = {
     MANAGE_CHARS_APPLIED = "%d status changes applied.",
     MANAGE_CHARS_NO_CHANGES = "No status changes to apply.",
     GUILD_NOTES_RESULT = "Guild notes: %d updated, %d skipped (no permission or too long).",
+    GUILD_NOTES_UNSUPPORTED = "Guild notes were not changed: this client does not allow addons to edit them.",
     COLUMN_DISCORD = "Discord name",
     COLUMN_CONFIRMED = "Confirmed",
     BUTTON_APPLY = "Apply",

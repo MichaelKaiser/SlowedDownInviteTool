@@ -465,6 +465,28 @@ TestRunner:Describe("GuildNotes", function(it, suite)
         AssertEqual(summary.skipped, 1)
     end)
 
+    it("never calls the protected C_GuildInfo.SetNote and reports that notes cannot be edited", function()
+        local previousGuildInfo = _G.C_GuildInfo
+        local calls = 0
+        _G.GuildRosterSetPublicNote, _G.GuildRosterSetOfficerNote = nil, nil
+        _G.C_GuildInfo = { SetNote = function() calls = calls + 1 end }
+        _G.GetNumGuildMembers = function() return 1, 1 end
+        _G.GetGuildRosterInfo = function()
+            return "Alice-TestRealm", "Member", 1, 60, "Warrior", "Orgrimmar", "", "", true, 0, "WARRIOR", 0, 0, false, false, 0, "Player-1"
+        end
+        _G.CanEditPublicNote = function() return true end
+        _G.CanEditOfficerNote = function() return true end
+
+        useNode("Alice")
+        database:ImportMappings({ [MICHA] = { discordName = "Micha", characters = { "Alice" } } })
+        local summary = realGuildNotesSync(addon.GuildNotes)
+        _G.C_GuildInfo = previousGuildInfo
+
+        AssertEqual(calls, 0)
+        AssertTrue(summary.unsupported)
+        AssertEqual(summary.updated, 0)
+    end)
+
     it("leaves notes alone without edit permission", function()
         _G.GetNumGuildMembers = function() return 1, 1 end
         _G.GetGuildRosterInfo = function()

@@ -26,6 +26,7 @@ local L_deDE = {
     MANAGE_CHARS_APPLIED = "%d Statusänderungen übernommen.",
     MANAGE_CHARS_NO_CHANGES = "Keine Statusänderungen zum Übernehmen.",
     GUILD_NOTES_RESULT = "Gildennotizen: %d aktualisiert, %d übersprungen (keine Berechtigung oder zu lang).",
+    GUILD_NOTES_UNSUPPORTED = "Gildennotizen wurden nicht geändert: Dieser Client erlaubt Addons keine Notizänderungen.",
     COLUMN_DISCORD = "Discord-Name",
     COLUMN_CONFIRMED = "Bestätigt",
     BUTTON_APPLY = "Übernehmen",

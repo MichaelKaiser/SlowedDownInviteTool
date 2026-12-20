@@ -14,7 +14,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 - Einstellungen, Karteikarte „Zuordnungsimport“: JSON-String (`{"<DiscordID>":{"discordName":"…","characters":["…"]}}`) importieren; alle importierten Zuordnungen sind `confirmed`
 - Einstellungen, Karteikarte „Manage Chars“: scrollbare Tabelle aller Zuordnungen mit Checkbox für den Status und dauerhaft sichtbarem Button „Übernehmen“
 - Beim Einladen von Mitgliedern, die sich nur mit ihrer Discord-ID angemeldet haben, wird die gewählte Kombination aus Discord-ID, Discord-Name und Charakter als `unconfirmed` an alle Online-Spieler verteilt (außer sie ist lokal schon bekannt)
-- Import und „Übernehmen“ ergänzen die Gildennotizen bestätigter Charaktere: Charakternotiz endet auf `[DC:<Discordname>]`, Offiziersnotiz auf `[DC:<DiscordID>]` (nur mit Bearbeitungsrecht, höchstens 31 Zeichen)
+- Import und „Übernehmen“ ergänzen die Gildennotizen bestätigter Charaktere: Charakternotiz endet auf `[DC:<Discordname>]`, Offiziersnotiz auf `[DC:<DiscordID>]` (nur mit Bearbeitungsrecht, höchstens 31 Zeichen; nur wenn der Client `GuildRosterSetPublicNote`/`GuildRosterSetOfficerNote` für Addons bereitstellt, sonst wird dies gemeldet und nichts geschrieben)
 - Die Charakter-Dropdown-Box wählt anhand der Datenbank automatisch den passenden Online-Charakter vor (bestätigte Zuordnungen zuerst)
 
 ### Changed

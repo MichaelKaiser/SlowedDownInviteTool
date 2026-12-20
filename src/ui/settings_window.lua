@@ -388,6 +388,9 @@ function SettingsWindow:SetStatus(fontString, message, style)
 end
 
 local function FormatNotesResult(notes)
+    if notes and notes.unsupported then
+        return addon.L("GUILD_NOTES_UNSUPPORTED")
+    end
     if not notes or (notes.updated == 0 and notes.skipped == 0) then
         return nil
     end
