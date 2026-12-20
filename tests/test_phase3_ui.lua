@@ -470,6 +470,26 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertFalse(window.frame.moving)
     end)
 
+    it("remembers the settings window position", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local manager = addon.windowStateManager
+        manager.states = {}
+        local window = SettingsWindow:new({})
+        window.frame.left, window.frame.top = 300, 900
+
+        window.header.scripts.OnMouseUp(window.header, "LeftButton")
+        local x, y = manager:LoadPosition("SlowedDownInviteTool_SettingsWindow")
+        AssertEqual(x, 300)
+        AssertEqual(y, 180)
+
+        local reopened = SettingsWindow:new({})
+        local point = reopened.frame.points[#reopened.frame.points]
+        AssertEqual(point[1], "TOPLEFT")
+        AssertEqual(point[4], 300)
+        AssertEqual(point[5], -180)
+        manager.states = {}
+    end)
+
     it("switches between the settings tabs", function()
         local SettingsWindow = require("src.ui.settings_window")
         local window = SettingsWindow:new({})

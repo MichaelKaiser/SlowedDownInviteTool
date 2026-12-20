@@ -19,6 +19,30 @@ local ACTION_AREA_HEIGHT = 44
 local DISCORD_COLUMN_WIDTH = 200
 local CHARACTER_COLUMN_WIDTH = 170
 local CHECKBOX_SIZE = 16
+local STATE_KEY = "SlowedDownInviteTool_SettingsWindow"
+
+-- Offsets from UIParent's TOPLEFT (y grows downward), the same convention as the main window.
+function SettingsWindow:SavePosition()
+    local manager = addon.windowStateManager
+    local left, top = self.frame:GetLeft(), self.frame:GetTop()
+    if manager and left and top then
+        manager:SavePosition(STATE_KEY, left, UIParent:GetHeight() - top)
+    end
+end
+
+function SettingsWindow:LoadPosition()
+    local manager = addon.windowStateManager
+    local x, y = nil, nil
+    if manager then
+        x, y = manager:LoadPosition(STATE_KEY)
+    end
+    if type(x) == "number" and type(y) == "number" then
+        self.frame:ClearAllPoints()
+        self.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
+        return true
+    end
+    return false
+end
 
 function SettingsWindow:new(mainWindow)
     local self = setmetatable({}, SettingsWindow)
@@ -65,10 +89,12 @@ function SettingsWindow:CreateFrame()
     end)
     header:SetScript("OnMouseUp", function()
         frame:StopMovingOrSizing()
+        self:SavePosition()
     end)
     frame:SetScript("OnHide", function()
         frame:StopMovingOrSizing()
     end)
+    self:LoadPosition()
 
     local title = header:CreateFontString(nil, "ARTWORK", "SDIT_FontLarge")
     title:SetPoint("LEFT", header, "LEFT", 8, 0)

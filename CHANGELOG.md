@@ -18,7 +18,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 - Die Charakter-Dropdown-Box wählt anhand der Datenbank automatisch den passenden Online-Charakter vor (bestätigte Zuordnungen zuerst)
 
 ### Changed
-- Einstellungsfenster vergrößert, Karteikarten verwalten eigene Inhaltsbereiche; das Fenster ist über die Kopfzeile verschiebbar
+- Einstellungsfenster vergrößert, Karteikarten verwalten eigene Inhaltsbereiche; das Fenster ist über die Kopfzeile verschiebbar und merkt sich seine Position
 - Einladen: maximale Batch-Größe von 10 auf 40 erhöht
 
 ---
