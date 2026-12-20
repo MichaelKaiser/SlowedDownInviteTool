@@ -165,6 +165,16 @@ Wenn ein Spieler keinen WoW-Charakter hat (`char: null`):
 - **Gildenversammlung**: Der Gildenmeister kann im Hauptfenster den gesamten Gilden-Roster laden. Online-Charaktere sind vorausgewählt; Offline-Charaktere bleiben sichtbar und können bei Bedarf manuell ausgewählt werden.
 - **Zahnrad / Versionen**: Offiziere und Gildenmeister öffnen über das Zahnrad die Einstellungen. Der Reiter **Versionen** fragt per Gilden-Addon-Channel die installierten Addon-Versionen der aktuell erreichbaren Gildenmitglieder ab.
 
+### Charakter-Zuordnungen (Discord → Charakter)
+
+Das Addon führt eine versionierte Datenbank, die zwischen allen Spielern mit dem Addon über den Gilden-Addon-Channel abgeglichen wird. Sie ordnet jeder Discord-ID den Discord-Namen und Charaktere zu (Status `unconfirmed` oder `confirmed`).
+
+- **Dropdown-Vorauswahl**: Hat sich ein Mitglied nur mit seiner Discord-ID angemeldet, wählt das Addon den passenden Online-Charakter im Dropdown automatisch vor (bestätigte Zuordnungen zuerst). Eine bewusst geleerte Auswahl bleibt leer.
+- **Lernen beim Einladen**: Wird ein solches Mitglied mit einem gewählten Charakter eingeladen, wird die Kombination als `unconfirmed` an alle Online-Spieler verteilt (außer sie ist schon bekannt).
+- **Listen-Button (drei Balken)**: Links neben „_“ öffnet ein verschiebbares Fenster mit allen Charakteren (in Klassenfarbe) und ihren Discord-Namen. Suchtext eingeben und die Lupe (oder Enter) drücken filtert die Liste; das „x“ im Suchfeld setzt die Suche zurück.
+- **Einstellungen → Zuordnungsimport** (Offiziere): JSON einfügen und „Import“ drücken, z. B. `{"231797826022146048":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}`. Importierte Zuordnungen sind `confirmed`.
+- **Einstellungen → Manage Chars** (Offiziere): Tabelle aller Zuordnungen mit Checkbox (Haken = `confirmed`). „Übernehmen“ schreibt die Änderungen und stößt bei allen Online-Spielern ein Update an.
+
 ### Konfiguration
 
 #### Öffnen
@@ -440,6 +450,16 @@ If a player has no WoW character (`char: null`):
 
 - **Guild Meeting**: The guild master can load the complete guild roster from the main window. Online characters are selected by default; offline characters remain visible and can be selected manually.
 - **Gear / Versions**: Officers and the guild master can open Settings with the gear button. The **Versions** tab queries addon versions from currently reachable guild members over the guild addon channel.
+
+### Character Assignments (Discord → Character)
+
+The addon keeps a versioned database that is synchronized between all addon users over the guild addon channel. It maps each Discord ID to the Discord name and characters (status `unconfirmed` or `confirmed`).
+
+- **Dropdown preselection**: If a member signed up with their Discord ID only, the addon preselects the matching online character in the dropdown (confirmed assignments first). A dropdown that was cleared on purpose stays empty.
+- **Learning while inviting**: When such a member is invited with a chosen character, the combination is shared with all online players as `unconfirmed` (unless it is already known).
+- **List button (three bars)**: Left of "_" it opens a movable window with all characters (in class color) and their Discord names. Type a search text and press the magnifier (or Enter) to filter; the "x" in the search field resets the search.
+- **Settings → Mapping Import** (officers): paste JSON and press "Import", e.g. `{"231797826022146048":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}`. Imported assignments are `confirmed`.
+- **Settings → Manage Chars** (officers): table of all assignments with a checkbox (checked = `confirmed`). "Apply" writes the changes and triggers an update for all online players.
 
 ### Configuration
 

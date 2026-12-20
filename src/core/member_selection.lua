@@ -21,6 +21,8 @@ function MemberSelectionManager:new(groupAPI)
     self.memberSelections = {}  -- {memberData → selectedCharName}
     self.selectedCharacters = {}  -- Set of selected character names
     self.dropdownComponents = {}  -- Map of CharacterRow → Dropdown
+    self.clearedMembers = {}  -- Members whose dropdown was emptied on purpose; they get no suggestion
+    self.suspendAutoSelect = false
     
     -- Callbacks
     self.onSelectionChanged = nil
@@ -77,6 +79,7 @@ end
 function MemberSelectionManager:ClearAllSelections()
     self.memberSelections = {}
     self.selectedCharacters = {}
+    self.clearedMembers = {}
     
     addon.log.debug("All member selections cleared")
 end
@@ -213,6 +216,8 @@ function MemberSelectionManager:UpdateDropdownOptions(memberData)
         dropdown.buttonText:SetText(previousSelection)
     end
     
+    self:TryAutoSelect(memberData, options)
+    
     addon.log.debug("Dropdown options updated for member")
     
     return true
@@ -250,15 +255,72 @@ function MemberSelectionManager:RegisterDropdown(memberData, dropdown)
     -- Set selection callback
     dropdown.onSelectionChanged = function(selectedIndex, selectedValue)
         if selectedIndex then
+            self.clearedMembers[memberData] = nil
             self:SetMemberSelection(memberData, selectedValue.name)
         else
+            self.clearedMembers[memberData] = true
             self:ClearMemberSelection(memberData)
         end
     end
     
+    self:TryAutoSelect(memberData, options)
+    
     addon.log.debug("Dropdown registered for member")
     
     return true
+end
+
+-- ============================================================================
+-- Suggested Characters (character database)
+-- ============================================================================
+
+-- Preselects the character the database assigns to the member's Discord ID, if that character
+-- is among the options (online and not yet taken). Confirmed assignments are preferred.
+function MemberSelectionManager:TryAutoSelect(memberData, options)
+    local database = addon.CharacterDatabase
+    local discordId = memberData and memberData.discord and memberData.discord.id
+    local dropdown = memberData and self.dropdownComponents[memberData]
+    
+    if not database or not dropdown or not discordId or discordId == "" or self.suspendAutoSelect
+        or self:GetMemberSelection(memberData) or self.clearedMembers[memberData] then
+        return false
+    end
+    
+    options = options or dropdown:GetOptions()
+    for _, candidate in ipairs(database:GetCharacters(discordId)) do
+        local candidateName = candidate.char:lower()
+        for _, option in ipairs(options) do
+            if option.name:lower() == candidateName and not self:IsCharacterAlreadySelected(option.name) then
+                return dropdown:SetSelectedByName(option.name)
+            end
+        end
+    end
+    
+    return false
+end
+
+-- Looks again for suggestions of all members without a selection, e.g. after the guild roster
+-- or the database changed.
+function MemberSelectionManager:RefreshAutoSelections()
+    local database = addon.CharacterDatabase
+    if not database or self.suspendAutoSelect then
+        return 0
+    end
+    
+    local selected = 0
+    for memberData, dropdown in pairs(self.dropdownComponents) do
+        local discordId = memberData.discord and memberData.discord.id
+        if not self.memberSelections[memberData] and not self.clearedMembers[memberData]
+            and not dropdown.isOpen and discordId and #database:GetCharacters(discordId) > 0 then
+            local options = self:GenerateDropdownOptions(memberData)
+            dropdown:SetOptions(options)
+            if self:TryAutoSelect(memberData, options) then
+                selected = selected + 1
+            end
+        end
+    end
+    
+    return selected
 end
 
 function MemberSelectionManager:UnregisterDropdown(memberData)

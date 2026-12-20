@@ -18,6 +18,13 @@ require("src.utils.table_utils")
 require("src.ui.styles")
 require("src.ui.window_manager")
 require("src.ui.main_window")
+require("src.ui.checkbox")
+require("src.ui.text_input")
+require("src.utils.json")
+require("src.core.character_database")
+require("src.core.character_sync")
+require("src.ui.settings_window")
+require("src.ui.character_list_window")
 
 -- ============================================================================
 -- Window State Manager Tests
@@ -448,6 +455,231 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertEqual(window.versionRows[2].version.text, "0.2.0")
         window:Hide()
         _G.IsInGuild = previousIsInGuild
+    end)
+
+    it("opens a searchable character list from the header button", function()
+        local MainWindow = require("src.ui.main_window")
+        local CharacterListWindow = require("src.ui.character_list_window")
+        local previousDatabase = _G.SDIT_CharacterDB
+        _G.SDIT_CharacterDB = nil
+        addon.windowStateManager.states = {}
+        local database = addon.CharacterDatabase
+        database:ImportMappings({
+            ["231797826022146048"] = { discordName = "Baturios | Micha", characters = { "Zeta", "Baturios Flitzeflink" } },
+            ["331797826022146049"] = { discordName = "Anna", characters = { "Annchen" } },
+        })
+
+        local main = MainWindow:new("TestWindowCharacterList")
+        main:Initialize()
+        AssertEqual(main.listButton.points[1][4], -60)
+        AssertEqual(main.minimizeButton.points[1][4], -32)
+        AssertEqual(main.settingsButton.points[1][4], -88)
+
+        main.listButton.scripts.OnClick()
+        local list = main.characterListWindow
+        AssertTrue(list.frame:IsShown())
+        AssertEqual(list.shownCount, 3)
+        AssertEqual(list.rows[1].character.text, "Annchen")
+        AssertEqual(list.rows[1].discord.text, "Anna")
+        AssertEqual(list.rows[2].character.text, "Baturios Flitzeflink")
+        AssertEqual(list.rows[3].character.text, "Zeta")
+        AssertFalse(list.clearButton:IsShown())
+
+        -- Typing alone does not filter; the lens button does, case-insensitively, on both columns
+        list.searchInput:SetText("MICHA")
+        list.searchInput.scripts.OnTextChanged(list.searchInput)
+        AssertTrue(list.clearButton:IsShown())
+        AssertEqual(list.shownCount, 3)
+        list.searchButton.scripts.OnClick()
+        AssertEqual(list.shownCount, 2)
+        AssertEqual(list.rows[1].character.text, "Baturios Flitzeflink")
+        AssertEqual(list.rows[2].character.text, "Zeta")
+        AssertFalse(list.rows[3].frame:IsShown())
+
+        list.searchInput:SetText("anna")
+        list.searchInput.scripts.OnEnterPressed(list.searchInput)
+        AssertEqual(list.shownCount, 1)
+        AssertEqual(list.rows[1].character.text, "Annchen")
+
+        list.searchInput:SetText("nothing")
+        list.searchButton.scripts.OnClick()
+        AssertEqual(list.shownCount, 0)
+        AssertEqual(list.message.text, addon.L("CHARACTER_LIST_NO_MATCH"))
+
+        list.clearButton.scripts.OnClick()
+        AssertEqual(list.searchInput:GetText(), "")
+        AssertFalse(list.clearButton:IsShown())
+        AssertEqual(list.shownCount, 3)
+
+        main.listButton.scripts.OnClick()
+        AssertFalse(list.frame:IsShown())
+
+        -- The window moves by its header and remembers where it was left
+        list.frame.left, list.frame.top = 200, 800
+        list.header.scripts.OnMouseDown(list.header, "LeftButton")
+        AssertTrue(list.frame.moving)
+        list.header.scripts.OnMouseUp(list.header, "LeftButton")
+        AssertFalse(list.frame.moving)
+        local x, y = addon.windowStateManager:LoadPosition("SlowedDownInviteTool_CharacterListWindow")
+        AssertEqual(x, 200)
+        AssertEqual(y, 280)
+        local reopened = CharacterListWindow:new()
+        local point = reopened.frame.points[#reopened.frame.points]
+        AssertEqual(point[4], 200)
+        AssertEqual(point[5], -280)
+
+        addon.windowStateManager.states = {}
+        _G.SDIT_CharacterDB = previousDatabase
+    end)
+
+    it("shows listed characters in their guild class color", function()
+        local CharacterListWindow = require("src.ui.character_list_window")
+        require("src.utils.guild_api")
+        local previous = {}
+        for _, name in ipairs({ "SDIT_CharacterDB", "RAID_CLASS_COLORS", "IsInGuild", "GetNumGuildMembers",
+            "GetGuildRosterInfo" }) do
+            previous[name] = _G[name]
+        end
+        _G.SDIT_CharacterDB = nil
+        _G.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
+        _G.IsInGuild = function() return true end
+        _G.GetNumGuildMembers = function() return 1, 1 end
+        _G.GetGuildRosterInfo = function(index)
+            if index == 1 then
+                return "Baturios-Realm", "Member", 1, 60, "Mage", "Orgrimmar", "", "", true, 0, "MAGE", 0, 0, false
+            end
+        end
+        addon.CharacterDatabase:ImportMappings({
+            ["231797826022146048"] = { discordName = "Micha", characters = { "Baturios", "Stranger" } },
+        })
+
+        local list = CharacterListWindow:new()
+        list:Show()
+
+        AssertEqual(list.rows[1].character.text, "Baturios")
+        AssertEqual(list.rows[1].character.color[1], 0.25)
+        AssertEqual(list.rows[1].character.color[2], 0.78)
+        AssertEqual(list.rows[1].character.color[3], 0.92)
+        -- Not in the guild roster: neutral text color
+        AssertEqual(list.rows[2].character.text, "Stranger")
+        AssertEqual(list.rows[2].character.color[1], addon.Styles.Colors.TextPrimary.r)
+
+        for name, value in pairs(previous) do
+            _G[name] = value
+        end
+    end)
+
+    it("moves the settings window by its header", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local window = SettingsWindow:new({})
+        AssertTrue(window.frame.movable)
+
+        window.header.scripts.OnMouseDown(window.header, "LeftButton")
+        AssertTrue(window.frame.moving)
+        window.header.scripts.OnMouseUp(window.header, "LeftButton")
+        AssertFalse(window.frame.moving)
+
+        window.header.scripts.OnMouseDown(window.header, "RightButton")
+        AssertFalse(window.frame.moving)
+    end)
+
+    it("remembers the settings window position", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local manager = addon.windowStateManager
+        manager.states = {}
+        local window = SettingsWindow:new({})
+        window.frame.left, window.frame.top = 300, 900
+
+        window.header.scripts.OnMouseUp(window.header, "LeftButton")
+        local x, y = manager:LoadPosition("SlowedDownInviteTool_SettingsWindow")
+        AssertEqual(x, 300)
+        AssertEqual(y, 180)
+
+        local reopened = SettingsWindow:new({})
+        local point = reopened.frame.points[#reopened.frame.points]
+        AssertEqual(point[1], "TOPLEFT")
+        AssertEqual(point[4], 300)
+        AssertEqual(point[5], -180)
+        manager.states = {}
+    end)
+
+    it("switches between the settings tabs", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local window = SettingsWindow:new({})
+        window:Show()
+
+        AssertEqual(window.charactersTabButton.label.text, "Manage Chars")
+        AssertEqual(window.importTabButton.label.text, addon.L("SETTINGS_TAB_MAPPING_IMPORT"))
+        AssertTrue(window.tabs.versions.panel:IsShown())
+
+        window.importTabButton.scripts.OnClick()
+        AssertFalse(window.tabs.versions.panel:IsShown())
+        AssertTrue(window.tabs.import.panel:IsShown())
+        AssertTrue(window.importTabButton:IsHighlighted())
+        AssertFalse(window.versionTabButton:IsHighlighted())
+
+        window.charactersTabButton.scripts.OnClick()
+        AssertTrue(window.tabs.characters.panel:IsShown())
+        AssertFalse(window.tabs.import.panel:IsShown())
+    end)
+
+    it("imports character assignments from the settings tab", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local previousDatabase = _G.SDIT_CharacterDB
+        _G.SDIT_CharacterDB = nil
+        local window = SettingsWindow:new({})
+        window:Show()
+        window.importTabButton.scripts.OnClick()
+
+        window.importInput:SetText("{broken")
+        window.importButton.scripts.OnClick()
+        AssertTrue(window.importStatus.text:find("JSON", 1, true) ~= nil)
+        AssertEqual(#addon.CharacterDatabase:GetRows(), 0)
+
+        window.importInput:SetText('{"231797826022146048":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}')
+        window.importButton.scripts.OnClick()
+
+        local rows = addon.CharacterDatabase:GetRows()
+        AssertEqual(#rows, 1)
+        AssertEqual(rows[1].char, "Baturios Flitzeflink")
+        AssertEqual(rows[1].status, "confirmed")
+        AssertEqual(window.importInput:GetText(), "")
+        AssertEqual(window.importStatus.text, string.format(addon.L("MAPPING_IMPORT_RESULT"), 1, 0, 0))
+
+        window.importInput:SetText('{"event":{"name":"Raid"},"members":[]}')
+        window.importButton.scripts.OnClick()
+        AssertEqual(window.importStatus.text, addon.L("MAPPING_IMPORT_INVALID_FORMAT"))
+        _G.SDIT_CharacterDB = previousDatabase
+    end)
+
+    it("lists the assignments and applies status changes", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local previousDatabase = _G.SDIT_CharacterDB
+        _G.SDIT_CharacterDB = nil
+        local database = addon.CharacterDatabase
+        database:AddUnconfirmed("231797826022146048", "Micha", "Baturios")
+        database:AddUnconfirmed("331797826022146049", "Anna", "Annchen")
+        local window = SettingsWindow:new({})
+        window:Show()
+        window.charactersTabButton.scripts.OnClick()
+
+        AssertEqual(window.characterRows[1].discord.text, "Anna")
+        AssertEqual(window.characterRows[1].character.text, "Annchen")
+        AssertEqual(window.characterRows[2].discord.text, "Micha")
+        AssertFalse(window.characterRows[1].checkbox:IsChecked())
+
+        window.applyButton.scripts.OnClick()
+        AssertEqual(window.characterStatus.text, addon.L("MANAGE_CHARS_NO_CHANGES"))
+
+        window.characterRows[2].checkbox.frame.scripts.OnClick()
+        AssertTrue(window.characterRows[2].checkbox:IsChecked())
+        AssertEqual(database:GetRows()[2].status, "unconfirmed")
+
+        window.applyButton.scripts.OnClick()
+        AssertEqual(database:GetRows()[2].status, "confirmed")
+        AssertEqual(database:GetRows()[1].status, "unconfirmed")
+        AssertEqual(window.characterStatus.text, string.format(addon.L("MANAGE_CHARS_APPLIED"), 1))
+        _G.SDIT_CharacterDB = previousDatabase
     end)
     
     it("should highlight the invite button only while members are selected", function()

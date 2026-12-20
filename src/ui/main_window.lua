@@ -142,9 +142,25 @@ function MainWindow:CreateControlButtons()
         self:ToggleMinimize()
     end)
 
+    -- Character list (three bars), directly left of the minimize button
+    self.listButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_CharacterListButton",
+        self.buttonSize, self.buttonSize, "")
+    self.listButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -60, buttonY)
+    for index, offset in ipairs({ 4, 0, -4 }) do
+        local bar = self.listButton:CreateTexture(nil, "OVERLAY")
+        bar:SetTexture("Interface\\Buttons\\WHITE8X8")
+        bar:SetSize(14, 2)
+        bar:SetPoint("CENTER", self.listButton, "CENTER", 0, offset)
+        bar:SetVertexColor(0.85, 0.85, 0.9, 1.0)
+        self.listButton["bar" .. index] = bar
+    end
+    self.listButton:SetScript("OnClick", function()
+        self:OpenCharacterList()
+    end)
+
     self.settingsButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_SettingsButton",
         self.buttonSize, self.buttonSize, "")
-    self.settingsButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -60, buttonY)
+    self.settingsButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -88, buttonY)
     local settingsIcon = self.settingsButton:CreateTexture(nil, "OVERLAY")
     settingsIcon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
     settingsIcon:SetSize(18, 18)
@@ -242,6 +258,7 @@ function MainWindow:RegisterTableEventListeners()
     local function refreshGuildStatuses()
         if self.memberSelection then
             self.memberSelection.guildAPI:UpdateOnlineStatus(true)
+            self.memberSelection:RefreshAutoSelections()
         end
         if self.tableContainer then
             self.tableContainer:RefreshMemberStatuses()
@@ -250,6 +267,11 @@ function MainWindow:RegisterTableEventListeners()
 
     addon.events:RegisterEvent("GUILD_ROSTER_CHANGED", refreshGuildStatuses)
     addon.events:RegisterEvent("PLAYER_ZONE_CHANGED", refreshGuildStatuses)
+    addon.events:RegisterEvent("CHARACTER_DB_CHANGED", function()
+        if self.memberSelection then
+            self.memberSelection:RefreshAutoSelections()
+        end
+    end)
 
     -- Not every client fires the roster events reliably, so the visible window also polls
     local elapsed = 0
@@ -297,20 +319,30 @@ function MainWindow:RestoreImportedData()
     end
     
     local manager = self:GetImportManager()
-    if not manager:RestoreSavedData() then
+    local savedSelections = SDIT_Data and SDIT_Data.selectedMembers
+    
+    -- Suggestions must not replace (or be saved over) the characters the user picked before
+    self.restoringSelections = true
+    self.memberSelection.suspendAutoSelect = true
+    local restored = manager:RestoreSavedData()
+    if not restored then
+        self.restoringSelections = false
+        self.memberSelection.suspendAutoSelect = false
         return false
     end
     
     local tableContainer = self:GetTableContainer()
     tableContainer:RefreshLayout()
     
-    local savedSelections = SDIT_Data and SDIT_Data.selectedMembers
     if savedSelections and #savedSelections > 0 then
-        self.restoringSelections = true
         self.memberSelection:RestoreSelections(savedSelections, saved.members)
-        self.restoringSelections = false
         tableContainer:ShowRestoredSelections()
     end
+    
+    self.memberSelection.suspendAutoSelect = false
+    self.memberSelection:RefreshAutoSelections()
+    self.restoringSelections = false
+    self:SaveSelections()
     
     tableContainer:RefreshMemberStatuses()
     self:UpdateInviteButton()
@@ -402,6 +434,13 @@ function MainWindow:OnInviteClick()
     end
     
     return true
+end
+
+function MainWindow:OpenCharacterList()
+    if not self.characterListWindow then
+        self.characterListWindow = addon.CharacterListWindow:new()
+    end
+    self.characterListWindow:Toggle()
 end
 
 function MainWindow:OpenSettings()
