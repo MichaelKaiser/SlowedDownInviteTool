@@ -21,27 +21,15 @@ local CHARACTER_COLUMN_WIDTH = 170
 local CHECKBOX_SIZE = 16
 local STATE_KEY = "SlowedDownInviteTool_SettingsWindow"
 
--- Offsets from UIParent's TOPLEFT (y grows downward), the same convention as the main window.
 function SettingsWindow:SavePosition()
-    local manager = addon.windowStateManager
-    local left, top = self.frame:GetLeft(), self.frame:GetTop()
-    if manager and left and top then
-        manager:SavePosition(STATE_KEY, left, UIParent:GetHeight() - top)
+    if addon.windowStateManager then
+        addon.windowStateManager:SaveFramePosition(STATE_KEY, self.frame)
     end
 end
 
 function SettingsWindow:LoadPosition()
-    local manager = addon.windowStateManager
-    local x, y = nil, nil
-    if manager then
-        x, y = manager:LoadPosition(STATE_KEY)
-    end
-    if type(x) == "number" and type(y) == "number" then
-        self.frame:ClearAllPoints()
-        self.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
-        return true
-    end
-    return false
+    return addon.windowStateManager ~= nil
+        and addon.windowStateManager:RestoreFramePosition(STATE_KEY, self.frame)
 end
 
 function SettingsWindow:new(mainWindow)
@@ -387,16 +375,6 @@ function SettingsWindow:SetStatus(fontString, message, style)
     addon.Styles.ApplyTextStyle(fontString, style)
 end
 
-local function FormatNotesResult(notes)
-    if notes and notes.unsupported then
-        return addon.L("GUILD_NOTES_UNSUPPORTED")
-    end
-    if not notes or (notes.updated == 0 and notes.skipped == 0) then
-        return nil
-    end
-    return addon.L("GUILD_NOTES_RESULT"):format(notes.updated, notes.skipped)
-end
-
 function SettingsWindow:OnImportClick()
     local L = addon.L
     local result, reason, detail = addon.CharacterSync:ImportMappings(self.importInput:GetText())
@@ -420,7 +398,6 @@ function SettingsWindow:OnImportClick()
     if #result.errors > 0 then
         lines[#lines + 1] = L("MAPPING_IMPORT_SKIPPED"):format(#result.errors)
     end
-    lines[#lines + 1] = FormatNotesResult(result.notes)
     self:SetStatus(self.importStatus, table.concat(lines, " "), #result.errors > 0 and "warning" or "success")
     self.importInput:Clear()
     return true
@@ -539,8 +516,7 @@ function SettingsWindow:OnApplyClick()
     self:RenderCharacters()
 
     local message = L("MANAGE_CHARS_APPLIED"):format(result.changed)
-    local notes = FormatNotesResult(result.notes)
-    self:SetStatus(self.characterStatus, notes and (message .. " " .. notes) or message, "success")
+    self:SetStatus(self.characterStatus, message, "success")
     return true
 end
 

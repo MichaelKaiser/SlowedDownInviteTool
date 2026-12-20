@@ -22,8 +22,9 @@ require("src.ui.checkbox")
 require("src.ui.text_input")
 require("src.utils.json")
 require("src.core.character_database")
-require("src.core.guild_notes")
 require("src.core.character_sync")
+require("src.ui.settings_window")
+require("src.ui.character_list_window")
 
 -- ============================================================================
 -- Window State Manager Tests
@@ -454,6 +455,81 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertEqual(window.versionRows[2].version.text, "0.2.0")
         window:Hide()
         _G.IsInGuild = previousIsInGuild
+    end)
+
+    it("opens a searchable character list from the header button", function()
+        local MainWindow = require("src.ui.main_window")
+        local CharacterListWindow = require("src.ui.character_list_window")
+        local previousDatabase = _G.SDIT_CharacterDB
+        _G.SDIT_CharacterDB = nil
+        addon.windowStateManager.states = {}
+        local database = addon.CharacterDatabase
+        database:ImportMappings({
+            ["231797826022146048"] = { discordName = "Baturios | Micha", characters = { "Zeta", "Baturios Flitzeflink" } },
+            ["331797826022146049"] = { discordName = "Anna", characters = { "Annchen" } },
+        })
+
+        local main = MainWindow:new("TestWindowCharacterList")
+        main:Initialize()
+        AssertEqual(main.listButton.points[1][4], -60)
+        AssertEqual(main.minimizeButton.points[1][4], -32)
+        AssertEqual(main.settingsButton.points[1][4], -88)
+
+        main.listButton.scripts.OnClick()
+        local list = main.characterListWindow
+        AssertTrue(list.frame:IsShown())
+        AssertEqual(list.shownCount, 3)
+        AssertEqual(list.rows[1].character.text, "Annchen")
+        AssertEqual(list.rows[1].discord.text, "Anna")
+        AssertEqual(list.rows[2].character.text, "Baturios Flitzeflink")
+        AssertEqual(list.rows[3].character.text, "Zeta")
+        AssertFalse(list.clearButton:IsShown())
+
+        -- Typing alone does not filter; the lens button does, case-insensitively, on both columns
+        list.searchInput:SetText("MICHA")
+        list.searchInput.scripts.OnTextChanged(list.searchInput)
+        AssertTrue(list.clearButton:IsShown())
+        AssertEqual(list.shownCount, 3)
+        list.searchButton.scripts.OnClick()
+        AssertEqual(list.shownCount, 2)
+        AssertEqual(list.rows[1].character.text, "Baturios Flitzeflink")
+        AssertEqual(list.rows[2].character.text, "Zeta")
+        AssertFalse(list.rows[3].frame:IsShown())
+
+        list.searchInput:SetText("anna")
+        list.searchInput.scripts.OnEnterPressed(list.searchInput)
+        AssertEqual(list.shownCount, 1)
+        AssertEqual(list.rows[1].character.text, "Annchen")
+
+        list.searchInput:SetText("nothing")
+        list.searchButton.scripts.OnClick()
+        AssertEqual(list.shownCount, 0)
+        AssertEqual(list.message.text, addon.L("CHARACTER_LIST_NO_MATCH"))
+
+        list.clearButton.scripts.OnClick()
+        AssertEqual(list.searchInput:GetText(), "")
+        AssertFalse(list.clearButton:IsShown())
+        AssertEqual(list.shownCount, 3)
+
+        main.listButton.scripts.OnClick()
+        AssertFalse(list.frame:IsShown())
+
+        -- The window moves by its header and remembers where it was left
+        list.frame.left, list.frame.top = 200, 800
+        list.header.scripts.OnMouseDown(list.header, "LeftButton")
+        AssertTrue(list.frame.moving)
+        list.header.scripts.OnMouseUp(list.header, "LeftButton")
+        AssertFalse(list.frame.moving)
+        local x, y = addon.windowStateManager:LoadPosition("SlowedDownInviteTool_CharacterListWindow")
+        AssertEqual(x, 200)
+        AssertEqual(y, 280)
+        local reopened = CharacterListWindow:new()
+        local point = reopened.frame.points[#reopened.frame.points]
+        AssertEqual(point[4], 200)
+        AssertEqual(point[5], -280)
+
+        addon.windowStateManager.states = {}
+        _G.SDIT_CharacterDB = previousDatabase
     end)
 
     it("moves the settings window by its header", function()

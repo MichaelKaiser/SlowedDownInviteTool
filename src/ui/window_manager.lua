@@ -99,6 +99,26 @@ function WindowStateManager:LoadPosition(windowName)
     return nil, nil
 end
 
+-- Frame helpers: positions are offsets from UIParent's TOPLEFT (y grows downward).
+function WindowStateManager:SaveFramePosition(windowName, frame)
+    local left, top = frame:GetLeft(), frame:GetTop()
+    if not left or not top then
+        return false
+    end
+    self:SavePosition(windowName, left, UIParent:GetHeight() - top)
+    return true
+end
+
+function WindowStateManager:RestoreFramePosition(windowName, frame)
+    local x, y = self:LoadPosition(windowName)
+    if type(x) ~= "number" or type(y) ~= "number" then
+        return false
+    end
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
+    return true
+end
+
 function WindowStateManager:SetDefaultPosition(windowName, x, y)
     self.defaultStates[windowName] = self.defaultStates[windowName] or {}
     self.defaultStates[windowName].x = x

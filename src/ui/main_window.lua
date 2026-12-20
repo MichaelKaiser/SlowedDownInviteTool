@@ -142,9 +142,25 @@ function MainWindow:CreateControlButtons()
         self:ToggleMinimize()
     end)
 
+    -- Character list (three bars), directly left of the minimize button
+    self.listButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_CharacterListButton",
+        self.buttonSize, self.buttonSize, "")
+    self.listButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -60, buttonY)
+    for index, offset in ipairs({ 4, 0, -4 }) do
+        local bar = self.listButton:CreateTexture(nil, "OVERLAY")
+        bar:SetTexture("Interface\\Buttons\\WHITE8X8")
+        bar:SetSize(14, 2)
+        bar:SetPoint("CENTER", self.listButton, "CENTER", 0, offset)
+        bar:SetVertexColor(0.85, 0.85, 0.9, 1.0)
+        self.listButton["bar" .. index] = bar
+    end
+    self.listButton:SetScript("OnClick", function()
+        self:OpenCharacterList()
+    end)
+
     self.settingsButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_SettingsButton",
         self.buttonSize, self.buttonSize, "")
-    self.settingsButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -60, buttonY)
+    self.settingsButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -88, buttonY)
     local settingsIcon = self.settingsButton:CreateTexture(nil, "OVERLAY")
     settingsIcon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
     settingsIcon:SetSize(18, 18)
@@ -418,6 +434,13 @@ function MainWindow:OnInviteClick()
     end
     
     return true
+end
+
+function MainWindow:OpenCharacterList()
+    if not self.characterListWindow then
+        self.characterListWindow = addon.CharacterListWindow:new()
+    end
+    self.characterListWindow:Toggle()
 end
 
 function MainWindow:OpenSettings()

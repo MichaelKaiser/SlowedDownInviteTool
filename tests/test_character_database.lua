@@ -16,7 +16,6 @@ local AssertFalse = framework.AssertFalse
 
 require("src.utils.json")
 require("src.core.character_database")
-require("src.core.guild_notes")
 require("src.core.character_sync")
 
 local database = addon.CharacterDatabase
@@ -34,7 +33,6 @@ local current = nil
 local wire = {}
 local timers = {}
 local sentTypes = {}
-local realGuildNotesSync = addon.GuildNotes.Sync
 
 -- The sync module is a singleton, so the state of the simulated player is swapped in and out.
 local SYNC_FIELDS = { "outbox", "pumping", "offers", "expectedProvider" }
@@ -108,8 +106,6 @@ local function reset()
             return true
         end,
     }
-    _G.CanEditPublicNote, _G.CanEditOfficerNote = nil, nil
-    addon.GuildNotes.Sync = function() return { updated = 0, skipped = 0 } end
 end
 
 local function CountSent(messageType)
@@ -393,118 +389,6 @@ TestRunner:Describe("CharacterSync", function(it, suite)
         AssertFalse(sync:HandleMessage("SDIT", "DBU:7", "GUILD", "Alice-Realm"))
         AssertFalse(sync:HandleMessage("OTHER", "DBU:7", "GUILD", "Bob-Realm"))
         AssertEqual(CountSent("DBR"), 0)
-    end)
-end)
-
--- ============================================================================
--- Guild notes
--- ============================================================================
-
-TestRunner:Describe("GuildNotes", function(it, suite)
-    local originals = {}
-
-    suite.beforeEach = function()
-        reset()
-        addNode("Alice")
-        for _, name in ipairs({ "GetGuildRosterInfo", "GetNumGuildMembers", "CanEditPublicNote",
-            "CanEditOfficerNote", "GuildRosterSetPublicNote", "GuildRosterSetOfficerNote" }) do
-            originals[name] = _G[name]
-        end
-    end
-
-    suite.afterEach = function()
-        for name, value in pairs(originals) do
-            _G[name] = value
-        end
-    end
-
-    it("appends the tag to the end of a note", function()
-        local AppendTag = addon.GuildNotes.AppendTag
-        AssertEqual(AppendTag("", "[DC:Micha]"), "[DC:Micha]")
-        AssertEqual(AppendTag("Tank", "[DC:Micha]"), "Tank [DC:Micha]")
-        AssertEqual(AppendTag("Tank [DC:Micha]", "[DC:Micha]"), "Tank [DC:Micha]")
-        AssertEqual(AppendTag("Tank [DC:Old]", "[DC:Micha]"), "Tank [DC:Micha]")
-        local updated, reason = AppendTag("A note that is rather long", "[DC:Micha]")
-        AssertNil(updated)
-        AssertEqual(reason, "too_long")
-    end)
-
-    it("tags the notes of confirmed characters that the officer may edit", function()
-        local roster = {
-            { name = "Alice", note = "Tank", offnote = "" },
-            { name = "Bob", note = "A note that is rather long", offnote = "Raid" },
-            { name = "Carol", note = "", offnote = "" },
-        }
-        _G.GetNumGuildMembers = function() return #roster, #roster end
-        _G.GetGuildRosterInfo = function(index)
-            local member = roster[index]
-            return member and (member.name .. "-TestRealm"), "Member", 1, 60, "Warrior", "Orgrimmar",
-                member and member.note, member and member.offnote, true, 0, "WARRIOR", 0, 0, false
-        end
-        local written = {}
-        _G.CanEditPublicNote = function() return true end
-        _G.CanEditOfficerNote = function() return true end
-        _G.GuildRosterSetPublicNote = function(index, text) written["public" .. index] = text end
-        _G.GuildRosterSetOfficerNote = function(index, text) written["officer" .. index] = text end
-
-        useNode("Alice")
-        database:ImportMappings({
-            [MICHA] = { discordName = "Micha", characters = { "Alice", "Bob" } },
-        })
-        database:AddUnconfirmed(OTHER, "Other", "Carol")
-
-        local summary = realGuildNotesSync(addon.GuildNotes)
-
-        AssertEqual(written.public1, "Tank [DC:Micha]")
-        AssertEqual(written.officer1, "[DC:" .. MICHA .. "]")
-        AssertNil(written.public2)
-        AssertEqual(written.officer2, "Raid [DC:" .. MICHA .. "]")
-        AssertNil(written.public3)
-        AssertNil(written.officer3)
-        AssertEqual(summary.updated, 3)
-        AssertEqual(summary.skipped, 1)
-    end)
-
-    it("never calls the protected C_GuildInfo.SetNote and reports that notes cannot be edited", function()
-        local previousGuildInfo = _G.C_GuildInfo
-        local calls = 0
-        _G.GuildRosterSetPublicNote, _G.GuildRosterSetOfficerNote = nil, nil
-        _G.C_GuildInfo = { SetNote = function() calls = calls + 1 end }
-        _G.GetNumGuildMembers = function() return 1, 1 end
-        _G.GetGuildRosterInfo = function()
-            return "Alice-TestRealm", "Member", 1, 60, "Warrior", "Orgrimmar", "", "", true, 0, "WARRIOR", 0, 0, false, false, 0, "Player-1"
-        end
-        _G.CanEditPublicNote = function() return true end
-        _G.CanEditOfficerNote = function() return true end
-
-        useNode("Alice")
-        database:ImportMappings({ [MICHA] = { discordName = "Micha", characters = { "Alice" } } })
-        local summary = realGuildNotesSync(addon.GuildNotes)
-        _G.C_GuildInfo = previousGuildInfo
-
-        AssertEqual(calls, 0)
-        AssertTrue(summary.unsupported)
-        AssertEqual(summary.updated, 0)
-    end)
-
-    it("leaves notes alone without edit permission", function()
-        _G.GetNumGuildMembers = function() return 1, 1 end
-        _G.GetGuildRosterInfo = function()
-            return "Alice-TestRealm", "Member", 1, 60, "Warrior", "Orgrimmar", "", "", true, 0, "WARRIOR", 0, 0, false
-        end
-        local calls = 0
-        _G.CanEditPublicNote = function() return false end
-        _G.CanEditOfficerNote = function() return false end
-        _G.GuildRosterSetPublicNote = function() calls = calls + 1 end
-        _G.GuildRosterSetOfficerNote = function() calls = calls + 1 end
-
-        useNode("Alice")
-        database:ImportMappings({ [MICHA] = { discordName = "Micha", characters = { "Alice" } } })
-        local summary = realGuildNotesSync(addon.GuildNotes)
-
-        AssertEqual(calls, 0)
-        AssertEqual(summary.updated, 0)
-        AssertEqual(summary.skipped, 2)
     end)
 end)
 

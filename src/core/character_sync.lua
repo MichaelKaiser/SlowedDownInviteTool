@@ -362,18 +362,15 @@ end
 -- Officer actions
 -- ============================================================================
 
--- Writes the tags into the guild notes and, if the database changed, tells everybody about the
--- new database version.
+-- If the database changed, tells everybody about the new database version.
 function CharacterSync:_Publish(databaseChanged)
-    local notes = addon.GuildNotes and addon.GuildNotes:Sync() or { updated = 0, skipped = 0 }
     if databaseChanged and IsInGuild and IsInGuild() then
         self:AnnounceUpdate()
     end
-    return notes
 end
 
 -- Imports the JSON string with the Discord ID assignments; all imported assignments are confirmed.
--- Returns the import result (see CharacterDatabase:ImportMappings) plus the guild note summary,
+-- Returns the import result (see CharacterDatabase:ImportMappings),
 -- or nil and an error code: "empty", "invalid_json" (with the parser message) or "invalid_format".
 function CharacterSync:ImportMappings(text)
     if type(text) ~= "string" or not text:match("%S") then
@@ -390,14 +387,15 @@ function CharacterSync:ImportMappings(text)
         return nil, reason
     end
 
-    result.notes = self:_Publish(result.added + result.updated > 0)
+    self:_Publish(result.added + result.updated > 0)
     return result
 end
 
 -- Writes the status changes ({ id, char, status } entries) into the database and publishes them.
 function CharacterSync:ApplyStatusChanges(changes)
     local changed = GetDatabase():SetStatuses(changes)
-    return { changed = changed, notes = self:_Publish(changed > 0) }
+    self:_Publish(changed > 0)
+    return { changed = changed }
 end
 
 -- ============================================================================

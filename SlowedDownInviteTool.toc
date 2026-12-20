@@ -37,7 +37,6 @@ src/core/member_selection.lua
 src/core/invite_system.lua
 src/core/version_communication.lua
 src/core/character_database.lua
-src/core/guild_notes.lua
 src/core/character_sync.lua
 src/core/import_manager.lua
 src/core/raid_manager.lua
@@ -51,6 +50,7 @@ src/ui/icon_handler.lua
 src/ui/window_manager.lua
 src/ui/main_window.lua
 src/ui/settings_window.lua
+src/ui/character_list_window.lua
 src/ui/category_row.lua
 src/ui/character_row.lua
 src/ui/table_container.lua

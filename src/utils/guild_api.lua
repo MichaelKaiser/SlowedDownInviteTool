@@ -83,11 +83,11 @@ function GuildMemberAPI:_FetchGuildRoster()
 end
 
 function GuildMemberAPI:_GetMemberInfo(guildIndex)
-    -- GetGuildRosterInfo returns
+    -- WoW API: GetGuildRosterInfo returns
     -- name, rank, rankIndex, level, class, zone, note, officernote, online,
-    -- status, classFileName, achievementPoints, achievementRank, isMobile, canSoR, reputation, guid
+    -- status, classFileName, achievementPoints, achievementRank, isMobile, ...
     local name, rank, rankIndex, level, class, zone, note, offnote, isOnline,
-          _, classFileName, achievementPoints, achievementRank, isMobile, _, _, guid = GetGuildRosterInfo(guildIndex)
+          _, classFileName, achievementPoints, achievementRank, isMobile = GetGuildRosterInfo(guildIndex)
     
     if not name then
         return nil
@@ -111,7 +111,6 @@ function GuildMemberAPI:_GetMemberInfo(guildIndex)
         achievementPoints = achievementPoints or 0,
         achievementRank = achievementRank or 0,
         guildIndex = guildIndex,
-        guid = guid,
     }
     
     return memberData
