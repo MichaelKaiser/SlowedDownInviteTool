@@ -18,6 +18,12 @@ require("src.utils.table_utils")
 require("src.ui.styles")
 require("src.ui.window_manager")
 require("src.ui.main_window")
+require("src.ui.checkbox")
+require("src.ui.text_input")
+require("src.utils.json")
+require("src.core.character_database")
+require("src.core.guild_notes")
+require("src.core.character_sync")
 
 -- ============================================================================
 -- Window State Manager Tests
@@ -448,6 +454,99 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertEqual(window.versionRows[2].version.text, "0.2.0")
         window:Hide()
         _G.IsInGuild = previousIsInGuild
+    end)
+
+    it("moves the settings window by its header", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local window = SettingsWindow:new({})
+        AssertTrue(window.frame.movable)
+
+        window.header.scripts.OnMouseDown(window.header, "LeftButton")
+        AssertTrue(window.frame.moving)
+        window.header.scripts.OnMouseUp(window.header, "LeftButton")
+        AssertFalse(window.frame.moving)
+
+        window.header.scripts.OnMouseDown(window.header, "RightButton")
+        AssertFalse(window.frame.moving)
+    end)
+
+    it("switches between the settings tabs", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local window = SettingsWindow:new({})
+        window:Show()
+
+        AssertEqual(window.charactersTabButton.label.text, "Manage Chars")
+        AssertEqual(window.importTabButton.label.text, addon.L("SETTINGS_TAB_MAPPING_IMPORT"))
+        AssertTrue(window.tabs.versions.panel:IsShown())
+
+        window.importTabButton.scripts.OnClick()
+        AssertFalse(window.tabs.versions.panel:IsShown())
+        AssertTrue(window.tabs.import.panel:IsShown())
+        AssertTrue(window.importTabButton:IsHighlighted())
+        AssertFalse(window.versionTabButton:IsHighlighted())
+
+        window.charactersTabButton.scripts.OnClick()
+        AssertTrue(window.tabs.characters.panel:IsShown())
+        AssertFalse(window.tabs.import.panel:IsShown())
+    end)
+
+    it("imports character assignments from the settings tab", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local previousDatabase = _G.SDIT_CharacterDB
+        _G.SDIT_CharacterDB = nil
+        local window = SettingsWindow:new({})
+        window:Show()
+        window.importTabButton.scripts.OnClick()
+
+        window.importInput:SetText("{broken")
+        window.importButton.scripts.OnClick()
+        AssertTrue(window.importStatus.text:find("JSON", 1, true) ~= nil)
+        AssertEqual(#addon.CharacterDatabase:GetRows(), 0)
+
+        window.importInput:SetText('{"231797826022146048":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}')
+        window.importButton.scripts.OnClick()
+
+        local rows = addon.CharacterDatabase:GetRows()
+        AssertEqual(#rows, 1)
+        AssertEqual(rows[1].char, "Baturios Flitzeflink")
+        AssertEqual(rows[1].status, "confirmed")
+        AssertEqual(window.importInput:GetText(), "")
+        AssertEqual(window.importStatus.text, string.format(addon.L("MAPPING_IMPORT_RESULT"), 1, 0, 0))
+
+        window.importInput:SetText('{"event":{"name":"Raid"},"members":[]}')
+        window.importButton.scripts.OnClick()
+        AssertEqual(window.importStatus.text, addon.L("MAPPING_IMPORT_INVALID_FORMAT"))
+        _G.SDIT_CharacterDB = previousDatabase
+    end)
+
+    it("lists the assignments and applies status changes", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        local previousDatabase = _G.SDIT_CharacterDB
+        _G.SDIT_CharacterDB = nil
+        local database = addon.CharacterDatabase
+        database:AddUnconfirmed("231797826022146048", "Micha", "Baturios")
+        database:AddUnconfirmed("331797826022146049", "Anna", "Annchen")
+        local window = SettingsWindow:new({})
+        window:Show()
+        window.charactersTabButton.scripts.OnClick()
+
+        AssertEqual(window.characterRows[1].discord.text, "Anna")
+        AssertEqual(window.characterRows[1].character.text, "Annchen")
+        AssertEqual(window.characterRows[2].discord.text, "Micha")
+        AssertFalse(window.characterRows[1].checkbox:IsChecked())
+
+        window.applyButton.scripts.OnClick()
+        AssertEqual(window.characterStatus.text, addon.L("MANAGE_CHARS_NO_CHANGES"))
+
+        window.characterRows[2].checkbox.frame.scripts.OnClick()
+        AssertTrue(window.characterRows[2].checkbox:IsChecked())
+        AssertEqual(database:GetRows()[2].status, "unconfirmed")
+
+        window.applyButton.scripts.OnClick()
+        AssertEqual(database:GetRows()[2].status, "confirmed")
+        AssertEqual(database:GetRows()[1].status, "unconfirmed")
+        AssertEqual(window.characterStatus.text, string.format(addon.L("MANAGE_CHARS_APPLIED"), 1))
+        _G.SDIT_CharacterDB = previousDatabase
     end)
     
     it("should highlight the invite button only while members are selected", function()

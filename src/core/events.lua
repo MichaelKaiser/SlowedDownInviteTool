@@ -109,6 +109,7 @@ local CUSTOM_EVENTS = {
     "EVENT_DATA_IMPORTED",      -- When JSON data is imported
     "EVENT_DATA_CLEARED",       -- When event data is cleared
     "EVENT_MEMBER_CHANGED",     -- When a member's data changes
+    "CHARACTER_DB_CHANGED",     -- When the character assignment database changes
     
     -- UI Events
     "UI_WINDOW_OPENED",         -- When main window opens

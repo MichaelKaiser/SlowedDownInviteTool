@@ -28,7 +28,7 @@ function InviteSystem:new(partyGroupAPI, memberSelection)
     
     -- Configuration
     self.inviteDelay = 1.0  -- Seconds between invites (WoW rate limiting)
-    self.maxBatchSize = 10  -- Max invites per batch
+    self.maxBatchSize = 40  -- Max invites per batch
     
     -- Callbacks
     self.onInviteStart = nil
@@ -187,6 +187,8 @@ function InviteSystem:ExecuteInvites()
     self.inviteResults = results
     self.isInviting = false
     
+    self:_ShareCharacterAssignments(validated, results)
+    
     -- Generate feedback
     self:_GenerateFeedback(results, invalid)
     
@@ -210,6 +212,38 @@ function InviteSystem:ExecuteInvitesWithDelay()
     -- For now, just execute immediately
     -- TODO: Implement timer-based delayed execution
     return self:ExecuteInvites()
+end
+
+-- ============================================================================
+-- Character Assignments
+-- ============================================================================
+
+-- Members that signed up with their Discord identity only get a character picked by the inviter.
+-- That Discord ID / character combination is shared as unconfirmed assignment.
+function InviteSystem:_ShareCharacterAssignments(invites, results)
+    if not addon.CharacterSync or not results or not results.success then
+        return 0
+    end
+    
+    local invited = {}
+    for _, characterName in ipairs(results.success) do
+        invited[characterName] = true
+    end
+    
+    local shared = 0
+    for _, invite in ipairs(invites) do
+        local member = invite.memberData
+        local discord = member and member.discord
+        local hasCharacter = member and member.char and member.char ~= ""
+        -- Without a pick the invite falls back to the Discord name, which is no character
+        local isPicked = member and self.memberSelection:GetMemberSelection(member) == invite.characterName
+        if invited[invite.characterName] and discord and not hasCharacter and isPicked
+            and addon.CharacterSync:ShareAssignment(discord.id, discord.name, invite.characterName) then
+            shared = shared + 1
+        end
+    end
+    
+    return shared
 end
 
 -- ============================================================================

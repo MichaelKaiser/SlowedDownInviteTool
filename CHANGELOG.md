@@ -6,6 +6,23 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [Unreleased]
+
+### Added
+- Verteilte, versionierte Charakter-Datenbank (Discord-ID → Discord-Name und Charaktere, Status `unconfirmed`/`confirmed`), account-weit gespeichert (`SDIT_CharacterDB`)
+- Abgleich über den Addon-Channel: Beim Login fragt das Addon die höchste Datenbank-Version aller Online-Spieler ab und lädt nur die Änderungen seit der eigenen Version nach; Änderungen von Offizieren lösen bei allen Online-Spielern ein Update aus
+- Einstellungen, Karteikarte „Zuordnungsimport“: JSON-String (`{"<DiscordID>":{"discordName":"…","characters":["…"]}}`) importieren; alle importierten Zuordnungen sind `confirmed`
+- Einstellungen, Karteikarte „Manage Chars“: scrollbare Tabelle aller Zuordnungen mit Checkbox für den Status und dauerhaft sichtbarem Button „Übernehmen“
+- Beim Einladen von Mitgliedern, die sich nur mit ihrer Discord-ID angemeldet haben, wird die gewählte Kombination aus Discord-ID, Discord-Name und Charakter als `unconfirmed` an alle Online-Spieler verteilt (außer sie ist lokal schon bekannt)
+- Import und „Übernehmen“ ergänzen die Gildennotizen bestätigter Charaktere: Charakternotiz endet auf `[DC:<Discordname>]`, Offiziersnotiz auf `[DC:<DiscordID>]` (nur mit Bearbeitungsrecht, höchstens 31 Zeichen)
+- Die Charakter-Dropdown-Box wählt anhand der Datenbank automatisch den passenden Online-Charakter vor (bestätigte Zuordnungen zuerst)
+
+### Changed
+- Einstellungsfenster vergrößert, Karteikarten verwalten eigene Inhaltsbereiche; das Fenster ist über die Kopfzeile verschiebbar
+- Einladen: maximale Batch-Größe von 10 auf 40 erhöht
+
+---
+
 ## [1.1.0] - 2026-12-01 ✨ FEATURE RELEASE
 
 ### Added
