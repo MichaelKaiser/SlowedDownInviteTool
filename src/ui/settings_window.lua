@@ -15,7 +15,7 @@ local PANEL_PADDING = 10
 local TAB_BUTTON_HEIGHT = 28
 local ACTION_BUTTON_WIDTH = 110
 local ACTION_BUTTON_HEIGHT = 26
-local ACTION_AREA_HEIGHT = 44
+local ACTION_AREA_HEIGHT = 64
 local DISCORD_COLUMN_WIDTH = 200
 local CHARACTER_COLUMN_WIDTH = 170
 local CHECKBOX_SIZE = 16
@@ -81,6 +81,7 @@ function SettingsWindow:CreateFrame()
     end)
     frame:SetScript("OnHide", function()
         frame:StopMovingOrSizing()
+        if self.manualEditor then self.manualEditor:Hide() end
     end)
     self:LoadPosition()
 
@@ -255,13 +256,23 @@ function SettingsWindow:CreateCharactersPanel()
 
     self.applyButton = addon.Styles.CreateFlatButton(
         panel, nil, ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT, addon.L("BUTTON_APPLY"))
-    self.applyButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PANEL_PADDING, PANEL_PADDING)
+    self.applyButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PANEL_PADDING, PANEL_PADDING)
     self.applyButton:SetScript("OnClick", function()
         self:OnApplyClick()
     end)
 
-    self.characterStatus = self:CreateStatusText(panel, content:GetWidth() - PANEL_PADDING * 2 - ACTION_BUTTON_WIDTH - 10)
-    self.characterStatus:SetPoint("LEFT", self.applyButton, "RIGHT", 10, 0)
+    self.manualAddButton = addon.Styles.CreateFlatButton(
+        panel, nil, 140, ACTION_BUTTON_HEIGHT, addon.L("MANAGE_CHARS_MANUAL_ADD"))
+    self.manualAddButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PANEL_PADDING, PANEL_PADDING)
+    self.manualAddButton:SetScript("OnClick", function()
+        if not self.manualEditor then
+            self.manualEditor = addon.ManualCharacterEditor:new(self)
+        end
+        self.manualEditor:Show()
+    end)
+
+    self.characterStatus = self:CreateStatusText(panel, content:GetWidth() - PANEL_PADDING * 2)
+    self.characterStatus:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PANEL_PADDING, PANEL_PADDING + ACTION_BUTTON_HEIGHT + 5)
 
     if type(addon.events) == "table" and type(addon.events.RegisterEvent) == "function" then
         addon.events:RegisterEvent("CHARACTER_DB_CHANGED", function()

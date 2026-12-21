@@ -41,12 +41,12 @@ function Broker:Collect()
     local total, online = GetNumGuildMembers()
     local names = GetDiscordNames()
     for i = 1, total or 0 do
-        local name, rank, _, level, _, zone, note, _, isOnline, _, class = GetGuildRosterInfo(i)
+        local name, rank, rankIndex, level, _, zone, note, _, isOnline, _, class = GetGuildRosterInfo(i)
         if name and isOnline then
             name = addon.CharacterDatabase.NormalizeCharacterName(name) or name
             local assignment = names[name:lower()]
             rows[#rows + 1] = {
-                name = name, rank = rank or "", level = level or 0,
+                name = name, rank = rank or "", rankIndex = rankIndex, level = level or 0,
                 zone = zone or "", note = note or "", class = class,
                 discord = assignment and assignment.name or "",
             }
@@ -56,9 +56,11 @@ function Broker:Collect()
 end
 
 function Broker:Sort()
-    local key, ascending = self.sortKey, self.ascending
+    local key, ascending = self.sortKey == "rank" and "rankIndex" or self.sortKey, self.ascending
     table.sort(self.rows, function(a, b)
         local av, bv = a[key], b[key]
+        if av == nil and bv ~= nil then return false end
+        if bv == nil and av ~= nil then return true end
         if type(av) == "string" then av, bv = av:lower(), bv:lower() end
         if av == bv then return a.name:lower() < b.name:lower() end
         if ascending then return av < bv end

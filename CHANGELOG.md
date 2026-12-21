@@ -6,6 +6,23 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [1.3.0] - 2026-12-21 ✨ FEATURE RELEASE
+
+### Added
+- Gilden-Broker für LibDataBroker-Leisten: Gildenname und Online-/Gesamtzahl sowie ein Tooltip mit Nachricht des Tages und sortierbarer Online-Mitgliederliste
+- Broker-Tooltip mit Klassenfarben, Discord-Zuordnungen, Flüster- und Einladeaktionen sowie Buttons für Invitefenster und Offizierseinstellungen
+- Eigene Einstellungen für Schriftart, Schriftgröße und Hintergrund des Broker-Tooltips
+- „Manage Chars“: manuelles Hinzufügen unbestätigter Zuordnungen für noch nicht zugeordnete Gildenmitglieder, mit Auswahl bekannter Discordnamen und automatischer Discord-ID
+
+### Changed
+- Broker-Tooltip: Nachricht des Tages wird auf Tabellenbreite umgebrochen; Hinweise und Buttons sind im Tooltip angeordnet
+- „Manage Chars“: Button „Übernehmen“ befindet sich rechts
+
+### Fixed
+- Die Rangspalte im Broker-Tooltip sortiert nach Rangnummer statt nach Rangname
+
+---
+
 ## [1.2.0] - 2026-12-20 ✨ FEATURE RELEASE
 
 ### Added

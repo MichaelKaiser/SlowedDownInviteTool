@@ -55,6 +55,7 @@ src/ui/category_row.lua
 src/ui/character_row.lua
 src/ui/table_container.lua
 src/ui/dropdown.lua
+src/ui/manual_character_editor.lua
 src/ui/checkbox.lua
 src/ui/feedback_display.lua
 src/ui/text_input.lua

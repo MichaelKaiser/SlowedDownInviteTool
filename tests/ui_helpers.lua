@@ -46,7 +46,13 @@ function widgetMethods:GetHeight() return self.height end
 function widgetMethods:GetTop() return self.top end
 function widgetMethods:GetLeft() return self.left end
 function widgetMethods:GetEffectiveScale() return 1 end
+function widgetMethods:SetFrameLevel(level) self.frameLevel = level end
+function widgetMethods:GetFrameLevel() return self.frameLevel or (self.parent and self.parent:GetFrameLevel()) or 0 end
 function widgetMethods:IsMouseOver() return false end
+function widgetMethods:EnableKeyboard(enabled) self.keyboardEnabled = enabled end
+function widgetMethods:EnableMouse(enabled) self.mouseEnabled = enabled end
+function widgetMethods:SetVerticalScroll(offset) self.verticalScroll = offset end
+function widgetMethods:GetVerticalScroll() return self.verticalScroll or 0 end
 
 function widgetMethods:SetPoint(point, relativeTo, relativePoint, x, y)
     self.points[#self.points + 1] = { point, relativeTo, relativePoint, x, y }

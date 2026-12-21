@@ -93,15 +93,39 @@ framework.TestRunner:Describe("Guild broker", function(it, suite)
         broker:SortBy("level")
         equal(broker.rows[1].level, 60)
         broker:SortBy("rank")
-        equal(broker.rows[1].rank, "Member")
-        broker:SortBy("rank")
         equal(broker.rows[1].rank, "Officer")
+        broker:SortBy("rank")
+        equal(broker.rows[1].rank, "Member")
         for _, key in ipairs({ "name", "zone", "note", "discord" }) do
             broker:SortBy(key)
             truth(broker.rows[1][key]:lower() <= broker.rows[2][key]:lower())
             broker:SortBy(key)
             truth(broker.rows[1][key]:lower() >= broker.rows[2][key]:lower())
         end
+    end)
+
+    it("sorts the rank column by rank number, keeping missing ranks last", function()
+        roster[1][2], roster[1][3] = "Adept", 2
+        roster[2][2], roster[2][3] = "Zulu", 0
+        roster[#roster + 1] = {
+            "Ben Same", "Zulu", 0, 40, "Mage", "Zone", "", "", true, 0, "MAGE",
+        }
+        roster[#roster + 1] = {
+            "Missing Rank", "Unknown", nil, 40, "Mage", "Zone", "", "", true, 0, "MAGE",
+        }
+        broker:Update()
+        broker.object.OnEnter(CreateFrame("Frame"))
+        broker.frame.headers[3]:Click("LeftButton")
+        equal(broker.rows[1].name, "Ada First")
+        equal(broker.rows[2].name, "Ben Same")
+        equal(broker.rows[3].name, "Zoe Last")
+        equal(broker.rows[4].name, "Missing Rank")
+        equal(broker.frame.rowWidgets[1].cells[3].text, "Zulu")
+        broker.frame.headers[3]:Click("LeftButton")
+        equal(broker.rows[1].name, "Zoe Last")
+        equal(broker.rows[2].name, "Ada First")
+        equal(broker.rows[3].name, "Ben Same")
+        equal(broker.rows[4].name, "Missing Rank")
     end)
 
     it("renders interactive rows, class colors, actions and officer controls", function()

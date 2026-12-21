@@ -174,6 +174,7 @@ Das Addon führt eine versionierte Datenbank, die zwischen allen Spielern mit de
 - **Listen-Button (drei Balken)**: Links neben „_“ öffnet ein verschiebbares Fenster mit allen Charakteren (in Klassenfarbe) und ihren Discord-Namen. Suchtext eingeben und die Lupe (oder Enter) drücken filtert die Liste; das „x“ im Suchfeld setzt die Suche zurück.
 - **Einstellungen → Zuordnungsimport** (Offiziere): JSON einfügen und „Import“ drücken, z. B. `{"231797826022146048":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}`. Importierte Zuordnungen sind `confirmed`.
 - **Einstellungen → Manage Chars** (Offiziere): Tabelle aller Zuordnungen mit Checkbox (Haken = `confirmed`). „Übernehmen“ schreibt die Änderungen und stößt bei allen Online-Spielern ein Update an.
+- **Manuell Zufügen**: Im Editor ein noch nicht zugeordnetes Gildenmitglied auswählen und Discordname sowie die 17- bis 20-stellige Discord-ID eingeben. Alternativ über die Lupe einen bekannten Discordnamen mit automatisch eingetragener ID auswählen; „None“ kehrt zur manuellen Eingabe zurück. „Übernehmen“ speichert und verteilt die Zuordnung als `unconfirmed` und leert das Formular.
 
 ### Konfiguration
 
@@ -460,6 +461,7 @@ The addon keeps a versioned database that is synchronized between all addon user
 - **List button (three bars)**: Left of "_" it opens a movable window with all characters (in class color) and their Discord names. Type a search text and press the magnifier (or Enter) to filter; the "x" in the search field resets the search.
 - **Settings → Mapping Import** (officers): paste JSON and press "Import", e.g. `{"231797826022146048":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}`. Imported assignments are `confirmed`.
 - **Settings → Manage Chars** (officers): table of all assignments with a checkbox (checked = `confirmed`). "Apply" writes the changes and triggers an update for all online players.
+- **Add manually**: Select an unassigned guild member and enter a Discord name and its 17- to 20-digit Discord ID. Alternatively, use the magnifying glass to select a known Discord name and fill its ID automatically; "None" returns to manual input. "Apply" saves and shares the assignment as `unconfirmed` and clears the form.
 
 ### Configuration
 

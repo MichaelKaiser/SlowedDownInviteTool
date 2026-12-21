@@ -60,6 +60,7 @@ function Dropdown:CreateFrame()
     self.buttonText:SetPoint("LEFT", self.buttonFrame, "LEFT", 8, 0)
     self.buttonText:SetWidth(self.width - 30)
     self.buttonText:SetJustifyH("LEFT")
+    if self.maxVisibleItems then self.buttonText:SetWordWrap(false) end
     self.buttonText:SetText("")
     addon.Styles.ApplyTextStyle(self.buttonText, "normal")
     
@@ -105,26 +106,51 @@ function Dropdown:GetItemHeight()
 end
 
 function Dropdown:CreateMenu()
-    -- Calculate menu height (all items are drawn, so the background has to cover them)
-    local menuHeight = (#self.options + 1) * self:GetItemHeight()
+    local itemHeight = self:GetItemHeight()
+    local totalHeight = (#self.options + 1) * itemHeight
+    local menuHeight = self.maxVisibleItems and math.min(totalHeight, self.maxVisibleItems * itemHeight)
+        or totalHeight
     
     -- The menu frame and its item buttons are created once and reused, because frames are never freed
     if not self.menuFrame then
         -- Lives outside the owning row so that a scroll frame around the row does not clip it
         self.menuFrame = CreateFrame("Frame", nil, UIParent or self.frame, "BackdropTemplate")
         self.menuFrame:SetFrameStrata("DIALOG")
+        if self.maxVisibleItems then
+            self.menuFrame:SetFrameLevel(self.frame:GetFrameLevel() + 20)
+            self.menuFrame:SetClampedToScreen(true)
+        end
         self.menuFrame:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", 0, -2)
         
         -- Menu background
         self.menuFrame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
         self.menuFrame:SetBackdropColor(0.12, 0.12, 0.15, 0.95)
         self.menuFrame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.9)
+
+        if self.maxVisibleItems then
+            local scroll = CreateFrame("ScrollFrame", nil, self.menuFrame)
+            scroll:SetPoint("TOPLEFT", self.menuFrame, "TOPLEFT", 0, 0)
+            scroll:EnableMouseWheel(true)
+            scroll:SetScript("OnMouseWheel", function(scrollFrame, delta)
+                local maxScroll = math.max(0, self.menuContent:GetHeight() - scrollFrame:GetHeight())
+                scrollFrame:SetVerticalScroll(math.max(0, math.min(maxScroll,
+                    scrollFrame:GetVerticalScroll() - delta * self:GetItemHeight())))
+            end)
+            self.menuContent = CreateFrame("Frame", nil, scroll)
+            scroll:SetScrollChild(self.menuContent)
+            self.menuScroll = scroll
+        end
         
         self.itemPool = {}
     end
     
     self.menuFrame:Hide()
     self.menuFrame:SetSize(self.width, menuHeight)
+    if self.menuScroll then
+        self.menuScroll:SetSize(self.width, menuHeight)
+        self.menuContent:SetSize(self.width, totalHeight)
+        self.menuScroll:SetVerticalScroll(0)
+    end
     
     for _, item in ipairs(self.menuItems) do
         item.frame:Hide()
@@ -132,7 +158,7 @@ function Dropdown:CreateMenu()
     self.menuItems = {}
     
     -- Add empty option
-    self:_AddMenuItem(nil, "(None)", true)
+    self:_AddMenuItem(nil, self.emptyText or "(None)", true)
     
     -- Add all options
     for i, option in ipairs(self.options) do
@@ -150,13 +176,14 @@ local function ApplyMenuItemTextStyle(slot)
 end
 
 function Dropdown:_CreateMenuItemSlot()
-    local itemFrame = CreateFrame("Button", nil, self.menuFrame, "BackdropTemplate")
+    local itemFrame = CreateFrame("Button", nil, self.menuContent or self.menuFrame, "BackdropTemplate")
     itemFrame:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8"})
     itemFrame:SetBackdropColor(0.12, 0.12, 0.15, 0.6)
     
     local itemText = itemFrame:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
     itemText:SetPoint("LEFT", itemFrame, "LEFT", 8, 0)
     itemText:SetJustifyH("LEFT")
+    if self.maxVisibleItems then itemText:SetWordWrap(false) end
     
     -- value/text/isEmpty change when the slot is reused for another option
     local slot = { frame = itemFrame, fontString = itemText }
@@ -195,7 +222,7 @@ function Dropdown:_AddMenuItem(value, text, isEmpty)
     
     slot.frame:SetSize(self.width, itemHeight)
     slot.frame:ClearAllPoints()
-    slot.frame:SetPoint("TOPLEFT", self.menuFrame, "TOPLEFT", 0, -(itemIndex - 1) * itemHeight)
+    slot.frame:SetPoint("TOPLEFT", self.menuContent or self.menuFrame, "TOPLEFT", 0, -(itemIndex - 1) * itemHeight)
     slot.frame:SetBackdropColor(0.12, 0.12, 0.15, 0.6)
     slot.fontString:SetWidth(self.width - 16)
     slot.fontString:SetText(text)
