@@ -13,6 +13,10 @@ local function InitializeCommands()
 	else
 		addon.log.warn("Minimap button module not available")
 	end
+
+	if addon.GuildBroker then
+		addon.GuildBroker:Init()
+	end
 	
 	addon.log.debug("Command Router initialized")
 end

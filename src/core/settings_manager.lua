@@ -35,6 +35,13 @@ local DEFAULT_CONFIG = {
 		fontName = "Friz Quadrata TT",
 		fontPath = "Fonts\\FRIZQT__.TTF",
 	},
+
+	broker = {
+		fontName = "Friz Quadrata TT",
+		fontSize = 12,
+		background = "Blizzard Tooltip",
+		backgroundColor = {r=0.1, g=0.1, b=0.1, a=0.95},
+	},
 	
 	profilePerChar = true,
 }

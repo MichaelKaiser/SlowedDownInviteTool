@@ -60,5 +60,6 @@ src/ui/feedback_display.lua
 src/ui/text_input.lua
 src/ui/import_dialog.lua
 src/ui/minimap_button.lua
+src/ui/guild_broker.lua
 
 main.lua

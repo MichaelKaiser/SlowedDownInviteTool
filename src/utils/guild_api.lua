@@ -336,6 +336,9 @@ function GuildMemberAPI:IsPlayerGuildOfficer()
     if self:IsPlayerGuildMaster() then
         return true
     end
+    if C_GuildInfo and C_GuildInfo.IsGuildOfficer then
+        return C_GuildInfo.IsGuildOfficer() and true or false
+    end
     if UnitIsGuildOfficer then
         return UnitIsGuildOfficer("player") and true or false
     end

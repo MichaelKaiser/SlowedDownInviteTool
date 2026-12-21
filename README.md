@@ -13,6 +13,7 @@
 #### ✨ Hauptfunktionen
 
 - **JSON-Import**: Import von Event- und Mitglieder-Daten direkt aus Discord-Exporten
+- **Gilden-Broker**: Gildenname und Online-/Gesamtzahl in LibDataBroker-Leisten; Tooltip mit sortierbarer Online-Liste, Flüstern und Einladen
 - **Intelligente Kategorisierung**: Automatische Sortierung in Status-Kategorien (Angemeldet, Bank, Später) und Rollen (Tank, Heiler, DD)
 - **Blizzard-native Konfiguration**: Vollständige Integration in das Standard WoW Addon-Konfigurationsmenü
 - **EllesmereUI-Design**: Angepasste UI-Elemente für professionelle Optik
@@ -26,6 +27,14 @@
 - Kommando: `/sdit`
 - Minimap-Button: Linksklick auf das Addon-Icon
 - Konfiguration: Rechtsklick auf Minimap-Button oder `/sdit config`
+
+**Gilden-Broker:** In einer LibDataBroker-kompatiblen Leiste den Eintrag
+`SlowedDownInviteTool_Guild` aktivieren. Der Tooltip zeigt Nachricht des Tages,
+Online-Mitglieder und vorhandene Discord-Zuordnungen. Spaltenköpfe sortieren;
+Linksklick flüstert, Rechtsklick lädt ein. `+` öffnet das Invitefenster, das
+Zahnrad für Offiziere die Einstellungen. Schrift und Hintergrund sind unter
+„Broker-Tooltip“ konfigurierbar. Bei FuBar oder anderen Leisten ohne native
+LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
 
 **Daten importieren:**
 1. Exportiere Event-Daten aus WoWGroupPlaner Discord-Bot als JSON
@@ -56,6 +65,7 @@
 #### ✨ Features
 
 - **JSON Import**: Import event and member data directly from Discord exports
+- **Guild broker**: Guild name and online/total counts in LibDataBroker displays, with a sortable online roster, whisper and invite actions
 - **Smart Categorization**: Automatic sorting into status categories (Active, Bank, Late) and roles (Tank, Healer, DPS)
 - **Native Blizzard Configuration**: Full integration into standard WoW addon configuration menu
 - **EllesmereUI Design**: Customized UI elements for professional appearance
@@ -69,6 +79,13 @@
 - Command: `/sdit`
 - Minimap button: Left-click addon icon
 - Configuration: Right-click minimap button or `/sdit config`
+
+**Guild broker:** Enable `SlowedDownInviteTool_Guild` in a LibDataBroker display.
+The tooltip shows the message of the day, online members and known Discord
+assignments. Click headers to sort, left-click a row to whisper, or right-click
+to invite. `+` opens the invite window; the officer-only gear opens settings.
+Configure its font and background under “Broker tooltip”. FuBar and other
+displays without native LibDataBroker support require a compatible LDB bridge.
 
 **Import data:**
 1. Export event data from WoWGroupPlaner Discord bot as JSON

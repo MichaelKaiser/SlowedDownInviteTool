@@ -167,9 +167,46 @@ local function CreateConfigOptions()
 					},
 				},
 			},
+
+			broker = {
+				order = 4,
+				name = L.CONFIG_GROUP_BROKER,
+				type = "group",
+				args = {
+					fontName = {
+						order = 1, name = L.CONFIG_FONT, desc = L.CONFIG_DESC_BROKER_FONT,
+						type = "select",
+						values = function() return addon.FontManager:GetFontValues() end,
+						get = "GetBrokerFontName", set = "SetBrokerFontName",
+					},
+					fontSize = {
+						order = 2, name = L.CONFIG_FONT_SIZE, desc = L.CONFIG_DESC_BROKER_SIZE,
+						type = "range", min = 8, max = 24, step = 1,
+						get = "GetBrokerFontSize", set = "SetBrokerFontSize",
+					},
+					background = {
+						order = 3, name = L.CONFIG_BROKER_BACKGROUND,
+						desc = L.CONFIG_DESC_BROKER_BACKGROUND, type = "select",
+						values = function()
+							local values = { ["Blizzard Tooltip"] = L.CONFIG_BROKER_DEFAULT_BACKGROUND }
+							local media = GetLibrary("LibSharedMedia-3.0")
+							if media then
+								for _, name in ipairs(media:List("background")) do values[name] = name end
+							end
+							return values
+						end,
+						get = "GetBrokerBackground", set = "SetBrokerBackground",
+					},
+					backgroundColor = {
+						order = 4, name = L.CONFIG_BACKGROUND_COLOR,
+						desc = L.CONFIG_DESC_BROKER_COLOR, type = "color", hasAlpha = true,
+						get = "GetBrokerBackgroundColor", set = "SetBrokerBackgroundColor",
+					},
+				},
+			},
 			
 			profile = {
-				order = 4,
+				order = 5,
 				name = L.CONFIG_GROUP_PROFILE,
 				type = "group",
 				args = {
@@ -232,6 +269,35 @@ end
 
 function ConfigUI:GetFontName()
 	return Settings():GetSetting("appearance", "fontName", DEFAULT_FONT_NAME)
+end
+
+function ConfigUI:GetBrokerFontName()
+	return Settings():GetSetting("broker", "fontName", DEFAULT_FONT_NAME)
+end
+
+function ConfigUI:GetBrokerFontSize()
+	return Settings():GetSetting("broker", "fontSize", 12)
+end
+
+function ConfigUI:GetBrokerBackground()
+	return Settings():GetSetting("broker", "background", "Blizzard Tooltip")
+end
+
+function ConfigUI:GetBrokerBackgroundColor()
+	local color = Settings():GetSetting("broker", "backgroundColor", DEFAULT_BACKGROUND_COLOR)
+	return color.r, color.g, color.b, color.a
+end
+
+local function SetBrokerSetting(key, value)
+	Settings():SetSetting("broker", key, value)
+	if addon.GuildBroker then addon.GuildBroker:RefreshTooltip() end
+end
+
+function ConfigUI:SetBrokerFontName(_, value) SetBrokerSetting("fontName", value) end
+function ConfigUI:SetBrokerFontSize(_, value) SetBrokerSetting("fontSize", value) end
+function ConfigUI:SetBrokerBackground(_, value) SetBrokerSetting("background", value) end
+function ConfigUI:SetBrokerBackgroundColor(_, r, g, b, a)
+	SetBrokerSetting("backgroundColor", { r = r, g = g, b = b, a = a })
 end
 
 function ConfigUI:GetProfilePerChar()

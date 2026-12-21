@@ -1,0 +1,206 @@
+local framework = require("tests.test_framework")
+local helpers = require("tests.ui_config_helpers")
+local equal, truth = framework.AssertEqual, framework.AssertTrue
+
+helpers.InstallWoWMocks()
+UIParent:SetSize(1000, 800)
+local createFrame = CreateFrame
+_G.CreateFrame = function(...)
+    local frame = createFrame(...)
+    local createText = frame.CreateFontString
+    function frame:CreateFontString(...)
+        local text = createText(self, ...)
+        function text:SetFont(path, size) self.fontPath, self.fontSize = path, size; return true end
+        function text:SetWordWrap(value) self.wordWrap = value end
+        function text:SetNonSpaceWrap(value) self.nonSpaceWrap = value end
+        function text:GetStringWidth() return #self.text * (self.fontSize or 12) / 2 end
+        function text:GetStringHeight()
+            return (self.fontSize or 12) * math.max(1, math.ceil(self:GetStringWidth() / math.max(self.width, 1)))
+        end
+        return text
+    end
+    function frame:CreateTexture()
+        return { SetTexture = function() end, SetSize = function() end, SetPoint = function() end }
+    end
+    function frame:SetVerticalScroll(value) self.scrollValue = value end
+    function frame:GetVerticalScroll() return self.scrollValue or 0 end
+    function frame:IsMouseOver() return false end
+    function frame:GetCenter() return 500, 700 end
+    return frame
+end
+
+local addon = helpers.Load("src.core.events", "src.core.settings_manager", "src.core.config_ui",
+    "src.core.character_database", "src.utils.guild_api", "src.ui.fonts", "src.ui.styles", "src.ui.guild_broker")
+local broker = addon.GuildBroker
+local roster, inGuild, officer, requested, whispered, invited, opened, settingsOpened
+
+local function Reset()
+    _G.SDIT_Config, _G.SDIT_CharacterDB = nil, nil
+    roster = {
+        { "Zoe Last-Realm", "Member", 2, 9, "Mage", "Stormwind", "Hello", "", true, 0, "MAGE" },
+        { "Ada First-Realm", "Officer", 1, 60, "Warrior", "Durotar", "Note", "", true, 0, "WARRIOR" },
+        { "Offline", "Member", 2, 40, "Mage", "Elsewhere", "", "", false, 0, "MAGE" },
+    }
+    inGuild, officer, requested, whispered, invited, opened, settingsOpened = true, false, 0, nil, nil, false, false
+    _G.IsInGuild = function() return inGuild end
+    _G.GetGuildInfo = function() return inGuild and "Test Guild", nil, 2 end
+    _G.GetNumGuildMembers = function() return #roster, 2 end
+    _G.GetGuildRosterInfo = function(i) return unpack(roster[i]) end
+    _G.C_GuildInfo = {
+        GuildRoster = function() requested = requested + 1 end,
+        GetMOTD = function() return "Welcome!" end,
+        IsGuildOfficer = function() return officer end,
+    }
+    _G.ChatFrameUtil = { SendTell = function(name) whispered = name end }
+    _G.ChatFrame_SendTell = nil
+    _G.C_PartyInfo = { InviteUnit = function(name) invited = name end }
+    _G.GuildInfo = function() error("GuildInfo must not be called") end
+    _G.RAID_CLASS_COLORS = { MAGE = { r = .1, g = .2, b = .3 }, WARRIOR = { r = .4, g = .5, b = .6 } }
+    addon.core.GetMainWindow = function()
+        return { Show = function() opened = true end, OpenSettings = function() settingsOpened = true end }
+    end
+    helpers.InstallLibStub({ ["LibDataBroker-1.1"] = {
+        NewDataObject = function(_, _, object) return object end,
+    } })
+    broker.object, broker.frame, broker.rows = nil, nil, {}
+    broker.sortKey, broker.ascending = "name", true
+    addon.CharacterDatabase:ImportMappings({
+        ["12345678901234567"] = { discordName = "Ada Discord", characters = { "Ada First" } },
+    })
+    truth(broker:Init())
+end
+
+framework.TestRunner:Describe("Guild broker", function(it, suite)
+    suite.beforeEach = Reset
+
+    it("publishes live totals and online rows with full names and Discord assignments", function()
+        equal(broker.object.text, "Test Guild 2/3")
+        equal(#broker.rows, 2)
+        equal(broker.rows[1].name, "Ada First")
+        equal(broker.rows[1].discord, "Ada Discord")
+        equal(broker.rows[2].name, "Zoe Last")
+        equal(broker.rows[2].discord, "")
+        truth(requested > 0)
+        inGuild = false
+        broker.eventFrame:Fire("PLAYER_GUILD_UPDATE", "player")
+        equal(broker.object.text, "No guild 0/0")
+        equal(#broker.rows, 0)
+    end)
+
+    it("sorts numeric and text columns in both directions", function()
+        broker:SortBy("level")
+        equal(broker.rows[1].level, 9)
+        broker:SortBy("level")
+        equal(broker.rows[1].level, 60)
+        broker:SortBy("rank")
+        equal(broker.rows[1].rank, "Member")
+        broker:SortBy("rank")
+        equal(broker.rows[1].rank, "Officer")
+        for _, key in ipairs({ "name", "zone", "note", "discord" }) do
+            broker:SortBy(key)
+            truth(broker.rows[1][key]:lower() <= broker.rows[2][key]:lower())
+            broker:SortBy(key)
+            truth(broker.rows[1][key]:lower() >= broker.rows[2][key]:lower())
+        end
+    end)
+
+    it("renders interactive rows, class colors, actions and officer controls", function()
+        local owner = CreateFrame("Frame")
+        broker.object.OnEnter(owner)
+        local frame = broker.frame
+        equal(frame.motd.text, "Message of the day: Welcome!")
+        equal(frame.rowWidgets[1].cells[1].textColor[1], .4)
+        equal(frame.rowWidgets[2].cells[1].textColor[1], .1)
+        frame.rowWidgets[1]:Click("LeftButton")
+        frame.rowWidgets[2]:Click("RightButton")
+        equal(whispered, "Ada First")
+        equal(invited, "Zoe Last")
+        _G.ChatFrameUtil = nil
+        _G.ChatFrame_SendTell = function(name) whispered = name end
+        frame.rowWidgets[2]:Click("LeftButton")
+        equal(whispered, "Zoe Last")
+        frame.plus:Click("LeftButton")
+        truth(opened)
+        equal(frame.settings:IsShown(), false)
+        officer = true
+        broker:RefreshTooltip()
+        truth(frame.settings:IsShown())
+        frame.settings:Click("LeftButton")
+        truth(settingsOpened)
+        frame.headers[2]:Click("LeftButton")
+        equal(broker.rows[1].level, 9)
+    end)
+
+    it("updates on roster and database events and applies independent tooltip settings", function()
+        broker.object.OnEnter(CreateFrame("Frame"))
+        roster[1][9] = false
+        broker.eventFrame:Fire("GUILD_ROSTER_UPDATE")
+        equal(#broker.rows, 1)
+        equal(broker.frame.rowWidgets[2]:IsShown(), false)
+        addon.ConfigUI:SetBrokerFontSize(nil, 18)
+        addon.ConfigUI:SetBrokerBackgroundColor(nil, .2, .3, .4, .5)
+        equal(broker.frame.motd.fontSize, 18)
+        equal(broker.frame.hint.fontSize, 16)
+        equal(broker.frame.backdropColor[4], .5)
+        equal(addon.SettingsManager:GetSetting("appearance", "fontSize"), 12)
+        addon.CharacterDatabase:ImportMappings({
+            ["12345678901234567"] = { discordName = "Renamed", characters = { "Ada First" } },
+        })
+        equal(broker.rows[1].discord, "Renamed")
+    end)
+
+    it("wraps the MOTD within the table width without widening the tooltip", function()
+        broker.object.OnEnter(CreateFrame("Frame"))
+        local frame = broker.frame
+        local width, shortHeight = frame.width, frame.motd:GetStringHeight()
+        C_GuildInfo.GetMOTD = function() return string.rep("Long message ", 80) end
+        broker:RefreshTooltip()
+        equal(frame.width, width)
+        equal(frame.motd.width, frame.scroll.width)
+        truth(frame.motd.wordWrap)
+        equal(frame.motd.nonSpaceWrap, false)
+        truth(frame.motd:GetStringHeight() > shortHeight)
+        equal(frame.headers[1].points[1][5], -10 - frame.motd:GetStringHeight() - 8)
+    end)
+
+    it("keeps the styled buttons and smaller, wrapping hint inside the footer", function()
+        officer = true
+        broker.object.OnEnter(CreateFrame("Frame"))
+        local frame = broker.frame
+        equal(frame.plus.template, "BackdropTemplate")
+        equal(frame.plus.label.text, "+")
+        equal(frame.hint.fontSize, 10)
+        equal(frame.plus.points[1][1], "BOTTOMRIGHT")
+        equal(frame.plus.points[1][4], -10)
+        truth(frame.plus.points[1][5] >= 10)
+        equal(frame.settings.points[1][1], "RIGHT")
+        equal(frame.settings.points[1][2], frame.plus)
+        equal(frame.settings.points[1][4], -4)
+        truth(frame.hint.width + 2 * frame.plus.width + 4 < frame.scroll.width)
+
+        addon.ConfigUI:SetBrokerFontSize(nil, 8)
+        equal(frame.hint.fontSize, 6)
+        addon.ConfigUI:SetBrokerFontSize(nil, 24)
+        equal(frame.hint.fontSize, 22)
+        truth(frame.plus.points[1][5] >= 10)
+        truth(frame.hint.points[1][5] >= 10)
+    end)
+
+    it("sizes and scrolls the tooltip for a large online roster", function()
+        for i = 1, 80 do
+            roster[#roster + 1] = {
+                "Name " .. i, "Member", 2, 30, "Mage", "Stormwind",
+                "A longer public note that should wrap when necessary", "", true, 0, "MAGE",
+            }
+        end
+        broker:Update()
+        broker.object.OnEnter(CreateFrame("Frame"))
+        local frame = broker.frame
+        truth(frame.width <= UIParent:GetWidth())
+        truth(frame.scroll.content:GetHeight() > frame.scroll:GetHeight())
+        frame.scroll.scripts.OnMouseWheel(frame.scroll, -1)
+        truth(frame.scroll:GetVerticalScroll() > 0)
+    end)
+end)
+
+framework.TestRunner:Run()
