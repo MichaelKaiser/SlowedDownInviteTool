@@ -20,8 +20,17 @@ _G.CreateFrame = function(...)
         return text
     end
     function frame:CreateTexture()
-        return { SetTexture = function() end, SetSize = function() end, SetPoint = function() end }
+        local texture = createFrame("Texture", nil, self)
+        function texture:SetTexture(path) self.texture = path end
+        function texture:SetVertexColor(...) self.vertexColor = { ... } end
+        function texture:SetAllPoints(target) self.allPoints = target end
+        return texture
     end
+    function frame:SetHighlightTexture(path)
+        self.highlightTexture = self:CreateTexture()
+        self.highlightTexture:SetTexture(path)
+    end
+    function frame:GetHighlightTexture() return self.highlightTexture end
     function frame:SetVerticalScroll(value) self.scrollValue = value end
     function frame:GetVerticalScroll() return self.scrollValue or 0 end
     function frame:IsMouseOver() return false end
@@ -104,6 +113,34 @@ framework.TestRunner:Describe("Guild broker", function(it, suite)
         end
     end)
 
+    it("shows AFK clocks in an unsortable leading column and updates reused rows", function()
+        roster[1][10] = 1
+        roster[2][10] = 2
+        broker:Update()
+        broker.object.OnEnter(CreateFrame("Frame"))
+        local frame = broker.frame
+        equal(frame.rowWidgets[1].afkIcon:IsShown(), false)
+        truth(frame.rowWidgets[2].afkIcon:IsShown())
+        equal(frame.rowWidgets[2].afkIcon.texture, "Interface\\FriendsFrame\\StatusIcon-Away")
+        equal(frame.rowWidgets[2].afkIcon.points[1][4], 0)
+        truth(frame.rowWidgets[2].cells[1].points[1][4] > 0)
+        equal(frame.headers[1].text.text, addon.L.BROKER_NAME)
+        equal(frame.headers[1].points[1][4], 10 + frame.rowWidgets[2].cells[1].points[1][4])
+        equal(#frame.headers, 6)
+
+        frame.headers[2]:Click("LeftButton")
+        equal(broker.rows[1].name, "Zoe Last")
+        truth(frame.rowWidgets[1].afkIcon:IsShown())
+        equal(frame.rowWidgets[2].afkIcon:IsShown(), false)
+        roster[1][10], roster[2][10] = 0, 1
+        broker.eventFrame:Fire("GUILD_ROSTER_UPDATE")
+        equal(frame.rowWidgets[1].afkIcon:IsShown(), false)
+        truth(frame.rowWidgets[2].afkIcon:IsShown())
+        roster[2][10] = nil
+        broker.eventFrame:Fire("GUILD_ROSTER_UPDATE")
+        equal(frame.rowWidgets[2].afkIcon:IsShown(), false)
+    end)
+
     it("sorts the rank column by rank number, keeping missing ranks last", function()
         roster[1][2], roster[1][3] = "Adept", 2
         roster[2][2], roster[2][3] = "Zulu", 0
@@ -153,6 +190,23 @@ framework.TestRunner:Describe("Guild broker", function(it, suite)
         truth(settingsOpened)
         frame.headers[2]:Click("LeftButton")
         equal(broker.rows[1].level, 9)
+    end)
+
+    it("adds a translucent yellow hover highlight to data rows but not headers", function()
+        broker.object.OnEnter(CreateFrame("Frame"))
+        local frame = broker.frame
+        for _, row in ipairs(frame.rowWidgets) do
+            local highlight = row:GetHighlightTexture()
+            equal(highlight.texture, "Interface\\Buttons\\WHITE8X8")
+            equal(highlight.allPoints, row)
+            equal(highlight.vertexColor[1], 1)
+            truth(highlight.vertexColor[2] > 0)
+            equal(highlight.vertexColor[3], 0)
+            truth(highlight.vertexColor[4] > 0 and highlight.vertexColor[4] < 1)
+        end
+        for _, header in ipairs(frame.headers) do
+            equal(header:GetHighlightTexture(), nil)
+        end
     end)
 
     it("updates on roster and database events and applies independent tooltip settings", function()

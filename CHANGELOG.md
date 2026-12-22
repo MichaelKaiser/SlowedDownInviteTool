@@ -6,6 +6,14 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [1.4.0] - 2026-12-22 ✨ FEATURE RELEASE
+
+### Added
+- Broker-Tooltip: Uhrensymbol für AFK-Mitglieder in einer zusätzlichen Spalte
+- Broker-Tooltip: gelbe Hervorhebung der Zeile unter dem Mauszeiger
+
+---
+
 ## [1.3.0] - 2026-12-21 ✨ FEATURE RELEASE
 
 ### Added

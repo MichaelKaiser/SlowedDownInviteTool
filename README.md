@@ -30,7 +30,9 @@
 
 **Gilden-Broker:** In einer LibDataBroker-kompatiblen Leiste den Eintrag
 `SlowedDownInviteTool_Guild` aktivieren. Der Tooltip zeigt Nachricht des Tages,
-Online-Mitglieder und vorhandene Discord-Zuordnungen. Spaltenköpfe sortieren;
+Online-Mitglieder und vorhandene Discord-Zuordnungen. Ein Uhrensymbol links
+kennzeichnet AFK-Mitglieder; die Zeile unter dem Mauszeiger wird gelb hervorgehoben.
+Spaltenköpfe sortieren;
 Linksklick flüstert, Rechtsklick lädt ein. `+` öffnet das Invitefenster, das
 Zahnrad für Offiziere die Einstellungen. Schrift und Hintergrund sind unter
 „Broker-Tooltip“ konfigurierbar. Bei FuBar oder anderen Leisten ohne native
@@ -82,7 +84,9 @@ LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
 
 **Guild broker:** Enable `SlowedDownInviteTool_Guild` in a LibDataBroker display.
 The tooltip shows the message of the day, online members and known Discord
-assignments. Click headers to sort, left-click a row to whisper, or right-click
+assignments. A clock icon on the left marks AFK members, and the row under the
+mouse is highlighted in yellow. Click headers to sort,
+left-click a row to whisper, or right-click
 to invite. `+` opens the invite window; the officer-only gear opens settings.
 Configure its font and background under “Broker tooltip”. FuBar and other
 displays without native LibDataBroker support require a compatible LDB bridge.

@@ -41,13 +41,13 @@ function Broker:Collect()
     local total, online = GetNumGuildMembers()
     local names = GetDiscordNames()
     for i = 1, total or 0 do
-        local name, rank, rankIndex, level, _, zone, note, _, isOnline, _, class = GetGuildRosterInfo(i)
+        local name, rank, rankIndex, level, _, zone, note, _, isOnline, status, class = GetGuildRosterInfo(i)
         if name and isOnline then
             name = addon.CharacterDatabase.NormalizeCharacterName(name) or name
             local assignment = names[name:lower()]
             rows[#rows + 1] = {
                 name = name, rank = rank or "", rankIndex = rankIndex, level = level or 0,
-                zone = zone or "", note = note or "", class = class,
+                zone = zone or "", note = note or "", class = class, afk = status == 1,
                 discord = assignment and assignment.name or "",
             }
         end
@@ -187,6 +187,12 @@ local function GetRowWidget(frame, index)
     if row then return row end
     row = CreateFrame("Button", nil, frame.scroll.content)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+    row:GetHighlightTexture():SetAllPoints(row)
+    row:GetHighlightTexture():SetVertexColor(1, .82, 0, .2)
+    row.afkIcon = row:CreateTexture(nil, "OVERLAY")
+    row.afkIcon:SetTexture("Interface\\FriendsFrame\\StatusIcon-Away")
+    row.afkIcon:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
     row.cells = {}
     for i = 1, #columns do row.cells[i] = NewText(row) end
     row:SetScript("OnClick", function(self, button) RowClick(self, button, self.characterName) end)
@@ -223,10 +229,12 @@ function Broker:RefreshTooltip()
         end
         tableWidth = tableWidth + widths[i]
     end
-    tableWidth = tableWidth + gap * (#columns - 1)
+    local iconWidth = size
+    tableWidth = tableWidth + gap * (#columns - 1) + iconWidth + gap
     local available = math.max(200, UIParent:GetWidth() - 2 * padding - 20)
     if tableWidth > available then
-        local factor = (available - gap * (#columns - 1)) / (tableWidth - gap * (#columns - 1))
+        local fixedWidth = iconWidth + gap * #columns
+        local factor = (available - fixedWidth) / (tableWidth - fixedWidth)
         for i = 1, #widths do widths[i] = widths[i] * factor end
         tableWidth = available
     end
@@ -246,7 +254,7 @@ function Broker:RefreshTooltip()
     local motdHeight = math.max(size + 2, frame.motd:GetStringHeight())
     local headerY = padding + motdHeight + 8
     local headerHeight = size + 6
-    local x = 0
+    local x = iconWidth + gap
     for i, column in ipairs(columns) do
         local header = frame.headers[i]
         header:ClearAllPoints()
@@ -265,7 +273,9 @@ function Broker:RefreshTooltip()
         local row = GetRowWidget(frame, index)
         local classColor = RAID_CLASS_COLORS and RAID_CLASS_COLORS[data.class] or { r = 1, g = 1, b = 1 }
         local rowHeight = size + 4
-        x = 0
+        row.afkIcon:SetSize(iconWidth, iconWidth)
+        if data.afk then row.afkIcon:Show() else row.afkIcon:Hide() end
+        x = iconWidth + gap
         for i, column in ipairs(columns) do
             local cell = row.cells[i]
             ConfigureText(cell, path, size)
