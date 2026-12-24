@@ -12,6 +12,8 @@ MainWindow.__index = MainWindow
 
 -- Seconds between two checks of who is grouped and where the listed characters are
 local STATUS_POLL_INTERVAL = 1.0
+local RAID_CONVERSION_TIMEOUT = 5
+local RAID_CONFIRM_DIALOG = "SDIT_CONFIRM_RAID_CONVERSION"
 
 -- Offsets from UIParent's TOPLEFT (y grows downward), matching SetPosition().
 local function GetFrameOffsets(frame)
@@ -253,6 +255,7 @@ function MainWindow:RegisterTableEventListeners()
         if self.tableContainer then
             self.tableContainer:RefreshMemberStatuses()
         end
+        self:FinishRaidConversion()
     end)
 
     local function refreshGuildStatuses()
@@ -287,6 +290,7 @@ function MainWindow:RegisterTableEventListeners()
                 addon.log.error("Member status refresh failed: %s", tostring(err))
             end
         end
+        self:FinishRaidConversion()
     end)
     self.tableEventsRegistered = true
 end
@@ -401,7 +405,11 @@ end
 function MainWindow:OnInviteClick()
     local L = addon.L
     local tableContainer = self.tableContainer
-    
+
+    if self.pendingRaidPrompt or self.pendingRaidConversion then
+        return false
+    end
+
     if not tableContainer or tableContainer:GetMemberCount() == 0 then
         print("|cFFFFFF00" .. L.INFO_IMPORT_HINT .. "|r")
         return false
@@ -414,6 +422,44 @@ function MainWindow:OnInviteClick()
         return false
     end
     
+    local groupAPI = inviteSystem.partyGroupAPI
+    groupAPI:RefreshGroupStatus()
+    if tableContainer:GetMemberCount() > 5 and not groupAPI:IsInRaid() then
+        if groupAPI:GetGroupSize() <= 1 then
+            print("|cFFFFFF00" .. L.INVITE_RAID_SOLO .. "|r")
+        else
+            if not StaticPopupDialogs or not StaticPopup_Show then
+                addon.log.error("Raid conversion confirmation dialog is unavailable")
+                print("|cFFFF0000" .. L.INVITE_RAID_DIALOG_UNAVAILABLE .. "|r")
+                return false
+            end
+            StaticPopupDialogs[RAID_CONFIRM_DIALOG] = {
+                text = L.INVITE_RAID_CONFIRM,
+                button1 = YES,
+                button2 = NO,
+                OnAccept = function(_, window) window:AcceptRaidConversion() end,
+                OnCancel = function(_, window) window:CancelRaidConversion() end,
+                timeout = 0,
+                whileDead = true,
+                hideOnEscape = false,
+            }
+            self.pendingRaidPrompt = queuedCount
+            if not StaticPopup_Show(RAID_CONFIRM_DIALOG, nil, nil, self) then
+                self.pendingRaidPrompt = nil
+                addon.log.error("Could not display raid conversion confirmation")
+                print("|cFFFF0000" .. L.INVITE_RAID_DIALOG_UNAVAILABLE .. "|r")
+                return false
+            end
+            return true
+        end
+    end
+
+    return self:ExecuteQueuedInvites(queuedCount)
+end
+
+function MainWindow:ExecuteQueuedInvites(queuedCount)
+    local L = addon.L
+    local inviteSystem = self:GetInviteSystem()
     local executed, results = inviteSystem:ExecuteInvites()
     if not executed then
         print("|cFFFF0000" .. string.format(L.INVITE_ERROR, tostring(results)) .. "|r")
@@ -434,6 +480,71 @@ function MainWindow:OnInviteClick()
     end
     
     return true
+end
+
+function MainWindow:CancelRaidConversion()
+    local queuedCount = self.pendingRaidPrompt
+    self.pendingRaidPrompt = nil
+    if queuedCount then
+        self:ExecuteQueuedInvites(queuedCount)
+    end
+end
+
+function MainWindow:AcceptRaidConversion()
+    local queuedCount = self.pendingRaidPrompt
+    self.pendingRaidPrompt = nil
+    if not queuedCount then
+        return
+    end
+
+    local groupAPI = self:GetInviteSystem().partyGroupAPI
+    groupAPI:RefreshGroupStatus()
+    if groupAPI:IsInRaid() then
+        self:ExecuteQueuedInvites(queuedCount)
+        return
+    end
+    if groupAPI:GetGroupSize() <= 1 then
+        print("|cFFFFFF00" .. addon.L.INVITE_RAID_SOLO .. "|r")
+        self:ExecuteQueuedInvites(queuedCount)
+        return
+    end
+    if not C_Timer or not C_Timer.After then
+        addon.log.error("Cannot wait for raid conversion: timer unavailable")
+        print("|cFFFF0000" .. addon.L.INVITE_RAID_FAILED .. "|r")
+        return
+    end
+
+    local pending = { queuedCount = queuedCount }
+    self.pendingRaidConversion = pending
+    if not groupAPI:ConvertToRaid() then
+        self.pendingRaidConversion = nil
+        print("|cFFFF0000" .. addon.L.INVITE_RAID_FAILED .. "|r")
+        return
+    end
+    self:FinishRaidConversion()
+    C_Timer.After(RAID_CONVERSION_TIMEOUT, function()
+        if self.pendingRaidConversion == pending then
+            self:FinishRaidConversion()
+            if self.pendingRaidConversion == pending then
+                self.pendingRaidConversion = nil
+                addon.log.warn("Raid conversion was not confirmed")
+                print("|cFFFF0000" .. addon.L.INVITE_RAID_FAILED .. "|r")
+            end
+        end
+    end)
+end
+
+function MainWindow:FinishRaidConversion()
+    local pending = self.pendingRaidConversion
+    if not pending then
+        return
+    end
+    local groupAPI = self:GetInviteSystem().partyGroupAPI
+    groupAPI:RefreshGroupStatus()
+    if groupAPI:IsInRaid() then
+        self.pendingRaidConversion = nil
+        self:ExecuteQueuedInvites(pending.queuedCount)
+    end
 end
 
 function MainWindow:OpenCharacterList()

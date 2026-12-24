@@ -349,8 +349,11 @@ function PartyGroupAPI:ConvertToRaid()
     -- Convert party to raid
     if C_PartyInfo and C_PartyInfo.ConvertToRaid then
         C_PartyInfo.ConvertToRaid()
-    else
+    elseif ConvertToRaid then
         ConvertToRaid()
+    else
+        addon.log.error("Cannot convert to raid: no conversion API available")
+        return false
     end
     
     -- Update state

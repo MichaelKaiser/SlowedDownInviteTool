@@ -6,6 +6,14 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [1.5.0] - 2026-12-24 ✨ FEATURE RELEASE
+
+### Added
+- Bei Einladelisten mit mehr als fünf Teilnehmern fragt das Addon vor dem Einladen, ob die bestehende Gruppe in einen Schlachtzug umgewandelt werden soll.
+- Wer noch allein ist, wird beim nächsten Einladen nach dem Beitritt eines Gruppenmitglieds erneut gefragt.
+
+---
+
 ## [1.4.0] - 2026-12-22 ✨ FEATURE RELEASE
 
 ### Added

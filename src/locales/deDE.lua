@@ -103,6 +103,10 @@ local L_deDE = {
     INVITE_QUEUE_LABEL = "Einladungswarteschlange",
     INVITE_EXECUTING = "Laden %d Mitglied(er) ein...",
     INVITE_PARTIAL_SUCCESS = "%d von %d Mitgliedern eingeladen",
+    INVITE_RAID_CONFIRM = "Die Einladeliste enthält mehr als 5 Teilnehmer. Soll die Gruppe in einen Schlachtzug umgewandelt werden?",
+    INVITE_RAID_SOLO = "Eine Umwandlung ist erst möglich, wenn jemand der Gruppe beigetreten ist. Beim nächsten Einladen wirst du erneut gefragt.",
+    INVITE_RAID_FAILED = "Die Umwandlung in einen Schlachtzug wurde nicht bestätigt. Es wurden keine weiteren Einladungen gesendet.",
+    INVITE_RAID_DIALOG_UNAVAILABLE = "Die Bestätigung zur Schlachtzugsumwandlung konnte nicht angezeigt werden. Es wurden keine Einladungen gesendet.",
     
     -- Tooltip-Texte
     MINIMAP_BUTTON_HINT = "Linksklick: Öffnen | Rechtsklick: Konfiguration",

@@ -103,6 +103,10 @@ local L_enUS = {
     INVITE_QUEUE_LABEL = "Invite Queue",
     INVITE_EXECUTING = "Inviting %d member(s)...",
     INVITE_PARTIAL_SUCCESS = "%d of %d members invited",
+    INVITE_RAID_CONFIRM = "The invite list contains more than 5 participants. Convert the group to a raid?",
+    INVITE_RAID_SOLO = "You can convert to a raid once someone joins your group. You will be asked again the next time you invite.",
+    INVITE_RAID_FAILED = "The raid conversion was not confirmed. No further invitations were sent.",
+    INVITE_RAID_DIALOG_UNAVAILABLE = "The raid conversion confirmation could not be displayed. No invitations were sent.",
     
     -- Tooltip-Texte
     MINIMAP_BUTTON_HINT = "Left-click: Open | Right-click: Config",

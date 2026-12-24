@@ -155,6 +155,8 @@ Wenn ein Spieler keinen WoW-Charakter hat (`char: null`):
 4. Das Addon versendet die Einladungen automatisch
 5. Bestätigung im Chat: "✅ Einladungen versendet"
 
+Enthält die Einladeliste mehr als fünf Teilnehmer und besteht bereits eine Gruppe, fragt das Addon vor dem Einladen nach der Umwandlung in einen Schlachtzug. Bei „Nein“ werden die Einladungen weiterhin als Gruppe versendet. Bist du noch allein, lade zuerst jemanden ein; beim nächsten Klick auf **Invite** erscheint die Frage, sobald die Gruppe besteht.
+
 **Tipps:**
 - Pro Einladung ~100ms Wartezeit
 - Bei 20 Spielern: ~2 Sekunden
@@ -441,6 +443,8 @@ If a player has no WoW character (`char: null`):
 3. Click **[Invite]** button
 4. The addon sends invitations automatically
 5. Confirmation in chat: "✅ Invitations sent"
+
+If the invite list contains more than five participants and you are already in a party, the addon asks whether to convert it to a raid before inviting. If you decline, invitations are still sent to the party. If you are alone, invite someone first; the question appears the next time you click **Invite** once the party exists.
 
 **Tips:**
 - Per invitation ~100ms wait time

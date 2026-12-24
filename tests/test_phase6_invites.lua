@@ -561,6 +561,154 @@ TestRunner:Describe("InviteSystem", function(it, suite)
 end)
 
 -- ============================================================================
+-- Main window raid conversion prompt
+-- ============================================================================
+
+TestRunner:Describe("Invite list raid conversion", function(it, suite)
+    local MainWindow = require("src.ui.main_window")
+    local oldDialogs, oldShow, oldTimer, oldEvents, oldYes, oldNo
+    local shown, timer, listeners
+
+    suite.beforeEach = function()
+        helpers.reset()
+        oldDialogs, oldShow, oldTimer, oldEvents = _G.StaticPopupDialogs, _G.StaticPopup_Show, _G.C_Timer, addon.events
+        oldYes, oldNo = _G.YES, _G.NO
+        _G.YES, _G.NO = "Yes", "No"
+        _G.StaticPopupDialogs = {}
+        shown, timer, listeners = nil, nil, {}
+        _G.StaticPopup_Show = function(name, _, _, data)
+            shown = { dialog = StaticPopupDialogs[name], data = data }
+            return shown
+        end
+        _G.C_Timer = { After = function(_, callback) timer = callback end }
+        addon.events = { RegisterEvent = function(_, name, callback) listeners[name] = callback end }
+    end
+    suite.afterEach = function()
+        _G.StaticPopupDialogs, _G.StaticPopup_Show, _G.C_Timer, addon.events = oldDialogs, oldShow, oldTimer, oldEvents
+        _G.YES, _G.NO = oldYes, oldNo
+    end
+
+    local function NewWindow(count)
+        local members = {}
+        for i = 1, count do
+            members[i] = { char = "Player" .. i }
+        end
+        local api = addon.PartyGroupAPI:new()
+        local selection = { ResolveFinalCharacterName = function(_, member) return member.char end }
+        local window = MainWindow:new()
+        window.inviteSystem = addon.InviteSystem:new(api, selection)
+        window.tableContainer = {
+            GetMemberCount = function() return count end,
+            GetCheckedMembers = function() return members end,
+            RefreshMemberStatuses = function() end,
+        }
+        window.frame = CreateFrame("Frame")
+        window:RegisterTableEventListeners()
+        return window
+    end
+
+    it("prompts based on all displayed members and invites on decline", function()
+        helpers.setGroup({ "Other" }, false)
+        local window = NewWindow(6)
+        window.tableContainer.GetCheckedMembers = function() return { { char = "Player1" } } end
+
+        AssertTrue(window:OnInviteClick())
+        AssertNotNil(shown)
+        AssertEqual(#helpers.invited, 0)
+        AssertFalse(window:OnInviteClick())
+        shown.dialog.OnCancel(nil, shown.data)
+        AssertEqual(Names(helpers.invited), "Player1")
+        AssertEqual(helpers.convertedToRaid, 0)
+    end)
+
+    it("waits for the raid roster before sending the queued invitations", function()
+        helpers.setGroup({ "Other" }, false)
+        local window = NewWindow(6)
+        window:OnInviteClick()
+        shown.dialog.OnAccept(nil, shown.data)
+
+        AssertEqual(helpers.convertedToRaid, 1)
+        AssertEqual(#helpers.invited, 0)
+        AssertFalse(window:OnInviteClick())
+        helpers.setGroup({ "Other" }, true)
+        listeners.GROUP_CHANGED()
+        AssertEqual(#helpers.invited, 6)
+        timer()
+        AssertEqual(#helpers.invited, 6)
+    end)
+
+    it("does not send invitations when conversion is not confirmed", function()
+        helpers.setGroup({ "Other" }, false)
+        local window = NewWindow(6)
+        window:OnInviteClick()
+        shown.dialog.OnAccept(nil, shown.data)
+        timer()
+
+        AssertEqual(#helpers.invited, 0)
+        AssertNil(window.pendingRaidConversion)
+        AssertTrue(window:OnInviteClick())
+    end)
+
+    it("invites without converting if the group becomes a raid while the prompt is open", function()
+        helpers.setGroup({ "Other" }, false)
+        local window = NewWindow(6)
+        window:OnInviteClick()
+        helpers.setGroup({ "Other" }, true)
+        shown.dialog.OnAccept(nil, shown.data)
+
+        AssertEqual(helpers.convertedToRaid, 0)
+        AssertEqual(#helpers.invited, 6)
+    end)
+
+    it("does not prompt for five members or an existing raid", function()
+        helpers.setGroup({ "Other" }, false)
+        NewWindow(5):OnInviteClick()
+        AssertNil(shown)
+        AssertEqual(#helpers.invited, 5)
+
+        helpers.reset()
+        helpers.setGroup({ "Other" }, true)
+        NewWindow(6):OnInviteClick()
+        AssertNil(shown)
+        AssertEqual(#helpers.invited, 6)
+    end)
+
+    it("invites while solo and asks on the next click after a member joins", function()
+        local window = NewWindow(6)
+        window:OnInviteClick()
+        AssertNil(shown)
+        AssertTrue(#helpers.invited > 0)
+
+        helpers.setGroup({ "Other" }, false)
+        window:OnInviteClick()
+        AssertNotNil(shown)
+    end)
+
+    it("reports an unavailable conversion API without inviting", function()
+        helpers.setGroup({ "Other" }, false)
+        local window = NewWindow(6)
+        window:OnInviteClick()
+        local original = _G.C_PartyInfo.ConvertToRaid
+        _G.C_PartyInfo.ConvertToRaid = nil
+        shown.dialog.OnAccept(nil, shown.data)
+        _G.C_PartyInfo.ConvertToRaid = original
+
+        AssertNil(window.pendingRaidConversion)
+        AssertEqual(#helpers.invited, 0)
+    end)
+
+    it("does not invite if the confirmation cannot be displayed", function()
+        helpers.setGroup({ "Other" }, false)
+        local window = NewWindow(6)
+        _G.StaticPopup_Show = function() return nil end
+
+        AssertFalse(window:OnInviteClick())
+        AssertNil(window.pendingRaidPrompt)
+        AssertEqual(#helpers.invited, 0)
+    end)
+end)
+
+-- ============================================================================
 -- FeedbackDisplay
 -- ============================================================================
 
