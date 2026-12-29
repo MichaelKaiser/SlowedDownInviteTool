@@ -10,9 +10,14 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ### Added
 - Die Versionsübersicht zeigt zusätzlich die je Charakter aktiven Module. Ältere Addon-Versionen erscheinen als „unbekannt“, inzwischen abgemeldete Charaktere als „(offline)“.
-- Module „Invite“, „Gildenmanagement“ und „Gilden-Broker“ lassen sich pro Charakter in den Optionen (`/sdit config`, Gruppe „Module“) ein- und ausschalten; die Übersicht zeigt den Zustand jedes Moduls.
+- Module „Invite“, „Gildenmanagement“ und „Gilden-Broker“ lassen sich pro Charakter in den Optionen (`/sdtools config`, Gruppe „Module“) ein- und ausschalten; die Übersicht zeigt den Zustand jedes Moduls.
 
 ### Changed
+- Das Addon heißt jetzt **Slowed Down Tools**. Ordner, TOC, gespeicherte Daten und Addon-Kanal behalten den bisherigen Namen; ein Update übernimmt alle Daten.
+- Neuer Hauptbefehl `/sdtools`; `/sdit`, `/sdi` und `/sloweddowninvitetool` funktionieren übergangsweise weiter.
+- Die Charakterdatenbank wird je Gilde geführt. Die bisherigen Zuordnungen übernimmt die Gilde des ersten Charakters mit Gilde nach dem Update; die Altdaten bleiben für einen Rückfall unverändert gespeichert.
+- Alte Standard-Fenstergrößen und Schriftkennungen werden nur noch einmal umgestellt. Wer später bewusst eine dieser Größen wählt, behält sie.
+- Das Release-Paket heißt `SlowedDownTools-<Version>.zip`.
 - Die Versionsabfrage fragt frühestens alle 10 Sekunden neu; dazwischen bleibt die Liste stehen und wird weiter ergänzt.
 - Gildenmanagement und die von der Rolle abhängigen Buttons folgen Rollenwechseln und verspätet geladenen Gildendaten sofort, ohne Reload.
 - Der Code der Module liegt jetzt in eigenen Ordnern (`src/modules/invite`, `guild`, `broker`).

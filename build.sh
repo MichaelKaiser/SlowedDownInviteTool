@@ -1,6 +1,7 @@
 #!/bin/bash
-# Build script for SlowedDownInviteTool addon (Linux/macOS compatible)
+# Build script for Slowed Down Tools (Linux/macOS compatible)
 # Erstellt ein Addon-Package für Release und Curseforge Deployment
+# Der Ordner im Paket heißt weiterhin SlowedDownInviteTool, damit gespeicherte Daten erhalten bleiben.
 
 VERSION="${1:-0.0.0}"
 INCLUDE_TESTS="${2:-false}"
@@ -29,7 +30,7 @@ function print_error() {
 }
 
 # Start
-print_header "SlowedDownInviteTool Build Script"
+print_header "Slowed Down Tools Build Script"
 echo "Version: $VERSION"
 echo "Include Tests: $INCLUDE_TESTS"
 echo "Include Docs: $INCLUDE_DOCS"
@@ -68,6 +69,12 @@ else
     exit 1
 fi
 
+# Bundled libraries and game-ready textures (the source PNGs are not loadable by WoW)
+cp -r libs "build/SlowedDownInviteTool/"
+mkdir -p build/SlowedDownInviteTool/assets
+cp assets/*.tga build/SlowedDownInviteTool/assets/
+print_success "Copied: libs/ and assets/*.tga"
+
 # Optional: Copy tests
 if [ "$INCLUDE_TESTS" = "true" ] && [ -d "tests" ]; then
     cp -r "tests" "build/SlowedDownInviteTool/"
@@ -91,14 +98,17 @@ fi
 
 # Validate structure
 print_header "Validating Structure"
-files=("build/SlowedDownInviteTool/SlowedDownInviteTool.toc" "build/SlowedDownInviteTool/main.lua" "build/SlowedDownInviteTool/src")
-for file in "${files[@]}"; do
-    if [ ! -e "$file" ]; then
+# Everything the TOC lists must be in the package, plus the files the code and the libraries load
+required_files="$(grep -v '^#' SlowedDownInviteTool.toc | tr -d '\r' | grep .)
+SlowedDownInviteTool.toc libs/LibStub/LibStub.lua assets/addon_icon.tga assets/minimap_icon.tga
+assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga"
+for file in $required_files; do
+    if [ ! -e "build/SlowedDownInviteTool/$file" ]; then
         print_error "Missing required file: $file"
         exit 1
     fi
-    print_success "Found: $file"
 done
+print_success "Found all required files"
 
 # Count files
 print_header "Build Statistics"
@@ -111,9 +121,9 @@ echo "Total size: $total_size"
 # Create zip file
 print_header "Creating Package"
 if [ "$VERSION" != "0.0.0" ]; then
-    ZIP_NAME="SlowedDownInviteTool-$VERSION.zip"
+    ZIP_NAME="SlowedDownTools-$VERSION.zip"
 else
-    ZIP_NAME="SlowedDownInviteTool.zip"
+    ZIP_NAME="SlowedDownTools.zip"
 fi
 
 ZIP_PATH="build/$ZIP_NAME"
@@ -138,17 +148,17 @@ fi
 print_header "Creating Release Notes"
 NOTES_PATH="build/RELEASE_NOTES.txt"
 cat > "$NOTES_PATH" << EOF
-SlowedDownInviteTool $VERSION
+Slowed Down Tools $VERSION
 ==============================
 
 Release Date: $(date +%Y-%m-%d)
 Package: $ZIP_NAME
 
 Installation:
-1. Extract to: World of Warcraft/_retail_/Interface/AddOns/
+1. Extract to: World of Warcraft/_retail_/Interface/AddOns/ (folder SlowedDownInviteTool)
 2. Restart World of Warcraft
 3. Enable addon if needed
-4. Use command: /sdit
+4. Use command: /sdtools
 
 For more information, see README.md
 

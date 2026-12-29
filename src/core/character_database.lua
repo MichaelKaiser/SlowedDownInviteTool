@@ -22,8 +22,8 @@ local CharacterDatabase = {
 -- Storage and normalization
 -- ============================================================================
 
--- SDIT_CharacterDB is an account wide saved variable and only exists after the addon has loaded,
--- so it is created on first use.
+-- Every guild has its own database and version (see Storage:CharacterStore), so the store is
+-- resolved on every access.
 local function GetStore()
     return addon.Storage:CharacterStore()
 end
@@ -224,7 +224,9 @@ end
 -- Records a suggestion made by inviting a player; returns the new record, or nil when the
 -- combination is already known (or invalid) and nothing has to be shared.
 function CharacterDatabase:AddUnconfirmed(discordId, discordName, characterName)
-    if not self.IsValidDiscordId(discordId) or self:HasAssignment(discordId, characterName) then
+    -- Without a guild there is nothing to store the suggestion in or to share it with
+    if not addon.Storage:GuildKey() or not self.IsValidDiscordId(discordId)
+        or self:HasAssignment(discordId, characterName) then
         return nil
     end
 

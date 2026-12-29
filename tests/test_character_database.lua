@@ -563,4 +563,84 @@ TestRunner:Describe("Character suggestions", function(it, suite)
     end)
 end)
 
+-- ============================================================================
+-- One database per guild
+-- ============================================================================
+
+local function Legacy()
+    return {
+        version = 3,
+        entries = {
+            [MICHA] = {
+                discordName = "Micha", nameRev = 1,
+                chars = { Baturios = { status = "confirmed", rev = 3 } },
+            },
+            broken = "not an entry",
+        },
+    }
+end
+
+TestRunner:Describe("Character database per guild", function(it, suite)
+    suite.beforeEach = function()
+        reset()
+        addNode("Alice")
+        sync:OnGuildChanged()
+        _G.SDIT_CharacterDB = Legacy()
+    end
+
+    it("gives the former account wide data to the first guild and keeps the source", function()
+        AssertEqual(database:GetVersion(), 3)
+        AssertEqual(database:GetCharacters(MICHA)[1].char, "Baturios")
+        AssertEqual(#database:GetRows(), 1)
+        AssertEqual(_G.SDIT_CharacterDB.adoptedBy, "Test Guild-")
+
+        database:SetStatuses({ { id = MICHA, char = "Baturios", status = "unconfirmed" } })
+
+        AssertEqual(_G.SDIT_CharacterDB.version, 3)
+        AssertEqual(_G.SDIT_CharacterDB.entries[MICHA].chars.Baturios.status, "confirmed")
+        AssertEqual(_G.SDIT_CharacterDB.entries.broken, "not an entry")
+    end)
+
+    it("keeps the guilds apart and adopts the former data only once", function()
+        database:SetStatuses({ { id = MICHA, char = "Baturios", status = "unconfirmed" } })
+
+        helpers.guildName = "Other Guild"
+        AssertEqual(database:GetVersion(), 0)
+        AssertEqual(#database:GetRows(), 0)
+        database:ImportMappings({ [OTHER] = { discordName = "Other", characters = { "Zweitchar" } } })
+
+        helpers.guildName = "Test Guild"
+        AssertEqual(#database:GetRows(), 1)
+        AssertEqual(database:GetCharacters(MICHA)[1].status, "unconfirmed")
+    end)
+
+    it("neither shows nor stores assignments while the guild is unknown", function()
+        helpers.guildName = nil
+
+        AssertEqual(#database:GetRows(), 0)
+        AssertNil(database:AddUnconfirmed(OTHER, "Other", "Zweitchar"))
+        local requested, reason = sync:RequestSync()
+        AssertFalse(requested)
+        AssertEqual(reason, "guild_unknown")
+        AssertNil(_G.SDIT_CharacterDB.guilds)
+        AssertNil(_G.SDIT_CharacterDB.adoptedBy)
+    end)
+
+    it("asks for the database once a late loaded guild is known", function()
+        helpers.guildName = nil
+        sync:OnGuildChanged()
+        sync.loginSyncDue = true
+        sync.expectedProvider = "Bob"
+
+        helpers.guildName = "Test Guild"
+        sync:OnGuildChanged()
+
+        AssertNil(sync.expectedProvider)
+        AssertEqual(CountSent("DBQ"), 1)
+        sync:OnGuildChanged()
+        AssertEqual(CountSent("DBQ"), 1)
+        sync.loginSyncDue = nil
+    end)
+end)
+
 TestRunner:Run()

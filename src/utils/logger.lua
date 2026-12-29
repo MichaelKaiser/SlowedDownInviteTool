@@ -166,10 +166,10 @@ end
 -- Global Logger Instance
 -- ============================================================================
 
-local globalLogger = Logger:new("SlowedDownInviteTool")
+local globalLogger = Logger:new("Slowed Down Tools")
 globalLogger:SetLevel(LOG_LEVELS.DEBUG)
 
--- In game only errors are shown; everything else needs debug mode (/sdit debug)
+-- In game only errors are shown; everything else needs debug mode (/sdtools debug)
 local function Write(level, msg, ...)
     if addon.DEBUG or level == LOG_LEVELS.ERROR then
         globalLogger:Log(level, msg, ...)

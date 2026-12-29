@@ -5,7 +5,7 @@ local addonName, addon = ...
 
 local L_deDE = {
     -- Addon-Name & Titel
-    ADDON_NAME = "SlowedDownInviteTool",
+    ADDON_NAME = "Slowed Down Tools",
     WINDOW_TITLE = "InviteList",
     SETTINGS_TITLE = "Einstellungen",
     SETTINGS_TAB_VERSIONS = "Versionen",
@@ -188,7 +188,7 @@ local L_deDE = {
     CONFIG_UNAVAILABLE = "Konfigurationsmodule nicht verfügbar",
     
     -- Slash-Befehle
-    SLASH_HELP = "Verfügbare Befehle: /sdit, /sdit config",
+    SLASH_HELP = "Verfügbare Befehle: /sdtools, /sdtools config",
     SLASH_TOGGLE = "Fenster umschalten",
     SLASH_HELP_CMD = "Diese Hilfe anzeigen",
     SLASH_DEBUG = "Debug-Modus umschalten",
@@ -230,7 +230,7 @@ local L_deDE = {
     MODULE_REASON_ROLE_UNKNOWN = "Gildendaten sind noch nicht geladen",
     MODULE_REASON_NOT_OFFICER = "nur für Offiziere und Gildenmeister",
     MODULE_REASON_NO_BROKER_LIBRARY = "LibDataBroker fehlt",
-    MODULE_INVITE_INACTIVE = "Das Invite-Modul ist deaktiviert. Aktivieren mit /sdit config.",
+    MODULE_INVITE_INACTIVE = "Das Invite-Modul ist deaktiviert. Aktivieren mit /sdtools config.",
     BROKER_DISABLED = "Gilden-Broker deaktiviert",
     
     -- Info-Texte

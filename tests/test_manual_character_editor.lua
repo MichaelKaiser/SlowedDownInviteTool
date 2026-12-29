@@ -38,6 +38,7 @@ local function Reset()
         { "Dana Fourth", "Member", 2, 30, "Mage", "Zone", "", "", true, 0, "MAGE" },
     }
     _G.IsInGuild = function() return inGuild end
+    _G.GetGuildInfo = function() return inGuild and "Test Guild" or nil, "Member", 2 end
     _G.GetNumGuildMembers = function() return #roster end
     _G.GetGuildRosterInfo = function(index) return unpack(roster[index]) end
     _G.UnitName = function() return "Officer Name" end

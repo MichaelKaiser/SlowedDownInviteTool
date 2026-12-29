@@ -89,32 +89,33 @@ jobs:
         
         # Create the zip file
         cd build
-        zip -r "SlowedDownInviteTool-$VERSION.zip" SlowedDownInviteTool/
+        zip -r "SlowedDownTools-$VERSION.zip" SlowedDownInviteTool/
         cd ..
         
         # Verify zip was created
-        if [ ! -f "build/SlowedDownInviteTool-$VERSION.zip" ]; then
+        if [ ! -f "build/SlowedDownTools-$VERSION.zip" ]; then
           echo "ERROR: Failed to create zip file"
           exit 1
         fi
         
-        size=$(wc -c < "build/SlowedDownInviteTool-$VERSION.zip")
-        echo "✅ Package created: SlowedDownInviteTool-$VERSION.zip ($size bytes)"
+        size=$(wc -c < "build/SlowedDownTools-$VERSION.zip")
+        echo "✅ Package created: SlowedDownTools-$VERSION.zip ($size bytes)"
         
         # The package must contain everything the TOC and the code load at runtime
-        for required in libs/embeds.xml libs/LibStub/LibStub.lua assets/minimap_icon.tga assets/role_tank.tga src/core/namespace.lua; do
-          unzip -l "build/SlowedDownInviteTool-$VERSION.zip" | grep -q "SlowedDownInviteTool/$required" || (echo "ERROR: $required missing in package" && exit 1)
+        contents=$(unzip -Z1 "build/SlowedDownTools-$VERSION.zip")
+        for required in $(grep -v '^#' SlowedDownInviteTool.toc | tr -d '\r' | grep .) SlowedDownInviteTool.toc libs/LibStub/LibStub.lua assets/addon_icon.tga assets/minimap_icon.tga assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga; do
+          echo "$contents" | grep -qxF "SlowedDownInviteTool/$required" || { echo "ERROR: $required missing in package"; exit 1; }
         done
         echo "✅ Package contents verified"
         
         # Store package name for later jobs
-        echo "PACKAGE_NAME=SlowedDownInviteTool-$VERSION.zip" >> $GITHUB_ENV
+        echo "PACKAGE_NAME=SlowedDownTools-$VERSION.zip" >> $GITHUB_ENV
     
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4
       with:
         name: addon-release
-        path: build/SlowedDownInviteTool-${{ needs.prepare.outputs.version }}.zip
+        path: build/SlowedDownTools-${{ needs.prepare.outputs.version }}.zip
         retention-days: 30
 
   github_release:
@@ -136,9 +137,9 @@ jobs:
       uses: softprops/action-gh-release@v1
       with:
         tag_name: ${{ needs.prepare.outputs.tag_name }}
-        name: "SlowedDownInviteTool ${{ needs.prepare.outputs.version }}"
+        name: "Slowed Down Tools ${{ needs.prepare.outputs.version }}"
         body: |
-          # 🎉 SlowedDownInviteTool Release ${{ needs.prepare.outputs.version }}
+          # 🎉 Slowed Down Tools Release ${{ needs.prepare.outputs.version }}
           
           ## 📋 Release Information
           - **Version**: ${{ needs.prepare.outputs.version }}
@@ -151,10 +152,10 @@ jobs:
           Please see [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for detailed changes.
           
           ## 🚀 Installation
-          1. Download `SlowedDownInviteTool-${{ needs.prepare.outputs.version }}.zip`
-          2. Extract to `World of Warcraft/_retail_/Interface/AddOns/`
+          1. Download `SlowedDownTools-${{ needs.prepare.outputs.version }}.zip`
+          2. Extract to `World of Warcraft/_retail_/Interface/AddOns/` (the folder stays `SlowedDownInviteTool`)
           3. Restart World of Warcraft
-          4. Use `/sdit` to open the addon
+          4. Use `/sdtools` to open the addon
           
           ## 🔗 Resources
           - [Project Wiki](https://github.com/${{ github.repository }}/wiki)
@@ -241,7 +242,7 @@ jobs:
         
         METADATA=$(jq -nc \
           --argjson ids "$GAME_VERSION_IDS_JSON" \
-          --arg name "SlowedDownInviteTool $VERSION" \
+          --arg name "Slowed Down Tools $VERSION" \
           --arg changelog "$CHANGELOG" \
           '{changelog: $changelog, changelogType: "markdown", displayName: $name, gameVersions: $ids, releaseType: "release"}')
         

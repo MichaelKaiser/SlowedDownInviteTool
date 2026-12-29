@@ -13,6 +13,7 @@ local helpers = {
     raid = false,
     instanceMaxPlayers = 0,
     rosterRequests = 0,
+    guildName = "Test Guild",
 }
 
 -- ============================================================================
@@ -118,6 +119,7 @@ function helpers.reset()
     helpers.raid = false
     helpers.instanceMaxPlayers = 0
     helpers.rosterRequests = 0
+    helpers.guildName = "Test Guild"
 end
 
 _G.GetTime = function() return helpers.now end
@@ -125,6 +127,7 @@ _G.date = _G.date or os.date
 _G.CreateFrame = helpers.CreateFrame
 
 _G.IsInGuild = function() return true end
+_G.GetGuildInfo = function() return helpers.guildName, "Member", 2 end
 _G.GetNumGuildMembers = function()
     local online = 0
     for _, m in ipairs(helpers.roster) do

@@ -127,29 +127,30 @@ jobs:
         
         # Create the zip
         cd build
-        zip -r SlowedDownInviteTool.zip SlowedDownInviteTool/
+        zip -r SlowedDownTools.zip SlowedDownInviteTool/
         cd ..
         
         # Verify zip
-        if [ ! -f build/SlowedDownInviteTool.zip ]; then
+        if [ ! -f build/SlowedDownTools.zip ]; then
           echo "ERROR: Failed to create zip file"
           exit 1
         fi
         
-        size=$(wc -c < build/SlowedDownInviteTool.zip)
+        size=$(wc -c < build/SlowedDownTools.zip)
         echo "✅ Package created: $size bytes"
         
         # The package must contain everything the TOC and the code load at runtime
-        for required in libs/embeds.xml libs/LibStub/LibStub.lua assets/minimap_icon.tga assets/role_tank.tga src/core/namespace.lua; do
-          unzip -l build/SlowedDownInviteTool.zip | grep -q "SlowedDownInviteTool/$required" || (echo "ERROR: $required missing in package" && exit 1)
+        contents=$(unzip -Z1 build/SlowedDownTools.zip)
+        for required in $(grep -v '^#' SlowedDownInviteTool.toc | tr -d '\r' | grep .) SlowedDownInviteTool.toc libs/LibStub/LibStub.lua assets/addon_icon.tga assets/minimap_icon.tga assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga; do
+          echo "$contents" | grep -qxF "SlowedDownInviteTool/$required" || { echo "ERROR: $required missing in package"; exit 1; }
         done
         echo "✅ Package contents verified"
     
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: SlowedDownInviteTool-build
-        path: build/SlowedDownInviteTool.zip
+        name: SlowedDownTools-build
+        path: build/SlowedDownTools.zip
         retention-days: 7
 
   summary:

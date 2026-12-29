@@ -153,6 +153,9 @@ function CharacterSync:RequestSync()
     if not IsInGuild or not IsInGuild() then
         return false, "not_in_guild"
     end
+    if not addon.Storage:GuildKey() then
+        return false, "guild_unknown"
+    end
     if not addon.Comm:RegisterPrefix() then
         return false, "unavailable"
     end
@@ -345,6 +348,26 @@ end
 -- Events
 -- ============================================================================
 
+-- Joining, leaving or a late loaded guild switches to another database.
+function CharacterSync:OnGuildChanged()
+    local key = addon.Storage:GuildKey()
+    if key == self.guildKey then
+        return
+    end
+    self.guildKey = key
+    -- Answers collected for the previous database must not be applied to this one
+    self.offers, self.expectedProvider, self.received = nil, nil, nil
+    addon.events:FireEvent("CHARACTER_DB_CHANGED")
+    if key and self.loginSyncDue then
+        self:RequestSync()
+    end
+end
+
+-- Every guild change shows up as a role change (leaving passes through "none")
+addon.events:Register("core.sync", "ROLE_CHANGED", function()
+    CharacterSync:OnGuildChanged()
+end)
+
 -- The synchronization belongs to the core: it keeps running while modules are disabled
 local function ReceiveMessage(sender, message)
     CharacterSync:HandleMessage(PREFIX, message, "GUILD", sender)
@@ -359,6 +382,8 @@ if CreateFrame then
     frame:RegisterEvent("PLAYER_LOGIN")
     frame:SetScript("OnEvent", function()
         After(LOGIN_DELAY, function()
+            -- If the guild is not known yet, OnGuildChanged asks as soon as it is
+            CharacterSync.loginSyncDue = true
             CharacterSync:RequestSync()
         end)
     end)

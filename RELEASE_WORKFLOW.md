@@ -1,4 +1,4 @@
-# 🚀 Release Workflow - SlowedDownInviteTool
+# 🚀 Release Workflow - Slowed Down Tools
 
 ## Automatischer Deploy-Prozess
 
@@ -85,7 +85,7 @@ git push origin v1.1.0
 2. **Build Job**
    - Addon-Struktur validieren
    - Version in `.toc` aktualisieren
-   - Addon-Package (`SlowedDownInviteTool-1.1.0.zip`) erstellen
+   - Addon-Package (`SlowedDownTools-1.1.0.zip`) erstellen
    - Artifact speichern
 
 3. **GitHub Release Job**
@@ -265,7 +265,7 @@ Nach erfolgreichem Deploy:
 3. **WoW-AddOn-Manager testen:**
    - Game starten
    - AddOn-Tab öffnen
-   - "SlowedDownInviteTool" sollte neue Version zeigen
+   - "Slowed Down Tools" sollte neue Version zeigen
 
 ---
 

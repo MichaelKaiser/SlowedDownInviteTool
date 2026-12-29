@@ -1,4 +1,4 @@
-# SlowedDownInviteTool - Project Status Overview
+# Slowed Down Tools - Project Status Overview
 
 ## 📊 Current Progress
 

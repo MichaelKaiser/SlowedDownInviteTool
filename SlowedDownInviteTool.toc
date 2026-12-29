@@ -1,9 +1,10 @@
 ## Interface: 16001
-## Title: SlowedDownInviteTool
+## Title: Slowed Down Tools
 ## Version: 0.1.0
 ## Author: SlowedDown Dev Team
-## Notes: A powerful group and raid management tool
-## Notes-deDE: Ein mächtiges Gruppen- und Raid-Verwaltungs-Addon
+## Notes: Group, raid and guild tools
+## Notes-deDE: Gruppen-, Raid- und Gildenwerkzeuge
+# Folder, TOC and saved variable names keep the former name so that existing data still loads.
 ## SavedVariablesPerCharacter: SDIT_Config, SDIT_Data, SDIT_WindowState
 ## SavedVariables: SDIT_CharacterDB
 ## IconTexture: Interface\AddOns\SlowedDownInviteTool\assets\addon_icon.tga

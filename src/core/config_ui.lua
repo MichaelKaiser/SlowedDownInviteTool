@@ -40,7 +40,7 @@ end
 
 local function CreateConfigOptions()
 	local L = addon.L
-	local title = GetAddOnMetadata and GetAddOnMetadata(addonName, "Title") or addonName
+	local title = L.ADDON_NAME
 	
 	local options = {
 		name = title,
@@ -410,7 +410,7 @@ function ConfigUI:OpenConfig()
 	
 	if not AceConfig or not AceConfigDialog then
 		addon.log.error("AceConfig libraries not available")
-		print("|cFFFF0000" .. addonName .. ":|r " .. addon.L.CONFIG_UNAVAILABLE)
+		print("|cFFFF0000" .. addon.L.ADDON_NAME .. ":|r " .. addon.L.CONFIG_UNAVAILABLE)
 		return false
 	end
 	

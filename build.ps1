@@ -1,6 +1,7 @@
 #!/usr/bin/env pwsh
-# Build script for SlowedDownInviteTool addon
+# Build script for Slowed Down Tools
 # Erstellt ein Addon-Package für Release und Curseforge Deployment
+# Der Ordner im Paket heißt weiterhin SlowedDownInviteTool, damit gespeicherte Daten erhalten bleiben.
 
 param(
     [string]$Version = "0.0.0",
@@ -27,7 +28,7 @@ function Write-Error {
 }
 
 # Start
-Write-Header "SlowedDownInviteTool Build Script"
+Write-Header "Slowed Down Tools Build Script"
 Write-Host "Version: $Version" -ForegroundColor Yellow
 Write-Host "Include Tests: $IncludeTests" -ForegroundColor Yellow
 Write-Host "Include Docs: $IncludeDocs" -ForegroundColor Yellow
@@ -75,6 +76,12 @@ if (Test-Path "src") {
     exit 1
 }
 
+# Bundled libraries and game-ready textures (the source PNGs are not loadable by WoW)
+Copy-Item -Recurse -Path "libs" -Destination "build/SlowedDownInviteTool/"
+New-Item -ItemType Directory -Path "build/SlowedDownInviteTool/assets" -Force | Out-Null
+Copy-Item -Path "assets/*.tga" -Destination "build/SlowedDownInviteTool/assets/"
+Write-Success "Copied: libs/ and assets/*.tga"
+
 # Optional: Copy tests
 if ($IncludeTests -and (Test-Path "tests")) {
     Copy-Item -Recurse -Path "tests" -Destination "build/SlowedDownInviteTool/"
@@ -99,19 +106,24 @@ if ($Version -ne "0.0.0") {
 
 # Validate structure
 Write-Header "Validating Structure"
-$requiredFiles = @(
-    "build/SlowedDownInviteTool/SlowedDownInviteTool.toc",
-    "build/SlowedDownInviteTool/main.lua",
-    "build/SlowedDownInviteTool/src"
+# Everything the TOC lists must be in the package, plus the files the code and the libraries load
+$requiredFiles = @(Get-Content "SlowedDownInviteTool.toc" | Where-Object { $_ -match '\S' -and $_ -notmatch '^#' }) + @(
+    "SlowedDownInviteTool.toc",
+    "libs/LibStub/LibStub.lua",
+    "assets/addon_icon.tga",
+    "assets/minimap_icon.tga",
+    "assets/role_tank.tga",
+    "assets/role_heal.tga",
+    "assets/role_dps.tga"
 )
 
 foreach ($file in $requiredFiles) {
-    if (-not (Test-Path $file)) {
+    if (-not (Test-Path "build/SlowedDownInviteTool/$($file.Trim())")) {
         Write-Error "Missing required file: $file"
         exit 1
     }
-    Write-Success "Found: $file"
 }
+Write-Success "Found all $($requiredFiles.Count) required files"
 
 # Count files
 Write-Header "Build Statistics"
@@ -123,7 +135,7 @@ Write-Host "Total size: $([Math]::Round($sourceSize, 2)) KB" -ForegroundColor Ye
 
 # Create zip file
 Write-Header "Creating Package"
-$zipName = if ($Version -ne "0.0.0") { "SlowedDownInviteTool-$Version.zip" } else { "SlowedDownInviteTool.zip" }
+$zipName = if ($Version -ne "0.0.0") { "SlowedDownTools-$Version.zip" } else { "SlowedDownTools.zip" }
 $zipPath = "build/$zipName"
 
 # Remove existing zip if present
@@ -131,9 +143,12 @@ if (Test-Path $zipPath) {
     Remove-Item $zipPath -Force
 }
 
-# Create zip using PowerShell's built-in compression
+# Create zip using PowerShell's built-in compression. The last argument keeps the addon folder in
+# the archive; .NET resolves relative paths against the process directory, so pass full paths.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory("build/SlowedDownInviteTool", $zipPath)
+[System.IO.Compression.ZipFile]::CreateFromDirectory(
+    (Join-Path $PWD "build/SlowedDownInviteTool"), (Join-Path $PWD $zipPath),
+    [System.IO.Compression.CompressionLevel]::Optimal, $true)
 
 if (Test-Path $zipPath) {
     $zipSize = (Get-Item $zipPath).Length / 1KB
@@ -147,17 +162,17 @@ if (Test-Path $zipPath) {
 Write-Header "Creating Release Notes"
 $notesPath = "build/RELEASE_NOTES.txt"
 $notes = @"
-SlowedDownInviteTool $Version
+Slowed Down Tools $Version
 ==============================
 
 Release Date: $(Get-Date -Format 'yyyy-MM-dd')
 Package: $zipName
 
 Installation:
-1. Extract to: World of Warcraft/_retail_/Interface/AddOns/
+1. Extract to: World of Warcraft/_retail_/Interface/AddOns/ (folder SlowedDownInviteTool)
 2. Restart World of Warcraft
 3. Enable addon if needed
-4. Use command: /sdit
+4. Use command: /sdtools
 
 For more information, see README.md
 

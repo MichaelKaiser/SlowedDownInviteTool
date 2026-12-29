@@ -28,7 +28,7 @@ lifecycleFrame:SetScript("OnEvent", function(self, event, loadedAddonName)
 		return
 	end
 	
-	-- All files are loaded now; make sure our handler is the one bound to /sdit
+	-- All files are loaded now; make sure our handler is the one bound to the commands
 	addon.core.RegisterSlashCommands()
 	
 	if (IsLoggedIn or IsPlayerLoggedIn)() then

@@ -19,12 +19,74 @@ function Storage:EventData()
     return SDIT_Data
 end
 
--- Account wide character assignments; only CharacterDatabase works on this table.
+-- Layout of SDIT_CharacterDB:
+--   schema = 2
+--   guilds = { ["<guild>-<realm>"] = { version, entries } }
+--   adoptedBy = key of the guild that took over the data of releases before schema 2
+--   version, entries = that data; never changed, so an older release finds it after a rollback
+local CHARACTER_DB_SCHEMA = 2
+
+-- Key of the guild of the own character; nil without a guild or before its data is loaded.
+function Storage:GuildKey()
+    if not IsInGuild or not IsInGuild() or not GetGuildInfo then
+        return nil
+    end
+    local name, _, _, realm = GetGuildInfo("player")
+    if not name or name == "" then
+        return nil
+    end
+    -- The client only names the realm of a guild from another realm
+    if not realm or realm == "" then
+        realm = GetRealmName and GetRealmName() or ""
+    end
+    return name .. "-" .. (realm:gsub("[%s%-]", ""))
+end
+
+-- Copies the well formed part of the assignments; broken entries stay in the source only.
+local function CopyEntries(entries)
+    local copy = {}
+    for id, entry in pairs(type(entries) == "table" and entries or {}) do
+        if type(entry) == "table" and type(entry.discordName) == "string" and type(entry.chars) == "table" then
+            local chars = {}
+            for name, assignment in pairs(entry.chars) do
+                if type(assignment) == "table" and type(assignment.rev) == "number" then
+                    chars[name] = { status = assignment.status, rev = assignment.rev }
+                end
+            end
+            copy[id] = { discordName = entry.discordName, nameRev = entry.nameRev, chars = chars }
+        end
+    end
+    return copy
+end
+
+-- Character assignments of the current guild; only CharacterDatabase works on this table.
+-- Without a known guild the table is empty and not saved.
 function Storage:CharacterStore()
     if type(SDIT_CharacterDB) ~= "table" then
         SDIT_CharacterDB = {}
     end
-    local store = SDIT_CharacterDB
+    local key = self:GuildKey()
+    if not key then
+        return { version = 0, entries = {} }
+    end
+
+    local database = SDIT_CharacterDB
+    database.schema = database.schema or CHARACTER_DB_SCHEMA
+    if type(database.guilds) ~= "table" then
+        database.guilds = {}
+    end
+
+    local store = database.guilds[key]
+    if type(store) ~= "table" then
+        store = {}
+        if not database.adoptedBy then
+            store.version = database.version
+            store.entries = CopyEntries(database.entries)
+        end
+        database.guilds[key] = store
+        -- Set last: an aborted adoption is repeated on the next access
+        database.adoptedBy = database.adoptedBy or key
+    end
     store.version = tonumber(store.version) or 0
     if type(store.entries) ~= "table" then
         store.entries = {}

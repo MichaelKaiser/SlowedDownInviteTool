@@ -14,6 +14,9 @@ local uiHelpers = require("tests.ui_helpers")
 local addon = require("tests.bootstrap").addon
 
 uiHelpers.InstallWoWMock()
+-- Character assignments belong to a guild, so the player is a plain member of one
+_G.IsInGuild = function() return true end
+_G.GetGuildInfo = function() return "Test Guild", "Member", 2 end
 require("src.core.events")
 require("src.core.roles")
 require("src.core.ui_registry")

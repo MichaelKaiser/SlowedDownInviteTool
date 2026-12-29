@@ -141,6 +141,30 @@ TestRunner:Describe("SettingsManager defaults", function(it, suite)
         AssertEqual(config.window.height, 700)
     end)
     
+    it("converts settings of former releases only once", function()
+        SDIT_Config = { window = { width = 400, height = 600 }, appearance = { fontName = "skurri" } }
+        local config = Settings:InitializeConfig()
+        AssertEqual(config.schema, 1)
+        AssertEqual(config.appearance.fontName, "Skurri")
+        
+        -- The player picks a former default size on purpose; a restart must keep it
+        config.window.width, config.window.height = 400, 600
+        config = Settings:InitializeConfig()
+        AssertEqual(config.window.width, 400)
+        AssertEqual(config.window.height, 600)
+    end)
+    
+    it("retries a failed conversion and leaves a newer schema alone", function()
+        SDIT_Config = { window = "broken" }
+        AssertFalse(Settings:Migrate(SDIT_Config))
+        AssertNil(SDIT_Config.schema)
+        
+        SDIT_Config = { schema = 99, window = { width = 400, height = 600 } }
+        local config = Settings:InitializeConfig()
+        AssertEqual(config.schema, 99)
+        AssertEqual(config.window.width, 400)
+    end)
+    
     it("keeps keys written by older versions", function()
         SDIT_Config = { showMinimapButton = true, windowWidth = 450 }
         

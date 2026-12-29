@@ -16,6 +16,7 @@ helpers.InstallWoWMocks()
 _G.UnitName = function(unit) return unit == "player" and "Tester" or nil end
 _G.GetRealmName = function() return "TestRealm" end
 _G.IsInGuild = function() return true end
+_G.GetGuildInfo = function() return "Test Guild", "Member", 2 end
 
 local sent = {}
 _G.C_ChatInfo = {
@@ -90,9 +91,11 @@ TestRunner:Describe("Baseline - start-up", function(it)
 
         Assert(addon.core.state.IsInitialized(), "addon core not initialized")
         AssertEqual(_G.SlashCmdList.SDIT, addon.core.ProcessCommand)
-        AssertEqual(_G.SLASH_SDIT1, "/sdit")
-        AssertEqual(_G.SLASH_SDIT2, "/sdi")
-        AssertEqual(_G.SLASH_SDIT3, "/sloweddowninvitetool")
+        -- Phase 5: /sdtools is the main command, the former ones stay for a transition period
+        AssertEqual(_G.SLASH_SDIT1, "/sdtools")
+        AssertEqual(_G.SLASH_SDIT2, "/sdit")
+        AssertEqual(_G.SLASH_SDIT3, "/sdi")
+        AssertEqual(_G.SLASH_SDIT4, "/sloweddowninvitetool")
     end)
 
     it("writes the nested config layout and empty data on a fresh install", function()

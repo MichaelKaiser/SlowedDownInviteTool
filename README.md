@@ -1,14 +1,16 @@
-# SlowedDownInviteTool - WoW Forever Addon
+# Slowed Down Tools - WoW Forever Addon
 
 [🇩🇪 Deutsche Version](#deutsche-version) | [🇬🇧 English Version](#english-version)
+
+> Früher / formerly **SlowedDownInviteTool**. Der Addon-Ordner heißt weiterhin `SlowedDownInviteTool`, damit gespeicherte Daten erhalten bleiben. / The addon folder keeps the name `SlowedDownInviteTool` so that saved data still loads.
 
 ---
 
 ## 🇩🇪 Deutsche Version
 
-### SlowedDownInviteTool - Addon für automatisierte Gruppen-/Raid-Einladungen
+### Slowed Down Tools - Addon für automatisierte Gruppen-/Raid-Einladungen
 
-**SlowedDownInviteTool** ist ein innovatives World of Warcraft Forever Addon, das Gruppenleitern die Verwaltung von Gruppe und Raid-Einladungen erheblich vereinfacht. Das Addon ermöglicht den Import von Event-Daten aus dem **WoWGroupPlaner-Discord-Bot** und bietet eine intuitive tabellarische Verwaltungsoberfläche zur Einladung von Spielern.
+**Slowed Down Tools** ist ein innovatives World of Warcraft Forever Addon, das Gruppenleitern die Verwaltung von Gruppe und Raid-Einladungen erheblich vereinfacht. Das Addon ermöglicht den Import von Event-Daten aus dem **WoWGroupPlaner-Discord-Bot** und bietet eine intuitive tabellarische Verwaltungsoberfläche zur Einladung von Spielern.
 
 #### ✨ Hauptfunktionen
 
@@ -24,9 +26,9 @@
 #### 🚀 Schnellstart
 
 **Fenster öffnen:**
-- Kommando: `/sdit`
+- Kommando: `/sdtools` (vorerst auch noch `/sdit`, `/sdi`, `/sloweddowninvitetool`)
 - Minimap-Button: Linksklick auf das Addon-Icon
-- Konfiguration: Rechtsklick auf Minimap-Button oder `/sdit config`
+- Konfiguration: Rechtsklick auf Minimap-Button oder `/sdtools config`
 
 **Gilden-Broker:** In einer LibDataBroker-kompatiblen Leiste den Eintrag
 `SlowedDownInviteTool_Guild` aktivieren. Der Tooltip zeigt Nachricht des Tages,
@@ -40,7 +42,7 @@ LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
 
 **Daten importieren:**
 1. Exportiere Event-Daten aus WoWGroupPlaner Discord-Bot als JSON
-2. Klick auf "Import"-Button in der SlowedDownInviteTool
+2. Klick auf "Import"-Button in Slowed Down Tools
 3. Paste JSON-String in das Eingabefenster
 4. Bestätige mit "OK"
 
@@ -62,9 +64,9 @@ LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
 
 ## 🇬🇧 English Version
 
-### SlowedDownInviteTool - Addon for Automated Group/Raid Invitations
+### Slowed Down Tools - Addon for Automated Group/Raid Invitations
 
-**SlowedDownInviteTool** is an innovative World of Warcraft Forever addon that simplifies group and raid management for raid leaders. The addon enables importing event data from the **WoWGroupPlaner Discord Bot** and provides an intuitive tabular interface for inviting players.
+**Slowed Down Tools** is an innovative World of Warcraft Forever addon that simplifies group and raid management for raid leaders. The addon enables importing event data from the **WoWGroupPlaner Discord Bot** and provides an intuitive tabular interface for inviting players.
 
 #### ✨ Features
 
@@ -80,9 +82,9 @@ LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
 #### 🚀 Quick Start
 
 **Open window:**
-- Command: `/sdit`
+- Command: `/sdtools` (`/sdit`, `/sdi` and `/sloweddowninvitetool` still work for a transition period)
 - Minimap button: Left-click addon icon
-- Configuration: Right-click minimap button or `/sdit config`
+- Configuration: Right-click minimap button or `/sdtools config`
 
 **Guild broker:** Enable `SlowedDownInviteTool_Guild` in a LibDataBroker display.
 The tooltip shows the message of the day, online members and known Discord
@@ -95,7 +97,7 @@ displays without native LibDataBroker support require a compatible LDB bridge.
 
 **Import data:**
 1. Export event data from WoWGroupPlaner Discord bot as JSON
-2. Click "Import" button in SlowedDownInviteTool
+2. Click "Import" button in Slowed Down Tools
 3. Paste JSON string into input window
 4. Confirm with "OK"
 
@@ -115,14 +117,38 @@ displays without native LibDataBroker support require a compatible LDB bridge.
 
 ---
 
+## 🔄 Upgrade & Rückfall / Upgrade & Rollback
+
+### 🇩🇪 Von SlowedDownInviteTool auf Slowed Down Tools
+
+- **Update:** WoW beenden, `WTF\Account\<Account>` sichern, den Ordner `Interface\AddOns\SlowedDownInviteTool` durch den aus dem Paket ersetzen. Den Ordner nicht umbenennen: WoW lädt gespeicherte Daten nach dem Ordnernamen.
+- **Einstellungen, Event- und Fensterdaten** werden unverändert weiterverwendet.
+- **Charakterdatenbank:** Sie wird jetzt je Gilde geführt. Die bisherigen Zuordnungen übernimmt die Gilde des ersten Charakters mit Gilde, der sich nach dem Update anmeldet. Melde dich deshalb zuerst mit einem Charakter der Hauptgilde an. Die Altdaten bleiben zusätzlich unverändert gespeichert.
+- **Zwei Installationen** sind nicht möglich, solange es nur einen Ordner mit passender `.toc` gibt. Keine umbenannte Kopie daneben legen.
+- **Rückfall:** Die alte Version in denselben Ordner kopieren. Einstellungen bleiben erhalten; die Charakterdatenbank hat den Stand vom Update. Die Gildendaten bleiben gespeichert und gelten nach einem erneuten Update wieder. Änderungen aus der alten Version werden dabei nicht in die Gildendaten übernommen.
+- **Gemischter Betrieb:** Ältere Versionen führen eine gemeinsame Datenbank für alle Gilden. Beim Abgleich können sie Zuordnungen anderer Gilden mitschicken.
+- Nach einer **Gildenumbenennung** beginnt die Datenbank leer und wird von anderen Mitgliedern nachgeladen.
+
+### 🇬🇧 From SlowedDownInviteTool to Slowed Down Tools
+
+- **Update:** Close WoW, back up `WTF\Account\<Account>`, then replace the folder `Interface\AddOns\SlowedDownInviteTool` with the one from the package. Do not rename the folder: WoW loads saved data by folder name.
+- **Settings, event and window data** are used as before.
+- **Character database:** It is now kept per guild. The existing assignments go to the guild of the first guilded character that logs in after the update, so log in with a character of your main guild first. The former data also stays stored unchanged.
+- **Two installations** cannot coexist as long as only one folder has a matching `.toc`. Do not keep a renamed copy next to it.
+- **Rollback:** Copy the old version into the same folder. Settings are kept; the character database is as of the update. The guild data stays stored and is used again after the next update. Changes made with the old version are not merged into it.
+- **Mixed versions:** Older versions keep one database for all guilds and may send assignments of other guilds while synchronizing.
+- After a **guild rename** the database starts empty and is fetched from other members.
+
+---
+
 ## 📦 Installation / Installation
 
 ### Opening the Addon
-- **Slash Command**: `/sdit` - Opens the main window
+- **Slash Command**: `/sdtools` - Opens the main window
 - **Minimap Button**: Click the minimap button (if enabled in settings)
 
 ### Opening Configuration
-- **Slash Command**: `/sdit config` 
+- **Slash Command**: `/sdtools config` 
 - **Minimap Button**: Right-click the minimap button
 
 ### Importing Event Data
@@ -141,7 +167,7 @@ displays without native LibDataBroker support require a compatible LDB bridge.
 
 ## ⚙️ Configuration
 
-Access settings via `/sdit config` or right-click the minimap button.
+Access settings via `/sdtools config` or right-click the minimap button.
 
 ### Available Options
 - **Minimap Button**: Show/hide the minimap button
@@ -230,8 +256,8 @@ The addon accepts JSON exports from WoWGroupPlanner in the following format:
 
 | Command | Description |
 |---------|-------------|
-| `/sdit` | Opens the main addon window |
-| `/sdit config` | Opens the configuration menu |
+| `/sdtools` | Opens the main addon window |
+| `/sdtools config` | Opens the configuration menu |
 
 ## 📊 System Requirements
 
@@ -288,7 +314,7 @@ This addon is provided as-is. See LICENSE file for details.
 
 ## Über das Addon
 
-**SlowedDownInviteTool** ist ein World of Warcraft Addon, das die Verwaltung von Gruppen- und Raid-Einteilungen vereinfacht. Es ermöglicht Gruppenleitern, Eventdaten aus dem **WoWGroupPlanner** Discord-Bot (im JSON-Format) zu importieren und Gruppenmitglieder automatisiert zu Party oder Raid einzuladen.
+**Slowed Down Tools** ist ein World of Warcraft Addon, das die Verwaltung von Gruppen- und Raid-Einteilungen vereinfacht. Es ermöglicht Gruppenleitern, Eventdaten aus dem **WoWGroupPlanner** Discord-Bot (im JSON-Format) zu importieren und Gruppenmitglieder automatisiert zu Party oder Raid einzuladen.
 
 ## ✨ Funktionen
 
@@ -321,11 +347,11 @@ This addon is provided as-is. See LICENSE file for details.
 ## 🎮 Bedienung
 
 ### Addon öffnen
-- **Slash-Befehl**: `/sdit` - Öffnet das Hauptfenster
+- **Slash-Befehl**: `/sdtools` - Öffnet das Hauptfenster
 - **Minimap-Button**: Klick auf den Minimap-Button (falls aktiviert)
 
 ### Konfiguration öffnen
-- **Slash-Befehl**: `/sdit config`
+- **Slash-Befehl**: `/sdtools config`
 - **Minimap-Button**: Rechtsklick auf den Minimap-Button
 
 ### Event-Daten importieren
@@ -344,7 +370,7 @@ This addon is provided as-is. See LICENSE file for details.
 
 ## ⚙️ Konfiguration
 
-Öffne die Einstellungen mit `/sdit config` oder Rechtsklick auf den Minimap-Button.
+Öffne die Einstellungen mit `/sdtools config` oder Rechtsklick auf den Minimap-Button.
 
 ### Verfügbare Optionen
 - **Minimap-Button**: Ein-/Ausblenden des Minimap-Buttons
@@ -433,8 +459,8 @@ Das Addon akzeptiert JSON-Exporte aus WoWGroupPlanner im folgenden Format:
 
 | Befehl | Beschreibung |
 |--------|-------------|
-| `/sdit` | Öffnet das Hauptfenster |
-| `/sdit config` | Öffnet die Konfiguration |
+| `/sdtools` | Öffnet das Hauptfenster |
+| `/sdtools config` | Öffnet die Konfiguration |
 
 ## 📊 Systemanforderungen
 

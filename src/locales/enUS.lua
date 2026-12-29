@@ -5,7 +5,7 @@ local addonName, addon = ...
 
 local L_enUS = {
     -- Addon Name & Titel
-    ADDON_NAME = "SlowedDownInviteTool",
+    ADDON_NAME = "Slowed Down Tools",
     WINDOW_TITLE = "InviteList",
     SETTINGS_TITLE = "Settings",
     SETTINGS_TAB_VERSIONS = "Versions",
@@ -188,7 +188,7 @@ local L_enUS = {
     CONFIG_UNAVAILABLE = "Configuration libraries not available",
     
     -- Slash-Befehle
-    SLASH_HELP = "Available commands: /sdit, /sdit config",
+    SLASH_HELP = "Available commands: /sdtools, /sdtools config",
     SLASH_TOGGLE = "Toggle the window",
     SLASH_HELP_CMD = "Show this help",
     SLASH_DEBUG = "Toggle debug mode",
@@ -230,7 +230,7 @@ local L_enUS = {
     MODULE_REASON_ROLE_UNKNOWN = "guild data is not loaded yet",
     MODULE_REASON_NOT_OFFICER = "officers and guild master only",
     MODULE_REASON_NO_BROKER_LIBRARY = "LibDataBroker is missing",
-    MODULE_INVITE_INACTIVE = "The invite module is disabled. You can enable it with /sdit config.",
+    MODULE_INVITE_INACTIVE = "The invite module is disabled. You can enable it with /sdtools config.",
     BROKER_DISABLED = "Guild broker disabled",
     
     -- Info-Texte

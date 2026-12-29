@@ -60,6 +60,42 @@ local LEGACY_FONT_NAMES = {
 }
 
 -- ============================================================================
+-- Schema Migration
+-- ============================================================================
+
+-- SDIT_Config.schema counts the steps already applied; every step runs once per character.
+local MIGRATIONS = {
+	-- 1: conversions of releases before "Slowed Down Tools"
+	function(config)
+		-- Former default sizes did not fit the table; adopt the current default unless the user changed the size.
+		local window = config.window
+		for _, legacy in ipairs(LEGACY_DEFAULT_WINDOW_SIZES) do
+			if window.width == legacy.width and window.height == legacy.height then
+				window.width = DEFAULT_CONFIG.window.width
+				window.height = DEFAULT_CONFIG.window.height
+				break
+			end
+		end
+		
+		local appearance = config.appearance
+		appearance.fontName = LEGACY_FONT_NAMES[appearance.fontName] or appearance.fontName
+	end,
+}
+
+-- A failed step is retried at the next start; a newer schema (after a rollback) is left alone.
+function SettingsManager:Migrate(config)
+	for step = (tonumber(config.schema) or 0) + 1, #MIGRATIONS do
+		local ok, err = pcall(MIGRATIONS[step], config)
+		if not ok then
+			addon.log.error("Migration step %d of the settings failed: %s", step, tostring(err))
+			return false
+		end
+		config.schema = step
+	end
+	return true
+end
+
+-- ============================================================================
 -- Configuration Initialization
 -- ============================================================================
 
@@ -71,19 +107,7 @@ function SettingsManager:InitializeConfig()
 	
 	-- Apply defaults for missing values
 	self:ApplyDefaults(SDIT_Config, DEFAULT_CONFIG)
-	
-	-- Former default sizes did not fit the table; adopt the current default unless the user changed the size.
-	local window = SDIT_Config.window
-	for _, legacy in ipairs(LEGACY_DEFAULT_WINDOW_SIZES) do
-		if window.width == legacy.width and window.height == legacy.height then
-			window.width = DEFAULT_CONFIG.window.width
-			window.height = DEFAULT_CONFIG.window.height
-			break
-		end
-	end
-	
-	local appearance = SDIT_Config.appearance
-	appearance.fontName = LEGACY_FONT_NAMES[appearance.fontName] or appearance.fontName
+	self:Migrate(SDIT_Config)
 	
 	addon.log.debug("Configuration initialized")
 	return SDIT_Config

@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Release Helper - Vereinfachte Release-Workflow für SlowedDownInviteTool
+# Release Helper - Vereinfachte Release-Workflow für Slowed Down Tools
 
 param(
     [string]$Version = "",
@@ -9,7 +9,7 @@ param(
 
 function Show-Help {
     Write-Host @"
-📦 SlowedDownInviteTool Release Helper
+📦 Slowed Down Tools Release Helper
 
 USAGE:
   .\release-helper.ps1 -Version v1.1.0
@@ -108,7 +108,7 @@ function Create-Release-Tag {
     
     # Tag-Message
     $tagMessage = @"
-Release $Ver - SlowedDownInviteTool
+Release $Ver - Slowed Down Tools
 
 For detailed changes, see:
 https://github.com/MichaelKaiser/SlowedDownInviteTool/blob/main/CHANGELOG.md
