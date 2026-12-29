@@ -39,13 +39,14 @@ _G.CreateFrame = function(...)
 end
 
 local addon = helpers.Load("src.core.events", "src.core.settings_manager", "src.core.config_ui",
-    "src.core.character_database", "src.utils.guild_api", "src.core.roles", "src.core.ui_registry",
+    "src.core.character_database", "src.core.comm", "src.core.tag_database", "src.core.tag_data",
+    "src.utils.guild_api", "src.core.roles", "src.core.ui_registry",
     "src.ui.fonts", "src.ui.styles", "src.core.character_data", "src.modules.broker.guild_broker")
 local broker = addon.GuildBroker
 local roster, inGuild, officer, requested, whispered, invited, opened, settingsOpened
 
 local function Reset()
-    _G.SDIT_Config, _G.SDIT_CharacterDB = nil, nil
+    _G.SDIT_Config, _G.SDIT_CharacterDB, _G.SDIT_TagDB = nil, nil, nil
     roster = {
         { "Zoe Last-Realm", "Member", 2, 9, "Mage", "Stormwind", "Hello", "", true, 0, "MAGE" },
         { "Ada First-Realm", "Officer", 1, 60, "Warrior", "Durotar", "Note", "", true, 0, "WARRIOR" },
@@ -105,7 +106,7 @@ framework.TestRunner:Describe("Guild broker", function(it, suite)
         equal(broker.rows[1].rank, "Officer")
         broker:SortBy("rank")
         equal(broker.rows[1].rank, "Member")
-        for _, key in ipairs({ "name", "zone", "note", "discord" }) do
+        for _, key in ipairs({ "name", "main", "zone", "note", "discord" }) do
             broker:SortBy(key)
             truth(broker.rows[1][key]:lower() <= broker.rows[2][key]:lower())
             broker:SortBy(key)
@@ -126,7 +127,7 @@ framework.TestRunner:Describe("Guild broker", function(it, suite)
         truth(frame.rowWidgets[2].cells[1].points[1][4] > 0)
         equal(frame.headers[1].text.text, addon.L.BROKER_NAME)
         equal(frame.headers[1].points[1][4], 10 + frame.rowWidgets[2].cells[1].points[1][4])
-        equal(#frame.headers, 6)
+        equal(#frame.headers, 7)
 
         frame.headers[2]:Click("LeftButton")
         equal(broker.rows[1].name, "Zoe Last")
@@ -182,14 +183,28 @@ framework.TestRunner:Describe("Guild broker", function(it, suite)
         equal(whispered, "Zoe Last")
         frame.plus:Click("LeftButton")
         truth(opened)
-        equal(frame.settings:IsShown(), false)
-        officer = true
-        broker:RefreshTooltip()
+        -- The gear opens the main window, which everybody may use
         truth(frame.settings:IsShown())
         frame.settings:Click("LeftButton")
         truth(settingsOpened)
         frame.headers[2]:Click("LeftButton")
         equal(broker.rows[1].level, 9)
+    end)
+
+    it("shows the main of an assigned twink in the main's class color, also when offline", function()
+        addon.TagDatabase:SetCharacterTags("Offline", { main = true })
+        addon.TagDatabase:SetCharacterTags("Zoe Last", { twink = true })
+        addon.TagDatabase:SetCharacterTags("Ada First", { main = true })
+        addon.TagDatabase:SetMain("Zoe Last", "Offline")
+        broker.object.OnEnter(CreateFrame("Frame"))
+
+        equal(broker.rows[1].main, "")
+        equal(broker.rows[2].main, "Offline")
+        equal(broker.frame.headers[7].text.text, "Main")
+        equal(broker.frame.rowWidgets[2].cells[7].text, "|cff1a334dOffline|r")
+
+        addon.TagDatabase:SetCharacterTags("Offline", {})
+        equal(broker.rows[2].main, "", "a former main is not shown")
     end)
 
     it("adds a translucent yellow hover highlight to data rows but not headers", function()

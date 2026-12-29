@@ -221,7 +221,7 @@ function CharacterTab:RenderCharacters()
         local row = self:GetCharacterRow(index)
         row.assignment = assignment
         row.discord:SetText(assignment.discordName)
-        row.character:SetText(assignment.char)
+        row.character:SetText(addon.GuildMemberAPI.ColorName(assignment.char))
         local status = self.pendingStatuses[GetAssignmentKey(assignment)] or assignment.status
         row.checkbox:SetChecked(status == "confirmed")
         row.frame:Show()
@@ -285,10 +285,18 @@ end
 -- ============================================================================
 
 function addon.GuildManagement.RegisterSettingsTabs()
-    addon.UI:RegisterSettingsTab("guild", "import", "SETTINGS_TAB_MAPPING_IMPORT", function(...)
-        return ImportTab:new(...)
-    end)
-    addon.UI:RegisterSettingsTab("guild", "characters", "SETTINGS_TAB_MANAGE_CHARS", function(...)
-        return CharacterTab:new(...)
-    end)
+    local tabs = {
+        { "import", "SETTINGS_TAB_MAPPING_IMPORT", "guild.import", ImportTab },
+        { "characters", "SETTINGS_TAB_MANAGE_CHARS", "guild.manage", CharacterTab },
+        { "chartags", "SETTINGS_TAB_CHARACTER_TAGS", "guild.tags", addon.GuildManagement.CharacterTagsTab },
+        { "professions", "SETTINGS_TAB_PROFESSIONS", "guild.professions", addon.GuildManagement.ProfessionsTab },
+    }
+    for _, definition in ipairs(tabs) do
+        local id, labelKey, right, class = unpack(definition)
+        addon.UI:RegisterSettingsTab("guild", id, labelKey, function(...)
+            return class:new(...)
+        end, function()
+            return addon.Roles:Can(right)
+        end)
+    end
 end

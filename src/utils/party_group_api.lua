@@ -112,7 +112,7 @@ function PartyGroupAPI:_ScanGroupMembers()
         end
     else
         -- Party mode
-        local playerName = UnitName("player")
+        local playerName = addon.GuildMemberAPI.GetCharacterName("player")
         if playerName then
             self.groupMembers[playerName] = {
                 name = playerName,
@@ -125,7 +125,7 @@ function PartyGroupAPI:_ScanGroupMembers()
         -- party1..4 are probed directly; the member count API is not reliable on every client
         for i = 1, MAX_PARTY_UNITS do
             local unit = "party" .. i
-            local name = ShortName(UnitName(unit))
+            local name = addon.GuildMemberAPI.GetCharacterName(unit)
             if name then
                 self.groupMembers[name] = {
                     name = name,
@@ -139,7 +139,7 @@ function PartyGroupAPI:_ScanGroupMembers()
     -- A raid roster that came back empty (e.g. while it is still loading) falls back to the unit tokens
     if self.isRaid and next(self.groupMembers) == nil then
         for i = 1, MAX_RAID_UNITS do
-            local name = ShortName(UnitName("raid" .. i))
+            local name = addon.GuildMemberAPI.GetCharacterName("raid" .. i)
             if name then
                 self.groupMembers[name] = { name = name, inGroup = true }
             end
@@ -277,26 +277,27 @@ function PartyGroupAPI:InvitePlayer(characterName)
     end
     
     -- Check if already in group
+    local displayName = addon.GuildMemberAPI.ColorName(characterName)
     if self:IsCharacterInGroup(characterName) then
-        addon.log.warn("Cannot invite %s: already in group", characterName)
+        addon.log.warn("Cannot invite %s: already in group", displayName)
         return false, "already_in_group"
     end
     
     -- Check if already invited
     if self:IsCharacterInvited(characterName) then
-        addon.log.warn("Cannot invite %s: already invited", characterName)
+        addon.log.warn("Cannot invite %s: already invited", displayName)
         return false, "already_invited"
     end
     
     -- Check if group is full (pending invites occupy a slot until they expire)
     if self:GetFreeSlots() <= 0 then
-        addon.log.warn("Cannot invite %s: group is full", characterName)
+        addon.log.warn("Cannot invite %s: group is full", displayName)
         return false, "group_full"
     end
     
     -- Perform invitation (InviteUnit handles both party and raid)
     if not SendInvite(characterName) then
-        addon.log.error("Cannot invite %s: no invite API available", characterName)
+        addon.log.error("Cannot invite %s: no invite API available", displayName)
         return false, "unknown_error"
     end
     

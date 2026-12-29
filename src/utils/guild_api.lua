@@ -353,8 +353,99 @@ function GuildMemberAPI:IsPlayerGuildOfficer()
     return rankIndex == 0 or rankIndex == 1
 end
 
+-- WoW Forever characters have a first and a last name, but UnitName only returns the first one.
+-- The guild roster has the full character name, which is also the sender of addon messages.
+local namesByGuid = {}
+
+local function ShortName(name)
+    return name and (name:match("^([^%-]+)") or name)
+end
+
+-- Full character name of a unit. Units outside the guild keep the name of UnitName.
+function GuildMemberAPI.GetCharacterName(unit)
+    local name = UnitName and ShortName(UnitName(unit))
+    if not name then
+        return nil
+    end
+    local guid = UnitGUID and UnitGUID(unit)
+    if guid and namesByGuid[guid] then
+        return namesByGuid[guid]
+    end
+    if not IsInGuild or not IsInGuild() or not GetNumGuildMembers or not GetGuildRosterInfo then
+        return name
+    end
+
+    local isPlayer = unit == "player"
+    local namesakes = {}
+    for index = 1, (GetNumGuildMembers()) or 0 do
+        local member = { GetGuildRosterInfo(index) }
+        local fullName = ShortName(member[1])
+        if fullName then
+            if guid and member[17] == guid then
+                namesByGuid[guid] = fullName
+                return fullName
+            end
+            if isPlayer and (fullName == name or fullName:sub(1, #name + 1) == name .. " ") then
+                namesakes[#namesakes + 1] = { name = fullName, level = member[4], class = member[11] }
+            end
+        end
+    end
+
+    -- Without an id in the roster: the own character is the only member with this first name,
+    -- or the only one of them with the own class and level
+    if #namesakes > 1 then
+        local _, class = UnitClass("player")
+        local level = UnitLevel("player")
+        for index = #namesakes, 1, -1 do
+            if namesakes[index].class ~= class or namesakes[index].level ~= level then
+                table.remove(namesakes, index)
+            end
+        end
+    end
+    return #namesakes == 1 and namesakes[1].name or name
+end
+
+-- ============================================================================
+-- Class colors of character names
+-- ============================================================================
+
+local classByName, classScanTime = {}, nil
+
+-- Class token of a guild member, or nil. The roster is read at most once per frame.
+function GuildMemberAPI.GetClassToken(characterName)
+    if not characterName or not GetNumGuildMembers or not GetGuildRosterInfo then
+        return nil
+    end
+    local now = GetTime()
+    if now ~= classScanTime then
+        classScanTime, classByName = now, {}
+        for index = 1, (GetNumGuildMembers()) or 0 do
+            local name, _, _, _, _, _, _, _, _, _, classFileName = GetGuildRosterInfo(index)
+            if name and classFileName then
+                classByName[ShortName(name):lower()] = classFileName
+            end
+        end
+    end
+    return classByName[ShortName(characterName):lower()]
+end
+
+-- The name in its class color, for every place that shows a character name. The class is looked up
+-- in the guild roster unless a token or class name is given; unknown classes keep the plain name.
+function GuildMemberAPI.ColorName(characterName, classToken, className)
+    local styles = addon.Styles
+    if not characterName or not styles then
+        return characterName
+    end
+    local color = styles.GetClassColor(className, classToken or GuildMemberAPI.GetClassToken(characterName))
+    if not color then
+        return characterName
+    end
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(color.r * 255 + 0.5),
+        math.floor(color.g * 255 + 0.5), math.floor(color.b * 255 + 0.5), characterName)
+end
+
 function GuildMemberAPI:GetPlayerName()
-    return UnitName("player") or "Unknown"
+    return GuildMemberAPI.GetCharacterName("player") or "Unknown"
 end
 
 function GuildMemberAPI:GetPlayerClass()

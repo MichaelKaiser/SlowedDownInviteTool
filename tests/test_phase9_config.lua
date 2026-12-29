@@ -35,6 +35,9 @@ local addon = helpers.Load(
     "src.core.modules",
     "src.core.slash_commands",
     "src.ui.fonts",
+    "src.core.roles",
+    "src.ui.styles",
+    "src.ui.settings_window",
     "src.modules.invite.window_access",
     "src.modules.invite.module"
 )
@@ -61,7 +64,6 @@ local function NewWindow()
     addon.mainWindow = window
     return window
 end
-
 local function NewAceLibraries(withBlizzardOptions)
     local libs = { registered = {}, opened = {}, closed = {}, blizzard = {} }
     libs.AceConfig = {
@@ -572,29 +574,30 @@ TestRunner:Describe("Config getters and setters", function(it, suite)
         ConfigUI:SetWindowOpacity(nil, 0.8)
         ConfigUI:SetWindowLocked(nil, true)
         ConfigUI:SetBackgroundColor(nil, 1, 1, 1, 1)
-        AssertFalse(addon.Invite:ApplyWindowSettings(nil))
     end)
 end)
 
 TestRunner:Describe("Config applied to the main window", function(it, suite)
     suite.beforeEach = ResetEnvironment
     
+    -- The window size setting is the room of the invite list; sidebar and header come on top
     it("resizes the window", function()
-        local window = NewWindow()
+        local window = addon.SettingsWindow:new()
         ConfigUI:SetWindowWidth(nil, 700)
-        AssertEqual(window.frame:GetWidth(), 700)
-        AssertEqual(window.frame:GetHeight(), 560)
+        AssertEqual(window.frame:GetWidth(), 696 + 184)
+        AssertEqual(window.frame:GetHeight(), 524 + 48)
         
         ConfigUI:SetWindowHeight(nil, 900)
-        AssertEqual(window.frame:GetWidth(), 700)
-        AssertEqual(window.frame:GetHeight(), 900)
+        AssertEqual(window.frame:GetWidth(), 696 + 184)
+        AssertEqual(window.frame:GetHeight(), 864 + 48)
     end)
     
     it("applies border width, opacity and background color", function()
-        local window = NewWindow()
+        local window = addon.SettingsWindow:new()
         
         ConfigUI:SetBorderWidth(nil, 6)
         AssertEqual(window.frame:GetBackdrop().edgeSize, 6)
+        AssertEqual(addon.Styles.Backdrops.Window.edgeSize, 16)
         
         ConfigUI:SetWindowOpacity(nil, 0.4)
         AssertEqual(window.frame:GetAlpha(), 0.4)
@@ -605,7 +608,7 @@ TestRunner:Describe("Config applied to the main window", function(it, suite)
     end)
     
     it("locks and unlocks dragging", function()
-        local window = NewWindow()
+        local window = addon.SettingsWindow:new()
         
         ConfigUI:SetWindowLocked(nil, true)
         AssertFalse(window.frame:IsMovable())
@@ -620,10 +623,9 @@ TestRunner:Describe("Config applied to the main window", function(it, suite)
         ConfigUI:SetWindowLocked(nil, true)
         ConfigUI:SetBackgroundColor(nil, 0.1, 0.2, 0.3, 0.4)
         
-        local window = NewWindow()
-        AssertTrue(addon.Invite:ApplyWindowSettings(window))
-        AssertEqual(window.frame:GetWidth(), 640)
-        AssertEqual(window.frame:GetHeight(), 480)
+        local window = addon.SettingsWindow:new()
+        AssertEqual(window.frame:GetWidth(), 636 + 184)
+        AssertEqual(window.frame:GetHeight(), 444 + 48)
         AssertEqual(window.frame:GetAlpha(), 0.7)
         AssertFalse(window.frame:IsMovable())
         AssertEqual(window.frame.backdropColor[3], 0.3)

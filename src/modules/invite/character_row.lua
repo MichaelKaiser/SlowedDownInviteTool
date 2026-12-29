@@ -163,9 +163,13 @@ function CharacterRow:CreateDropdown()
 end
 
 -- A character name and its class are shown in the class color; members known only by their
--- Discord name or with an unknown class keep the neutral text colors.
+-- Discord name or with an unknown class keep the neutral text colors. Without a class from the
+-- import the guild roster tells it.
 function CharacterRow:ApplyClassColors()
     local classColor = addon.Styles.GetClassColor(self.memberData.class, self.memberData.classFile)
+    if not classColor and self:HasCharacterName() and addon.GuildMemberAPI then
+        classColor = addon.Styles.GetClassColor(nil, addon.GuildMemberAPI.GetClassToken(self.memberData.char))
+    end
     
     if self.nameText then
         if classColor and self:HasCharacterName() then

@@ -57,7 +57,12 @@ local function OnPlayerLogin()
     
     addonState.isPlayerLoggedIn = true
     
-    addon.log.info("Player logged in - %s (%s)", UnitName("player"), GetRealmName())
+    local classFileName
+    if UnitClass then
+        classFileName = select(2, UnitClass("player"))
+    end
+    addon.log.info("Player logged in - %s (%s)", addon.GuildMemberAPI.ColorName(
+        addon.GuildMemberAPI.GetCharacterName("player"), classFileName), GetRealmName())
     addon.log.debug("Addon status: Loaded=%s, Initialized=%s", 
         tostring(addonState.isLoaded), 
         tostring(addonState.isInitialized))

@@ -6,7 +6,7 @@
 ## Notes-deDE: Gruppen-, Raid- und Gildenwerkzeuge
 # Folder, TOC and saved variable names keep the former name so that existing data still loads.
 ## SavedVariablesPerCharacter: SDIT_Config, SDIT_Data, SDIT_WindowState
-## SavedVariables: SDIT_CharacterDB
+## SavedVariables: SDIT_CharacterDB, SDIT_TagDB, SDIT_ProfessionDB
 ## IconTexture: Interface\AddOns\SlowedDownInviteTool\assets\addon_icon.tga
 
 # External Libraries
@@ -43,6 +43,10 @@ src/core/version_communication.lua
 src/core/character_database.lua
 src/core/character_sync.lua
 src/core/character_data.lua
+src/core/tag_database.lua
+src/core/tag_sync.lua
+src/core/tag_data.lua
+src/core/professions.lua
 src/core/raid_manager.lua
 src/core/slash_commands.lua
 src/core/command_router.lua
@@ -64,7 +68,6 @@ src/modules/invite/member_selection.lua
 src/modules/invite/invite_system.lua
 src/modules/invite/import_manager.lua
 src/modules/invite/main_window.lua
-src/modules/invite/character_list_window.lua
 src/modules/invite/category_row.lua
 src/modules/invite/character_row.lua
 src/modules/invite/table_container.lua
@@ -75,7 +78,16 @@ src/modules/invite/module.lua
 src/modules/guild/mapping_import.lua
 src/modules/guild/manual_character_editor.lua
 src/modules/guild/settings_tabs.lua
+src/modules/guild/character_tags_tab.lua
+src/modules/guild/professions_tab.lua
 src/modules/guild/module.lua
+
+src/modules/alts/rank_dialog.lua
+src/modules/alts/main_twink_tab.lua
+src/modules/alts/module.lua
+
+src/modules/tags/tag_management_tab.lua
+src/modules/tags/module.lua
 
 src/modules/broker/guild_broker.lua
 src/modules/broker/module.lua

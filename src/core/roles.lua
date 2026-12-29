@@ -1,11 +1,26 @@
 -- SlowedDownInviteTool - Guild Roles and Permissions
+-- Rights come from the tags of a character (see tag_database.lua); the guild master has all.
 
 local addonName, addon = ...
 
-local PERMISSIONS = {
-    ["guild.manage"] = { gm = true, officer = true },
-    ["guild.meeting"] = { gm = true },
+-- Rights that tags can grant, with the module that uses them
+local RIGHTS = {
+    { id = "guild.meeting", module = "invite", labelKey = "RIGHT_GUILD_MEETING" },
+    { id = "guild.manage", module = "guild", labelKey = "RIGHT_GUILD_MANAGE" },
+    { id = "guild.tags", module = "guild", labelKey = "RIGHT_GUILD_TAGS" },
+    { id = "guild.professions", module = "guild", labelKey = "RIGHT_GUILD_PROFESSIONS" },
+    { id = "guild.alts", module = "alts", labelKey = "RIGHT_GUILD_ALTS" },
+    -- Without a module: the right belongs to the window itself
+    { id = "guild.versions", labelKey = "RIGHT_GUILD_VERSIONS" },
 }
+
+-- Reserved for the guild master; no tag can grant them
+local GUILD_MASTER_RIGHTS = { ["tags.manage"] = true, ["guild.import"] = true }
+
+local GRANTABLE = {}
+for _, right in ipairs(RIGHTS) do
+    GRANTABLE[right.id] = true
+end
 
 -- Index of "speak in officer chat" in the rank permissions of the client
 local OFFICER_CHAT_FLAG = 4
@@ -70,36 +85,116 @@ function Roles:GetGuildRole()
     return guildAPI:IsPlayerGuildOfficer() and "officer" or "member"
 end
 
+function Roles:GetRights()
+    return RIGHTS
+end
+
+local function OwnName()
+    return addon.GuildMemberAPI.GetCharacterName("player")
+end
+
 function Roles:Can(action)
-    local allowed = PERMISSIONS[action]
-    return allowed ~= nil and allowed[self:GetGuildRole()] == true
+    local role = self:GetGuildRole()
+    if role == "gm" then
+        return GRANTABLE[action] == true or GUILD_MASTER_RIGHTS[action] == true
+    end
+    if not GRANTABLE[action] or (role ~= "officer" and role ~= "member") then
+        return false
+    end
+    local rankIndex
+    if GetGuildInfo then
+        rankIndex = select(3, GetGuildInfo("player"))
+    end
+    return addon.TagDatabase:HasPermission(OwnName(), rankIndex, role == "officer", action)
+end
+
+function Roles:CanAny(actions)
+    for _, action in ipairs(actions) do
+        if self:Can(action) then
+            return true
+        end
+    end
+    return false
 end
 
 -- Like Can, for the sender of an addon message.
 function Roles:CanSender(sender, action)
-    local allowed = PERMISSIONS[action]
-    local rankIndex = allowed and sender and FindRankIndex(sender)
+    local rankIndex = sender and FindRankIndex(sender)
     if not rankIndex then
         return false
     end
-    local role = rankIndex == 0 and "gm" or (IsOfficerRank(rankIndex) and "officer" or "member")
-    return allowed[role] == true
+    if rankIndex == 0 then
+        return GRANTABLE[action] == true or GUILD_MASTER_RIGHTS[action] == true
+    end
+    return GRANTABLE[action] == true
+        and addon.TagDatabase:HasPermission(sender, rankIndex, IsOfficerRank(rankIndex), action)
 end
 
--- Fires ROLE_CHANGED when the role differs from the last check.
+-- Effective tags of a guild member, see TagDatabase:GetEffectiveTags.
+function Roles:GetMemberTags(characterName, rankIndex)
+    local own = OwnName()
+    local isOfficer
+    if own and characterName and characterName:lower() == own:lower() then
+        isOfficer = self:GetGuildRole() == "officer"
+    else
+        isOfficer = rankIndex ~= nil and rankIndex > 0 and IsOfficerRank(rankIndex)
+    end
+    return addon.TagDatabase:GetEffectiveTags(characterName, rankIndex, isOfficer)
+end
+
+function Roles:IsOfficerRank(rankIndex)
+    return rankIndex > 0 and IsOfficerRank(rankIndex)
+end
+
+-- Ranks of the own guild as { index (0 = guild master), name }.
+function Roles:GetGuildRanks()
+    local ranks = {}
+    if GuildControlGetNumRanks and GuildControlGetRankName then
+        for number = 1, (GuildControlGetNumRanks()) or 0 do
+            ranks[#ranks + 1] = { index = number - 1, name = GuildControlGetRankName(number) or "" }
+        end
+    end
+    if #ranks > 0 or not GetNumGuildMembers or not GetGuildRosterInfo then
+        return ranks
+    end
+
+    local names = {}
+    for index = 1, (GetNumGuildMembers()) or 0 do
+        local _, rankName, rankIndex = GetGuildRosterInfo(index)
+        if rankIndex and not names[rankIndex] then
+            names[rankIndex] = true
+            ranks[#ranks + 1] = { index = rankIndex, name = rankName or "" }
+        end
+    end
+    table.sort(ranks, function(a, b)
+        return a.index < b.index
+    end)
+    return ranks
+end
+
+-- Fires ROLE_CHANGED when the role or one of the own rights differs from the last check.
 function Roles:Refresh()
     local role = self:GetGuildRole()
-    if role == self.role then
+    local state = { role }
+    for _, right in ipairs(RIGHTS) do
+        if self:Can(right.id) then
+            state[#state + 1] = right.id
+        end
+    end
+    state = table.concat(state, ",")
+    if state == self.state then
         return false
     end
     local previous = self.role
-    self.role = role
+    self.role, self.state = role, state
     addon.events:FireEvent("ROLE_CHANGED", role, previous)
     return true
 end
 
 function Roles:Start()
-    for _, eventName in ipairs({ "GUILD_ROSTER_CHANGED", "GUILD_STATUS_CHANGED", "PLAYER_ZONE_CHANGED" }) do
+    for _, eventName in ipairs({
+        "GUILD_ROSTER_CHANGED", "GUILD_STATUS_CHANGED", "PLAYER_ZONE_CHANGED", "TAGS_CHANGED",
+    }) do
         addon.events:Register("core.roles", eventName, function()
             self:Refresh()
         end)

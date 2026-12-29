@@ -6,8 +6,8 @@
 --   DBV:<target>:<version>             answer: "my database is at <version>"
 --   DBR:<provider>:<from>              the requester asks <provider> for all changes after <from>
 --   DBD:<target>:<i>/<n>:<version>:<records>   chunk i of n of the changes, ending at <version>
---   DBU:<version>                      an officer changed the database; peers that are behind catch up.
---                                      Only accepted from officers and the guild master.
+--   DBU:<version>                      the database was changed; peers that are behind catch up.
+--                                      Only accepted from senders with the right "guild.manage".
 --   DBA:<version>:<record>             unconfirmed assignment found while inviting
 
 local addonName, addon = ...
@@ -42,37 +42,14 @@ local function GetShortName(name)
 end
 
 local function GetPlayerName()
-    return UnitName and UnitName("player")
+    return addon.GuildMemberAPI.GetCharacterName("player")
 end
 
 local function IsSameName(a, b)
     return a ~= nil and b ~= nil and a:lower() == b:lower()
 end
 
-local function Escape(text)
-    return (tostring(text):gsub("[%%:;,|~%c]", function(char)
-        return string.format("%%%02X", char:byte())
-    end))
-end
-
-local function Unescape(text)
-    return (text:gsub("%%(%x%x)", function(hex)
-        return string.char(tonumber(hex, 16))
-    end))
-end
-
-local function Split(text, separator)
-    local parts, start = {}, 1
-    while true do
-        local found = text:find(separator, start, true)
-        if not found then
-            parts[#parts + 1] = text:sub(start)
-            return parts
-        end
-        parts[#parts + 1] = text:sub(start, found - 1)
-        start = found + #separator
-    end
-end
+local Escape, Unescape, Split = addon.Comm.Escape, addon.Comm.Unescape, addon.Comm.Split
 
 local function EncodeRecord(record)
     return table.concat({

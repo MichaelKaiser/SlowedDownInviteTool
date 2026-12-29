@@ -30,13 +30,16 @@ require("src.ui.text_input")
 require("src.utils.json")
 require("src.core.character_database")
 require("src.core.comm")
+require("src.core.tag_database")
 require("src.core.modules")
 require("src.core.character_sync")
 require("src.core.character_data")
 require("src.ui.settings_window")
-require("src.modules.invite.character_list_window")
 require("src.modules.guild.mapping_import")
 require("src.modules.guild.settings_tabs")
+require("src.core.professions")
+require("src.modules.guild.professions_tab")
+require("src.modules.guild.character_tags_tab")
 addon.GuildManagement.RegisterSettingsTabs()
 
 -- Runs fn while the player counts as guild master, so guild management is permitted.
@@ -283,92 +286,56 @@ end)
 
 TestRunner:Describe("Phase 3 - Main Window", function(it)
     
-    it("should create main window instance", function()
+    it("should create the invite list", function()
         local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindow")
+        local view = MainWindow:new("TestWindow")
         
-        AssertNotNil(window)
-        AssertEqual(window.name, "TestWindow")
-        AssertEqual(window.width, 680)
-        AssertEqual(window.height, 560)
+        AssertNotNil(view)
+        AssertEqual(view.name, "TestWindow")
+        AssertEqual(view.width, 676)
+        AssertEqual(view.height, 524)
     end)
     
-    it("should have minimize/restore capability", function()
+    it("should create its frames inside the given parent", function()
         local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindow")
+        local parent = CreateFrame("Frame")
+        local view = MainWindow:new("TestWindowFrames")
+        view:Initialize(parent)
         
-        AssertFalse(window.isMinimized)
-        
-        -- Minimize and restore would require full WoW API
-        -- Just verify the properties exist
-        AssertNotNil(window.ToggleMinimize)
-        AssertNotNil(window.Minimize)
-        AssertNotNil(window.Restore)
-    end)
-    
-    it("should have visibility controls", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindow")
-        
-        AssertNotNil(window.Show)
-        AssertNotNil(window.Hide)
-        AssertNotNil(window.Toggle)
-        AssertNotNil(window.IsShown)
-    end)
-    
-    it("should have size controls", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindow")
-        
-        AssertNotNil(window.SetSize)
-        AssertNotNil(window.SetPosition)
-        
-        window:SetSize(800, 600)
-        AssertEqual(window.width, 800)
-        AssertEqual(window.height, 600)
-    end)
-    
-    it("should create frames with BackdropTemplate and localized title", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindowFrames")
-        window:Initialize()
-        
-        AssertNotNil(window.frame)
-        AssertNotNil(window.headerFrame)
-        AssertNotNil(window.contentFrame)
-        AssertEqual(window.frame.width, 680)
-        AssertEqual(window.headerTitle.text, addon.L("WINDOW_TITLE"))
-        AssertTrue(window:IsShown())
+        AssertEqual(view.frame.parent, parent)
+        AssertNotNil(view.contentFrame)
+        AssertNotNil(view.footerFrame)
+        AssertTrue(view:IsShown())
+        view:Hide()
+        AssertFalse(view:IsShown())
     end)
     
     it("should resize frames", function()
         local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindowResize")
-        window:Initialize()
+        local view = MainWindow:new("TestWindowResize")
+        view:Initialize()
         
-        window:SetSize(800, 500)
-        AssertEqual(window.frame.width, 800)
-        AssertEqual(window.frame.height, 500)
-        AssertEqual(window.contentFrame.height, 500 - 32 - 40 - 4)
+        view:SetSize(800, 500)
+        AssertEqual(view.frame.width, 800)
+        AssertEqual(view.frame.height, 500)
+        AssertEqual(view.footerFrame.width, 800)
+        AssertEqual(view.contentFrame.height, 500 - 40)
     end)
     
-    it("should create flat header buttons and footer buttons wired to handlers", function()
+    it("should create flat footer buttons wired to handlers", function()
         local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindowButtons")
-        window:Initialize()
+        local view = MainWindow:new("TestWindowButtons")
+        view:Initialize()
         
-        AssertEqual(window.closeButton.label.text, addon.L("BUTTON_CLOSE"))
-        AssertEqual(window.minimizeButton.label.text, addon.L("BUTTON_MINIMIZE"))
-        AssertNotNil(window.settingsButton)
-        AssertEqual(window.importButton.label.text, addon.L("BUTTON_IMPORT"))
-        AssertEqual(window.inviteButton.label.text, addon.L("BUTTON_INVITE"))
-        AssertEqual(window.guildMeetingButton.label.text, addon.L("BUTTON_GUILD_MEETING"))
+        AssertEqual(view.importButton.label.text, addon.L("BUTTON_IMPORT"))
+        AssertEqual(view.inviteButton.label.text, addon.L("BUTTON_INVITE"))
+        AssertEqual(view.guildMeetingButton.label.text, addon.L("BUTTON_GUILD_MEETING"))
         
         local importClicks, inviteClicks = 0, 0
-        window.OnImportClick = function() importClicks = importClicks + 1 end
-        window.OnInviteClick = function() inviteClicks = inviteClicks + 1 end
-        window.importButton.scripts.OnClick()
-        window.inviteButton.scripts.OnClick()
+        view.OnImportClick = function() importClicks = importClicks + 1 end
+        view.OnInviteClick = function() inviteClicks = inviteClicks + 1 end
+        view.importButton.scripts.OnClick()
+        view.inviteButton.scripts.OnClick()
         AssertEqual(importClicks, 1)
         AssertEqual(inviteClicks, 1)
     end)
@@ -466,11 +433,13 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         local communication = require("src.core.version_communication")
         local previousIsInGuild = _G.IsInGuild
         _G.IsInGuild = function() return true end
-        local window = SettingsWindow:new()
-        -- The previous test requested just now, which would keep its list
-        communication.requestedAt = nil
-
-        window:Show()
+        local window
+        AsGuildMaster(function()
+            window = SettingsWindow:new()
+            -- The previous test requested just now, which would keep its list
+            communication.requestedAt = nil
+            window:Show()
+        end)
         AssertTrue(window.frame:IsShown())
         AssertEqual(window.tabs.versions.button.label.text, addon.L("SETTINGS_TAB_VERSIONS"))
 
@@ -482,118 +451,6 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertEqual(window.versionRows[2].version.text, "0.2.0")
         window:Hide()
         _G.IsInGuild = previousIsInGuild
-    end)
-
-    it("opens a searchable character list from the header button", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local CharacterListWindow = require("src.modules.invite.character_list_window")
-        local previousDatabase = _G.SDIT_CharacterDB
-        _G.SDIT_CharacterDB = nil
-        addon.windowStateManager.states = {}
-        local database = addon.CharacterDatabase
-        database:ImportMappings({
-            ["231797826022146048"] = { discordName = "Baturios | Micha", characters = { "Zeta", "Baturios Flitzeflink" } },
-            ["331797826022146049"] = { discordName = "Anna", characters = { "Annchen" } },
-        })
-
-        local main = MainWindow:new("TestWindowCharacterList")
-        main:Initialize()
-        AssertEqual(main.listButton.points[1][4], -60)
-        AssertEqual(main.minimizeButton.points[1][4], -32)
-        AssertEqual(main.settingsButton.points[1][4], -88)
-
-        main.listButton.scripts.OnClick()
-        local list = main.characterListWindow
-        AssertTrue(list.frame:IsShown())
-        AssertEqual(list.shownCount, 3)
-        AssertEqual(list.rows[1].character.text, "Annchen")
-        AssertEqual(list.rows[1].discord.text, "Anna")
-        AssertEqual(list.rows[2].character.text, "Baturios Flitzeflink")
-        AssertEqual(list.rows[3].character.text, "Zeta")
-        AssertFalse(list.clearButton:IsShown())
-
-        -- Typing alone does not filter; the lens button does, case-insensitively, on both columns
-        list.searchInput:SetText("MICHA")
-        list.searchInput.scripts.OnTextChanged(list.searchInput)
-        AssertTrue(list.clearButton:IsShown())
-        AssertEqual(list.shownCount, 3)
-        list.searchButton.scripts.OnClick()
-        AssertEqual(list.shownCount, 2)
-        AssertEqual(list.rows[1].character.text, "Baturios Flitzeflink")
-        AssertEqual(list.rows[2].character.text, "Zeta")
-        AssertFalse(list.rows[3].frame:IsShown())
-
-        list.searchInput:SetText("anna")
-        list.searchInput.scripts.OnEnterPressed(list.searchInput)
-        AssertEqual(list.shownCount, 1)
-        AssertEqual(list.rows[1].character.text, "Annchen")
-
-        list.searchInput:SetText("nothing")
-        list.searchButton.scripts.OnClick()
-        AssertEqual(list.shownCount, 0)
-        AssertEqual(list.message.text, addon.L("CHARACTER_LIST_NO_MATCH"))
-
-        list.clearButton.scripts.OnClick()
-        AssertEqual(list.searchInput:GetText(), "")
-        AssertFalse(list.clearButton:IsShown())
-        AssertEqual(list.shownCount, 3)
-
-        main.listButton.scripts.OnClick()
-        AssertFalse(list.frame:IsShown())
-
-        -- The window moves by its header and remembers where it was left
-        list.frame.left, list.frame.top = 200, 800
-        list.header.scripts.OnMouseDown(list.header, "LeftButton")
-        AssertTrue(list.frame.moving)
-        list.header.scripts.OnMouseUp(list.header, "LeftButton")
-        AssertFalse(list.frame.moving)
-        local x, y = addon.windowStateManager:LoadPosition("SlowedDownInviteTool_CharacterListWindow")
-        AssertEqual(x, 200)
-        AssertEqual(y, 280)
-        local reopened = CharacterListWindow:new()
-        local point = reopened.frame.points[#reopened.frame.points]
-        AssertEqual(point[4], 200)
-        AssertEqual(point[5], -280)
-
-        addon.windowStateManager.states = {}
-        _G.SDIT_CharacterDB = previousDatabase
-    end)
-
-    it("shows listed characters in their guild class color", function()
-        local CharacterListWindow = require("src.modules.invite.character_list_window")
-        require("src.utils.guild_api")
-        local previous = {}
-        for _, name in ipairs({ "SDIT_CharacterDB", "RAID_CLASS_COLORS", "IsInGuild", "GetNumGuildMembers",
-            "GetGuildRosterInfo" }) do
-            previous[name] = _G[name]
-        end
-        _G.SDIT_CharacterDB = nil
-        _G.RAID_CLASS_COLORS = { MAGE = { r = 0.25, g = 0.78, b = 0.92 } }
-        _G.IsInGuild = function() return true end
-        _G.GetNumGuildMembers = function() return 1, 1 end
-        _G.GetGuildRosterInfo = function(index)
-            if index == 1 then
-                return "Baturios-Realm", "Member", 1, 60, "Mage", "Orgrimmar", "", "", true, 0, "MAGE", 0, 0, false
-            end
-        end
-        addon.CharacterDatabase:ImportMappings({
-            ["231797826022146048"] = { discordName = "Micha", characters = { "Baturios", "Stranger" } },
-        })
-
-        local list = CharacterListWindow:new()
-        list:Show()
-
-        AssertEqual(list.rows[1].character.text, "Baturios")
-        AssertEqual(list.rows[1].character.color[1], 0.25)
-        AssertEqual(list.rows[1].character.color[2], 0.78)
-        AssertEqual(list.rows[1].character.color[3], 0.92)
-        -- Not in the guild roster: neutral text color
-        AssertEqual(list.rows[2].character.text, "Stranger")
-        AssertEqual(list.rows[2].character.color[1], addon.Styles.Colors.TextPrimary.r)
-
-        for name, value in pairs(previous) do
-            _G[name] = value
-        end
     end)
 
     it("moves the settings window by its header", function()
@@ -618,7 +475,7 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         window.frame.left, window.frame.top = 300, 900
 
         window.header.scripts.OnMouseUp(window.header, "LeftButton")
-        local x, y = manager:LoadPosition("SlowedDownInviteTool_SettingsWindow")
+        local x, y = manager:LoadPosition("SlowedDownInviteTool_MainWindow")
         AssertEqual(x, 300)
         AssertEqual(y, 180)
 
@@ -632,12 +489,15 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
 
     it("switches between the settings tabs", function()
         local SettingsWindow = require("src.ui.settings_window")
-        local window = SettingsWindow:new()
-        window:Show()
+        local window
+        AsGuildMaster(function()
+            window = SettingsWindow:new()
+            window:Show()
+        end)
 
         local versions, import, characters =
             window.tabs.versions.button, window.tabs.import.button, window.tabs.characters.button
-        AssertEqual(characters.label.text, "Manage Chars")
+        AssertEqual(characters.label.text, addon.L("SETTINGS_TAB_MANAGE_CHARS"))
         AssertEqual(import.label.text, addon.L("SETTINGS_TAB_MAPPING_IMPORT"))
         AssertTrue(window.tabs.versions.panel:IsShown())
 
@@ -656,8 +516,11 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         local SettingsWindow = require("src.ui.settings_window")
         local previousDatabase = _G.SDIT_CharacterDB
         _G.SDIT_CharacterDB = nil
-        local window = SettingsWindow:new()
-        window:Show()
+        local window
+        AsGuildMaster(function()
+            window = SettingsWindow:new()
+            window:Show()
+        end)
         window.tabs.import.button.scripts.OnClick()
         local tab = window.tabs.import.controller
 
@@ -697,8 +560,11 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         local database = addon.CharacterDatabase
         database:AddUnconfirmed("231797826022146048", "Micha", "Baturios")
         database:AddUnconfirmed("331797826022146049", "Anna", "Annchen")
-        local window = SettingsWindow:new()
-        window:Show()
+        local window
+        AsGuildMaster(function()
+            window = SettingsWindow:new()
+            window:Show()
+        end)
         window.tabs.characters.button.scripts.OnClick()
         local tab = window.tabs.characters.controller
 
@@ -741,87 +607,25 @@ TestRunner:Describe("Phase 3 - Main Window", function(it)
         AssertTrue(window.inviteButton:IsHighlighted())
     end)
 
-    it("should toggle visibility", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindowToggle")
-        window:Initialize()
-        
-        window:Toggle()
-        AssertFalse(window:IsShown())
-        window:Toggle()
-        AssertTrue(window:IsShown())
-    end)
-    
-    it("should minimize and restore", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindowMinimize")
-        window:Initialize()
-        
-        window:Minimize()
+    it("should minimize and restore the window and remember it", function()
+        local SettingsWindow = require("src.ui.settings_window")
+        addon.windowStateManager.states = {}
+        local window = SettingsWindow:new()
+        local height = window.frame.height
+
+        window.minimizeButton.scripts.OnClick()
         AssertTrue(window.isMinimized)
         AssertEqual(window.frame.height, 32 + 4)
-        AssertFalse(window.contentFrame:IsShown())
-        AssertFalse(window.footerFrame:IsShown())
-        
-        window:Restore()
-        AssertFalse(window.isMinimized)
-        AssertEqual(window.frame.height, 560)
-        AssertTrue(window.contentFrame:IsShown())
-        AssertTrue(window.footerFrame:IsShown())
-    end)
-    
-    it("should persist state and apply it again on load", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local first = MainWindow:new("TestWindowPersist")
-        first:Initialize()
-        first:SetPosition(250, 120)
-        first:SetSize(700, 450)
-        first:Minimize()
-        
-        local second = MainWindow:new("TestWindowPersist")
-        second:Initialize()
-        
-        AssertEqual(second.x, 250)
-        AssertEqual(second.y, 120)
-        AssertEqual(second.width, 700)
-        AssertTrue(second.isMinimized)
-        AssertEqual(second.frame.height, 32 + 4)
-    end)
-    
-    it("should save drag position relative to the UIParent top-left", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindowDrag")
-        window:Initialize()
-        
-        window.frame.left = 300
-        window.frame.top = UIParent:GetHeight() - 200
-        window.headerFrame.scripts.OnMouseDown(window.headerFrame, "LeftButton")
-        AssertTrue(window.isDragging)
-        window.headerFrame.scripts.OnMouseUp(window.headerFrame, "LeftButton")
-        
-        AssertFalse(window.isDragging)
-        AssertEqual(window.x, 300)
-        AssertEqual(window.y, 200)
-        local x, y = addon.windowStateManager:LoadPosition("TestWindowDrag")
-        AssertEqual(x, 300)
-        AssertEqual(y, 200)
-    end)
-    
-    it("should have state persistence", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindow")
-        
-        AssertNotNil(window.SaveState)
-        AssertNotNil(window.SavePosition)
-        AssertNotNil(window.LoadState)
-    end)
-    
-    it("should have drag and drop setup", function()
-        local MainWindow = require("src.modules.invite.main_window")
-        local window = MainWindow:new("TestWindow")
-        
-        AssertNotNil(window.SetupDragAndDrop)
-        AssertFalse(window.isDragging)
+        AssertFalse(window.content:IsShown())
+        AssertFalse(window.sidebar:IsShown())
+
+        local reopened = SettingsWindow:new()
+        AssertTrue(reopened.isMinimized)
+        reopened.minimizeButton.scripts.OnClick()
+        AssertFalse(reopened.isMinimized)
+        AssertEqual(reopened.frame.height, height)
+        AssertTrue(reopened.content:IsShown())
+        addon.windowStateManager.states = {}
     end)
 end)
 

@@ -86,6 +86,8 @@ function widgetMethods:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g,
 function widgetMethods:SetBackdropBorderColor(r, g, b, a) self.backdropBorderColor = { r, g, b, a } end
 
 function widgetMethods:SetMovable(movable) self.movable = movable end
+function widgetMethods:IsMovable() return self.movable end
+function widgetMethods:SetShown(shown) self.shown = shown and true or false end
 function widgetMethods:StartMoving() self.moving = true end
 function widgetMethods:StopMovingOrSizing() self.moving = false end
 

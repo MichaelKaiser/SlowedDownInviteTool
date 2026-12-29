@@ -1,5 +1,5 @@
--- SlowedDownInviteTool - Settings Window with Selectable Tabs
--- The window and the version overview belong to the core; modules add their tabs with
+-- SlowedDownInviteTool - Main Window "Slowed Down Tools"
+-- The window, its tabs and the version overview belong to the core; modules add their tabs with
 -- UI:RegisterSettingsTab.
 
 local addonName, addon = ...
@@ -7,16 +7,20 @@ local addonName, addon = ...
 local SettingsWindow = {}
 SettingsWindow.__index = SettingsWindow
 
-local WINDOW_WIDTH = 700
-local WINDOW_HEIGHT = 440
-local SIDEBAR_WIDTH = 140
+local SIDEBAR_WIDTH = 160
+-- The tabs need at least this much room; the window size setting can enlarge it
+local MIN_CONTENT_WIDTH = 536
+local MIN_CONTENT_HEIGHT = 392
+local HEADER_HEIGHT = 32
+local MINIMIZED_HEIGHT = HEADER_HEIGHT + 4
 local VERSION_ROW_HEIGHT = 22
 local NAME_COLUMN_WIDTH = 200
 local VERSION_COLUMN_WIDTH = 70
 local SCROLLBAR_INSET = 24
 local PANEL_PADDING = 10
 local TAB_BUTTON_HEIGHT = 28
-local STATE_KEY = "SlowedDownInviteTool_SettingsWindow"
+-- The position of the former invite window is kept
+local STATE_KEY = "SlowedDownInviteTool_MainWindow"
 
 -- Shared measures for the content of the tabs
 SettingsWindow.LAYOUT = {
@@ -27,6 +31,14 @@ SettingsWindow.LAYOUT = {
     buttonHeight = 26,
     actionAreaHeight = 64,
 }
+
+local function WindowSetting(key, default)
+    local settings = addon.SettingsManager
+    if not settings then
+        return default
+    end
+    return settings:GetSetting("window", key, default)
+end
 
 function SettingsWindow:SavePosition()
     if addon.windowStateManager then
@@ -44,6 +56,14 @@ function SettingsWindow:new()
     self.frame = nil
     self.versionRows = {}
     self.tabs = {}
+    self.isMinimized = false
+    -- The font objects used by all child frames must carry the saved font before they are created
+    if addon.FontManager then
+        addon.FontManager:Apply()
+    end
+    if addon.windowStateManager then
+        addon.windowStateManager:Initialize()
+    end
     self:CreateFrame()
     return self
 end
@@ -63,29 +83,34 @@ function SettingsWindow:CreateFrame()
     end
 
     local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    frame:SetFrameStrata("DIALOG")
-    frame:SetFrameLevel(110)
+    -- Below the dialogs and dropdown menus
+    frame:SetFrameStrata("HIGH")
+    frame:SetFrameLevel(100)
     frame:SetMovable(true)
     frame:EnableMouse(true)
-    frame:SetBackdrop(addon.Styles.Backdrops.Window)
+    -- A copy, as the border width setting changes it
+    local backdrop = {}
+    for key, value in pairs(addon.Styles.Backdrops.Window) do
+        backdrop[key] = value
+    end
+    frame:SetBackdrop(backdrop)
     frame:SetBackdropColor(0.08, 0.08, 0.1, 0.95)
     frame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
     self.frame = frame
 
     local header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    header:SetSize(WINDOW_WIDTH - 4, 32)
+    header:SetHeight(HEADER_HEIGHT)
     header:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
     header:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
     header:SetBackdropColor(0.15, 0.15, 0.18, 1)
 
-    -- The window is moved by its header, like the main window
     frame:SetClampedToScreen(true)
     self.header = header
     header:EnableMouse(true)
     header:SetScript("OnMouseDown", function(_, button)
-        if button == "LeftButton" then
+        -- A locked window is not movable
+        if button == "LeftButton" and frame:IsMovable() then
             frame:StartMoving()
         end
     end)
@@ -103,35 +128,142 @@ function SettingsWindow:CreateFrame()
     title:SetPoint("LEFT", header, "LEFT", 8, 0)
     title:SetText(addon.L("SETTINGS_TITLE"))
     title:SetTextColor(0.95, 0.95, 1, 1)
+    self.title = title
 
-    local closeButton = addon.Styles.CreateFlatButton(
+    self.closeButton = addon.Styles.CreateFlatButton(
         header, nil, 24, 24, addon.L("BUTTON_CLOSE"), "danger", "SDIT_FontClose")
-    closeButton:SetPoint("TOPRIGHT", header, "TOPRIGHT", -4, -4)
-    closeButton:SetScript("OnClick", function()
+    self.closeButton:SetPoint("TOPRIGHT", header, "TOPRIGHT", -4, -4)
+    self.closeButton:SetScript("OnClick", function()
         frame:Hide()
     end)
 
+    self.minimizeButton = addon.Styles.CreateFlatButton(header, nil, 24, 24, addon.L("BUTTON_MINIMIZE"))
+    self.minimizeButton:SetPoint("TOPRIGHT", header, "TOPRIGHT", -32, -4)
+    self.minimizeButton:SetScript("OnClick", function()
+        self:SetMinimized(not self.isMinimized)
+    end)
+
     local sidebar = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    sidebar:SetSize(SIDEBAR_WIDTH, WINDOW_HEIGHT - 44)
+    sidebar:SetWidth(SIDEBAR_WIDTH)
     sidebar:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 4, -4)
     sidebar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
     sidebar:SetBackdropColor(0.1, 0.1, 0.12, 0.9)
     self.sidebar = sidebar
 
     local content = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    content:SetSize(WINDOW_WIDTH - SIDEBAR_WIDTH - 24, WINDOW_HEIGHT - 48)
     content:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 4, 0)
     content:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
     content:SetBackdropColor(0.1, 0.1, 0.12, 0.9)
     self.content = content
 
+    self.noTabs = content:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    self.noTabs:SetPoint("TOPLEFT", content, "TOPLEFT", PANEL_PADDING, -PANEL_PADDING)
+    self.noTabs:SetText(addon.L("WINDOW_NO_TABS"))
+    addon.Styles.ApplyTextStyle(self.noTabs, "secondary")
+
+    self:ApplySize()
+    self:ApplyWindowSettings()
+    -- New frames are shown; tabs must not be selected before the player opens the window
+    frame:Hide()
     self:SyncTabs()
-    addon.events:Register("core.settings", "SETTINGS_TABS_CHANGED", function()
-        self:SyncTabs()
+    for _, eventName in ipairs({ "SETTINGS_TABS_CHANGED", "ROLE_CHANGED" }) do
+        addon.events:Register("core.settings", eventName, function()
+            self:SyncTabs()
+        end)
+    end
+    addon.events:Register("core.settings", "CONFIG_CHANGED", function(_, section, key)
+        self:OnConfigChanged(section, key)
     end)
 
-    frame:Hide()
+    if addon.windowStateManager and addon.windowStateManager:LoadMinimizeState(STATE_KEY) then
+        self:SetMinimized(true)
+    end
     return frame
+end
+
+-- ============================================================================
+-- Size and window settings
+-- ============================================================================
+
+-- The window size setting is the room of the invite list; the sidebar comes on top
+function SettingsWindow:ApplySize()
+    local width = math.max(MIN_CONTENT_WIDTH, WindowSetting("width", 680) - 4)
+    local height = math.max(MIN_CONTENT_HEIGHT, WindowSetting("height", 560) - MINIMIZED_HEIGHT)
+    local frameWidth = width + SIDEBAR_WIDTH + 24
+
+    self.frameHeight = height + 48
+    self.frame:SetWidth(frameWidth)
+    self.frame:SetHeight(self.isMinimized and MINIMIZED_HEIGHT or self.frameHeight)
+    self.header:SetWidth(frameWidth - 4)
+    self.sidebar:SetHeight(height + 4)
+    self.content:SetSize(width, height)
+
+    for _, tab in pairs(self.tabs or {}) do
+        tab.panel:SetSize(width, height)
+        if tab.controller.OnResize then
+            tab.controller:OnResize(width, height)
+        else
+            -- Built for the former size: rebuilt when it is selected the next time
+            tab.stale = true
+        end
+    end
+end
+
+local function ApplyOpacity(window)
+    window.frame:SetAlpha(addon.ConfigUI:GetWindowOpacity())
+end
+
+local function ApplyLock(window)
+    window.frame:SetMovable(not addon.ConfigUI:GetWindowLocked())
+end
+
+local function ApplyBackgroundColor(window)
+    window.frame:SetBackdropColor(addon.ConfigUI:GetBackgroundColor())
+end
+
+local function ApplyBorderWidth(window)
+    local backdrop = window.frame:GetBackdrop()
+    if backdrop then
+        backdrop.edgeSize = addon.ConfigUI:GetBorderWidth()
+        window.frame:SetBackdrop(backdrop)
+        ApplyBackgroundColor(window)
+    end
+end
+
+local ON_CHANGE = {
+    ["window.width"] = SettingsWindow.ApplySize,
+    ["window.height"] = SettingsWindow.ApplySize,
+    ["window.borderWidth"] = ApplyBorderWidth,
+    ["window.opacity"] = ApplyOpacity,
+    ["window.locked"] = ApplyLock,
+    ["appearance.backgroundColor"] = ApplyBackgroundColor,
+}
+
+-- The border width is only applied to changes, so the default look is kept
+function SettingsWindow:ApplyWindowSettings()
+    if addon.ConfigUI and addon.ConfigUI.GetWindowOpacity then
+        ApplyOpacity(self)
+        ApplyLock(self)
+        ApplyBackgroundColor(self)
+    end
+end
+
+function SettingsWindow:OnConfigChanged(section, key)
+    local apply = ON_CHANGE[section .. "." .. tostring(key)]
+    if apply then
+        apply(self)
+    end
+end
+
+function SettingsWindow:SetMinimized(minimized)
+    self.isMinimized = minimized and true or false
+    self.frame:SetHeight(self.isMinimized and MINIMIZED_HEIGHT or self.frameHeight)
+    self.sidebar:SetShown(not self.isMinimized)
+    self.content:SetShown(not self.isMinimized)
+    self.minimizeButton.label:SetText(self.isMinimized and "+" or addon.L("BUTTON_MINIMIZE"))
+    if addon.windowStateManager then
+        addon.windowStateManager:SaveMinimizeState(STATE_KEY, self.isMinimized)
+    end
 end
 
 -- ============================================================================
@@ -139,48 +271,71 @@ end
 -- ============================================================================
 
 -- Every tab owns a panel that fills the content area; only the selected one is shown.
-function SettingsWindow:CreatePanel(key, titleText)
+function SettingsWindow:CreatePanel(tab, titleText)
     local content = self.content
     local panel = CreateFrame("Frame", nil, content)
     panel:SetSize(content:GetWidth(), content:GetHeight())
     panel:SetAllPoints(content)
     panel:Hide()
 
-    local title = panel:CreateFontString(nil, "ARTWORK", "SDIT_FontLarge")
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_PADDING, -PANEL_PADDING)
-    title:SetText(titleText)
-    title:SetTextColor(0.95, 0.95, 1, 1)
+    local title
+    if titleText then
+        title = panel:CreateFontString(nil, "ARTWORK", "SDIT_FontLarge")
+        title:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_PADDING, -PANEL_PADDING)
+        title:SetText(titleText)
+        title:SetTextColor(0.95, 0.95, 1, 1)
+    end
 
-    self.tabs[key].panel = panel
+    tab.panel = panel
     return panel, title
+end
+
+local function BuildContent(window, tab)
+    local definition = tab.definition
+    local titleText = not definition.layout.fillsPanel and addon.L(definition.labelKey) or nil
+    local panel, title = window:CreatePanel(tab, titleText)
+    tab.controller = definition.build(window, panel, title) or {}
+    tab.stale = false
 end
 
 function SettingsWindow:CreateTab(definition)
     local key = definition.id
-    local text = addon.L(definition.labelKey)
-    local button = addon.Styles.CreateFlatButton(self.sidebar, nil, SIDEBAR_WIDTH - 12, TAB_BUTTON_HEIGHT, text)
+    local button = addon.Styles.CreateFlatButton(
+        self.sidebar, nil, SIDEBAR_WIDTH - 12, TAB_BUTTON_HEIGHT, addon.L(definition.labelKey))
     button:SetScript("OnClick", function()
-        self:SelectTab(key)
+        self:ChooseTab(key)
     end)
-    local tab = { button = button }
+    local tab = { button = button, definition = definition }
+    BuildContent(self, tab)
     self.tabs[key] = tab
-
-    local panel, title = self:CreatePanel(key, text)
-    tab.controller = definition.build(self, panel, title) or {}
     return tab
+end
+
+local function RebuildTab(window, tab)
+    if tab.controller.OnRelease then
+        tab.controller:OnRelease()
+    end
+    tab.panel:Hide()
+    BuildContent(window, tab)
 end
 
 -- Matches the sidebar with the registered tabs; panels of removed tabs are kept for their return.
 function SettingsWindow:SyncTabs()
-    local registered = {}
-    for position, definition in ipairs(addon.UI.settingsTabs) do
-        registered[definition.id] = true
-        local tab = self.tabs[definition.id] or self:CreateTab(definition)
-        tab.registered = true
-        tab.button:ClearAllPoints()
-        tab.button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT",
-            6, -6 - (position - 1) * (TAB_BUTTON_HEIGHT + 6))
-        tab.button:Show()
+    local registered, position = {}, 0
+    self.order = {}
+    for _, definition in ipairs(addon.UI.settingsTabs) do
+        if not definition.isVisible or definition.isVisible() then
+            registered[definition.id] = true
+            local tab = self.tabs[definition.id] or self:CreateTab(definition)
+            tab.definition = definition
+            tab.registered = true
+            tab.button:ClearAllPoints()
+            tab.button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT",
+                6, -6 - position * (TAB_BUTTON_HEIGHT + 6))
+            tab.button:Show()
+            position = position + 1
+            self.order[position] = definition.id
+        end
     end
 
     local lostActiveTab = false
@@ -195,31 +350,126 @@ function SettingsWindow:SyncTabs()
             lostActiveTab = lostActiveTab or self.activeTab == key
         end
     end
+    self.noTabs:SetShown(position == 0)
 
-    if lostActiveTab then
+    if lostActiveTab or not self.activeTab then
+        self.activeTab = nil
         if self.frame:IsShown() then
-            self:SelectTab("versions")
-        else
-            self.activeTab = nil
+            self:SelectTab(self:GetDefaultTab())
         end
     end
 end
 
+function SettingsWindow:IsTabAvailable(key)
+    local tab = key and self.tabs[key]
+    return tab ~= nil and tab.registered
+end
+
+-- The tab used last, otherwise the first one
+function SettingsWindow:GetDefaultTab()
+    local last = WindowSetting("lastTab", nil)
+    return self:IsTabAvailable(last) and last or self.order[1]
+end
+
 function SettingsWindow:SelectTab(key)
+    if not self:IsTabAvailable(key) then
+        return false
+    end
     self.activeTab = key
-    for tabKey, tab in pairs(self.tabs) do
-        tab.button:SetHighlighted(tabKey == key)
+    local tab = self.tabs[key]
+    if tab.stale then
+        RebuildTab(self, tab)
+    end
+    for tabKey, other in pairs(self.tabs) do
+        other.button:SetHighlighted(tabKey == key)
         if tabKey == key then
-            tab.panel:Show()
+            other.panel:Show()
         else
-            tab.panel:Hide()
+            other.panel:Hide()
         end
     end
 
-    local tab = self.tabs[key]
-    if tab and tab.controller.OnShow then
+    if tab.controller.OnShow then
         tab.controller:OnShow()
     end
+    return true
+end
+
+-- A tab chosen by the player is opened again the next time
+function SettingsWindow:ChooseTab(key)
+    if self:SelectTab(key) and addon.SettingsManager then
+        addon.SettingsManager:SetSetting("window", "lastTab", key)
+    end
+end
+
+-- A single line text field; returns the edit box and its framed background for anchoring.
+function SettingsWindow:CreateInput(parent, width)
+    local background = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    background:SetSize(width, 22)
+    background:SetBackdrop(addon.Styles.Backdrops.Minimal)
+    background:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
+    background:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
+    local input = CreateFrame("EditBox", nil, background)
+    input:SetPoint("TOPLEFT", background, "TOPLEFT", 6, -2)
+    input:SetPoint("BOTTOMRIGHT", background, "BOTTOMRIGHT", -6, 2)
+    input:SetFontObject("ChatFontNormal")
+    input:SetAutoFocus(false)
+    input:SetTextColor(0.9, 0.9, 0.95, 1)
+    input:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
+    input:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
+    return input, background
+end
+
+-- A scrolled list of equally high rows: list:GetRow(i, create) creates missing rows once,
+-- list:Update(count) shows the first count rows.
+function SettingsWindow:CreateRowList(parent, width, height, rowHeight)
+    local list = { rows = {} }
+    list.scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    list.scroll:SetSize(width, height)
+    list.content = CreateFrame("Frame", nil, list.scroll)
+    list.content:SetSize(width, height)
+    list.scroll:SetScrollChild(list.content)
+
+    function list:GetRow(index, create)
+        local row = self.rows[index]
+        if row then
+            return row
+        end
+        local frame = CreateFrame("Button", nil, self.content, "BackdropTemplate")
+        frame:SetSize(width, rowHeight)
+        frame:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -(index - 1) * rowHeight)
+        frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+        if index % 2 == 0 then
+            frame:SetBackdropColor(0.15, 0.15, 0.18, 0.6)
+        else
+            frame:SetBackdropColor(0.08, 0.08, 0.1, 0.4)
+        end
+        row = { frame = frame }
+        create(row)
+        self.rows[index] = row
+        return row
+    end
+
+    function list:Update(count)
+        for index, row in ipairs(self.rows) do
+            row.frame:SetShown(index <= count)
+        end
+        self.content:SetHeight(math.max(height, count * rowHeight))
+    end
+
+    return list
+end
+
+-- A left aligned cell of a row or table header.
+function SettingsWindow:CreateCell(parent, offset, width, text, style)
+    local cell = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+    cell:SetPoint("LEFT", parent, "LEFT", offset, 0)
+    cell:SetWidth(width)
+    cell:SetJustifyH("LEFT")
+    cell:SetWordWrap(false)
+    cell:SetText(text or "")
+    addon.Styles.ApplyTextStyle(cell, style or "normal")
+    return cell
 end
 
 function SettingsWindow:CreateStatusText(parent, width)
@@ -242,6 +492,7 @@ end
 function SettingsWindow:CreateVersionsPanel(panel, title)
     local content = self.content
     self.versionTitle = title
+    self.versionRows = {}
 
     self.versionStatus = self:CreateStatusText(panel, content:GetWidth() - 20)
     self.versionStatus:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
@@ -275,14 +526,7 @@ end
 
 function SettingsWindow:CreateCells(parent, nameText, versionText, modulesText)
     local function Cell(offset, width, text)
-        local cell = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-        cell:SetPoint("LEFT", parent, "LEFT", offset, 0)
-        cell:SetWidth(width)
-        cell:SetJustifyH("LEFT")
-        cell:SetWordWrap(false)
-        cell:SetText(text)
-        addon.Styles.ApplyTextStyle(cell, "normal")
-        return cell
+        return self:CreateCell(parent, offset, width, text)
     end
 
     local versionOffset = 8 + NAME_COLUMN_WIDTH + 8
@@ -347,7 +591,8 @@ function SettingsWindow:RenderVersions(versions)
     for index, entry in ipairs(versions) do
         local row = self:GetVersionRow(index)
         row.name:SetText(entry.offline
-            and entry.name .. " " .. addon.L("VERSIONS_OFFLINE") or entry.name)
+            and addon.GuildMemberAPI.ColorName(entry.name) .. " " .. addon.L("VERSIONS_OFFLINE")
+            or addon.GuildMemberAPI.ColorName(entry.name))
         row.version:SetText(entry.version)
         row.modules:SetText(FormatModules(entry.modules))
         local style = entry.offline and "secondary" or "normal"
@@ -375,13 +620,25 @@ end
 -- Visibility
 -- ============================================================================
 
-function SettingsWindow:Show()
+-- tab (optional) is selected and remembered; without one the last used tab is shown.
+function SettingsWindow:Show(tab)
     self.frame:Show()
-    self:SelectTab(self.activeTab or "versions")
+    if tab then
+        if self.isMinimized then
+            self:SetMinimized(false)
+        end
+        self:ChooseTab(tab)
+    else
+        self:SelectTab(self:IsTabAvailable(self.activeTab) and self.activeTab or self:GetDefaultTab())
+    end
 end
 
 function SettingsWindow:Hide()
     self.frame:Hide()
+end
+
+function SettingsWindow:IsShown()
+    return self.frame:IsShown() and true or false
 end
 
 addon.UI:RegisterSettingsTab("core", "versions", "SETTINGS_TAB_VERSIONS", function(window, panel, title)
@@ -391,6 +648,8 @@ addon.UI:RegisterSettingsTab("core", "versions", "SETTINGS_TAB_VERSIONS", functi
             window:RequestVersions()
         end,
     }
+end, function()
+    return addon.Roles:Can("guild.versions")
 end)
 
 addon.SettingsWindow = SettingsWindow

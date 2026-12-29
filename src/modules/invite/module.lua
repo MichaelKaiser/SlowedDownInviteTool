@@ -38,51 +38,38 @@ end
 addon.ConfigUI:RegisterOptions("window", CreateOptions)
 
 local function RefreshActions()
-    local window = addon.Invite:GetMainWindow(false)
-    if window and window.SetAvailableActions then
-        window:SetAvailableActions(addon.UI:IsAvailable("core.settings"), addon.Roles:Can("guild.meeting"))
-    end
+    addon.Invite:RefreshActions()
 end
 
-local function OpenMainWindow(action)
-    action = action or "Toggle"
-    local window = addon.Invite:GetMainWindow(action ~= "Hide")
-    if action == "Hide" then
-        if window and window.frame then
-            window:Hide()
-        end
-        return true
-    end
-    if not window or not window.frame then
-        print("|cFFFF0000" .. addon.L.SLASH_WINDOW_UNAVAILABLE .. "|r")
-        addon.log.error("Main window not available")
-        return false
-    end
-    RefreshActions()
-    window[action](window)
-    return true
+-- Shows the main window with the invite list
+local function OpenInviteList(action)
+    return addon.UI:Open("core.settings", action or "Toggle", "invite")
 end
 
 addon.Modules:Register("invite", {
     nameKey = "MODULE_INVITE",
     descriptionKey = "MODULE_INVITE_DESC",
     onEnable = function()
-        addon.UI:Register("invite", "invite.window", { open = OpenMainWindow })
+        addon.UI:Register("invite", "invite.window", { open = OpenInviteList })
+        addon.UI:RegisterSettingsTab("invite", "invite", "WINDOW_TITLE", function(window, panel)
+            return addon.Invite:CreateTab(window, panel)
+        end, nil, { first = true, fillsPanel = true })
         addon.events:Register("invite", "ROLE_CHANGED", RefreshActions)
         addon.events:Register("invite", "CONFIG_CHANGED", function(_, section, key)
             addon.Invite:OnConfigChanged(section, key)
         end)
-        local window = addon.Invite:GetMainWindow(false)
-        if window and window.Resume then
-            addon.Invite:RefreshWindowSettings(window)
-            window:Resume()
+        local view = addon.Invite:GetMainWindow()
+        if view and view.Resume then
+            -- The font may have changed while the module was disabled
+            view:OnFontChanged()
+            view:Resume()
             RefreshActions()
         end
     end,
     onDisable = function()
-        local window = addon.Invite:GetMainWindow(false)
-        if window and window.Suspend then
-            window:Suspend()
+        local view = addon.Invite:GetMainWindow()
+        if view and view.Suspend then
+            view:Suspend()
         end
     end,
 })

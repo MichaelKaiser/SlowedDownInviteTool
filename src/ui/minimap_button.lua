@@ -22,7 +22,7 @@ end
 
 local function OnClick(self, button)
 	if button == "LeftButton" then
-		addon.core.OpenInviteWindow("Toggle")
+		addon.core.OpenWindow("Toggle")
 	elseif button == "RightButton" then
 		addon.UI:Open("core.options")
 	end

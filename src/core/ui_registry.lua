@@ -17,18 +17,24 @@ function UI:Register(owner, id, entry)
     self.entries[id] = entry
 end
 
--- A tab of the settings window, shown in registration order. build(window, panel) creates the
--- content once per window and returns { show = function(), release = function() } (both optional);
--- release runs when the tab is unregistered.
-function UI:RegisterSettingsTab(owner, id, labelKey, build)
-    local tab = { owner = owner, id = id, labelKey = labelKey, build = build }
+-- A tab of the main window, shown in registration order. build(window, panel, title) creates the
+-- content once per window and returns a controller: { OnShow, OnHide, OnRelease, OnResize } (all
+-- optional). OnRelease runs when the tab is unregistered or hidden; without OnResize a tab is
+-- rebuilt after the window size changed. isVisible() (optional) hides the tab from players
+-- without the right for it. layout = { first = true (top of the sidebar), fillsPanel = true (no
+-- title) }.
+function UI:RegisterSettingsTab(owner, id, labelKey, build, isVisible, layout)
+    local tab = {
+        owner = owner, id = id, labelKey = labelKey, build = build, isVisible = isVisible,
+        layout = layout or {},
+    }
     for index, existing in ipairs(self.settingsTabs) do
         if existing.id == id then
             self.settingsTabs[index] = tab
             return
         end
     end
-    self.settingsTabs[#self.settingsTabs + 1] = tab
+    table.insert(self.settingsTabs, tab.layout.first and 1 or #self.settingsTabs + 1, tab)
     NotifyTabsChanged()
 end
 
@@ -66,13 +72,32 @@ function UI:Open(id, ...)
     return self.entries[id].open(...) ~= false
 end
 
+-- The main window "Slowed Down Tools", open to everybody; its tabs check the rights.
+-- action: "Show" (default), "Toggle" or "Hide"; tab: optional tab to select
 UI:Register("core", "core.settings", {
-    isAvailable = function()
-        return addon.Roles:Can("guild.manage")
-    end,
-    open = function()
-        addon.settingsWindow = addon.settingsWindow or addon.SettingsWindow:new()
-        addon.settingsWindow:Show()
+    open = function(action, tab)
+        action = action or "Show"
+        local window = addon.settingsWindow
+        if action == "Hide" then
+            if window then
+                window:Hide()
+            end
+            return true
+        end
+        if not window then
+            if not addon.SettingsWindow then
+                print("|cFFFF0000" .. addon.L.SLASH_WINDOW_UNAVAILABLE .. "|r")
+                return false
+            end
+            window = addon.SettingsWindow:new()
+            addon.settingsWindow = window
+        end
+        if action == "Toggle" and window:IsShown() and (not tab or window.activeTab == tab) then
+            window:Hide()
+        else
+            window:Show(tab)
+        end
+        return true
     end,
 })
 

@@ -164,6 +164,8 @@ local CUSTOM_EVENTS = {
     "EVENT_DATA_CLEARED",       -- When event data is cleared
     "EVENT_MEMBER_CHANGED",     -- When a member's data changes
     "CHARACTER_DB_CHANGED",     -- When the character assignment database changes
+    "TAGS_CHANGED",             -- When tag definitions or character tags change
+    "PROFESSIONS_CHANGED",      -- When a profession report was stored
     
     -- UI Events
     "UI_WINDOW_OPENED",         -- When main window opens
@@ -178,7 +180,7 @@ local CUSTOM_EVENTS = {
     "GUILD_STATUS_CHANGED",     -- When the own guild or the rank settings change
     
     -- Module Events
-    "ROLE_CHANGED",             -- When the own guild role changes
+    "ROLE_CHANGED",             -- When the own guild role or rights change
     "MODULES_CHANGED",          -- After modules were started or stopped
     "SETTINGS_TABS_CHANGED",    -- When a settings tab was registered or removed
     "CONFIG_CHANGED",           -- (section, key) when a setting was changed

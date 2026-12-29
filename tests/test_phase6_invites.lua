@@ -173,6 +173,23 @@ TestRunner:Describe("PartyGroupAPI", function(it, suite)
         AssertFalse(api:IsCharacterInGroup("Tsahir"))
     end)
 
+    it("knows guild members of the party by their full name", function()
+        helpers.setGroup({ "Al" }, false)
+        local previous = { _G.UnitGUID, _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo }
+        _G.UnitGUID = function(unit) return unit == "party1" and "guid-al" or nil end
+        _G.IsInGuild = function() return true end
+        _G.GetNumGuildMembers = function() return 1 end
+        _G.GetGuildRosterInfo = function()
+            return "Al Tsahir-Realm", "Rank", 1, 60, "Mage", "Zone", "", "", true, 0, "MAGE",
+                0, 0, false, false, 0, "guid-al"
+        end
+
+        local api = addon.PartyGroupAPI:new()
+        _G.UnitGUID, _G.IsInGuild, _G.GetNumGuildMembers, _G.GetGuildRosterInfo = unpack(previous, 1, 4)
+
+        AssertTrue(api:IsCharacterInGroup("Al Tsahir"))
+    end)
+
     it("detects raid members and strips realm names", function()
         helpers.setGroup({ "Alice", "Bob" }, true)
         local api = addon.PartyGroupAPI:new()

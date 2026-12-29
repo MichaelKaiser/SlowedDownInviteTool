@@ -16,11 +16,14 @@ require("src.core.roles")
 require("src.core.ui_registry")
 require("src.core.character_database")
 require("src.core.comm")
+require("src.core.tag_database")
 require("src.core.character_sync")
 require("src.core.character_data")
 require("src.core.version_communication")
 require("src.modules.guild.manual_character_editor")
 require("src.modules.guild.settings_tabs")
+require("src.core.professions")
+require("src.modules.guild.professions_tab")
 require("src.ui.settings_window")
 addon.GuildManagement.RegisterSettingsTabs()
 
@@ -72,7 +75,7 @@ end
 framework.TestRunner:Describe("Manual character editor", function(it, suite)
     suite.beforeEach = Reset
 
-    it("opens from Manage Chars and offers only unassigned guild members including offline characters", function()
+    it("opens from the assignment tab and offers only unassigned guild members including offline characters", function()
         truth(editor.frame:IsShown())
         equal(window.tabs.characters.controller.manualAddButton.points[1][1], "BOTTOMLEFT")
         equal(window.tabs.characters.controller.applyButton.points[1][1], "BOTTOMRIGHT")

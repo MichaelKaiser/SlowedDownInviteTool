@@ -244,9 +244,11 @@ local function ApplyButtonStyle(button, style)
 end
 
 -- Flat EllesmereUI-style button: dark fill, 1px border, lighter fill on hover.
--- style "danger" tints the hover state red (used for close buttons).
-local function CreateFlatButton(parent, name, width, height, text, style, fontObject)
-    local button = CreateFrame("Button", name, parent, "BackdropTemplate")
+-- style "danger" tints the hover state red (used for close buttons). template adds e.g.
+-- "SecureActionButtonTemplate"; such a button must not get its own OnClick script.
+local function CreateFlatButton(parent, name, width, height, text, style, fontObject, template)
+    local button = CreateFrame("Button", name, parent,
+        template and (template .. ",BackdropTemplate") or "BackdropTemplate")
     button:SetSize(width, height)
     button:EnableMouse(true)
     

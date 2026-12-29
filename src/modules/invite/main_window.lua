@@ -1,10 +1,11 @@
--- SlowedDownInviteTool - Main Window Frame
--- Core UI window with header, controls, and layout management
+-- SlowedDownInviteTool - Invite List
+-- Content of the InviteList tab: the participant table and its actions. The window around it
+-- belongs to the core (ui/settings_window.lua).
 
 local addonName, addon = ...
 
 -- ============================================================================
--- Main Window Class
+-- Invite List Class
 -- ============================================================================
 
 local MainWindow = {}
@@ -15,42 +16,20 @@ local STATUS_POLL_INTERVAL = 1.0
 local RAID_CONVERSION_TIMEOUT = 5
 local RAID_CONFIRM_DIALOG = "SDIT_CONFIRM_RAID_CONVERSION"
 
--- Offsets from UIParent's TOPLEFT (y grows downward), matching SetPosition().
-local function GetFrameOffsets(frame)
-    return frame:GetLeft(), UIParent:GetHeight() - frame:GetTop()
-end
-
 function MainWindow:new(name)
     local self = setmetatable({}, MainWindow)
     self.name = name or "SlowedDownInviteTool_MainWindow"
     self.frame = nil
-    self.headerFrame = nil
     self.contentFrame = nil
-    self.minimizeButton = nil
-    self.closeButton = nil
-    self.settingsButton = nil
     self.guildMeetingButton = nil
-    self.isDragging = false
-    self.dragOffsetX = 0
-    self.dragOffsetY = 0
-    self.isMinimized = false
-    
-    -- Default dimensions
-    self.defaultWidth = 680
-    self.defaultHeight = 560
-    self.headerHeight = 32
-    self.buttonSize = 24
-    self.borderWidth = 2
+
+    -- Default dimensions (the tab sets the size of the window's content area)
+    self.width = 676
+    self.height = 524
     self.footerHeight = 40
     self.footerButtonWidth = 100
     self.footerButtonHeight = 24
-    
-    -- Position and size
-    self.x = 100
-    self.y = 100
-    self.width = self.defaultWidth
-    self.height = self.defaultHeight
-    
+
     return self
 end
 
@@ -58,149 +37,40 @@ end
 -- Frame Creation
 -- ============================================================================
 
-function MainWindow:CreateFrame()
-    -- Create main frame
-    self.frame = CreateFrame("Frame", self.name, UIParent, "BackdropTemplate")
+function MainWindow:CreateFrame(parent)
+    parent = parent or UIParent
+    self.frame = CreateFrame("Frame", self.name, parent)
     self.frame:SetSize(self.width, self.height)
-    self.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", self.x, -self.y)
-    self.frame:SetFrameStrata("HIGH")
-    self.frame:SetFrameLevel(100)
-    self.frame:SetMovable(true)
-    self.frame:EnableMouse(true)
-    
-    -- Create backdrop (border and background)
-    self.frame:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true,
-        tileSize = 32,
-        edgeSize = 16,
-        insets = {left = 4, right = 4, top = 4, bottom = 4}
-    })
-    
-    -- Set backdrop color (EllesmereUI-inspired dark theme)
-    self.frame:SetBackdropColor(0.08, 0.08, 0.1, 0.95)
-    self.frame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
-    
-    addon.log.debug("Main window frame created: %s", self.name)
-    
+    self.frame:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+
+    addon.log.debug("Invite list frame created: %s", self.name)
+
     return self.frame
 end
 
 -- ============================================================================
--- Header Creation
--- ============================================================================
-
-function MainWindow:CreateHeader()
-    -- Create header frame
-    self.headerFrame = CreateFrame("Frame", self.name .. "_Header", self.frame, "BackdropTemplate")
-    self.headerFrame:SetSize(self.width - (self.borderWidth * 2), self.headerHeight)
-    self.headerFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", self.borderWidth, -self.borderWidth)
-    self.headerFrame:EnableMouse(true)
-    
-    -- Header background
-    self.headerFrame:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-    })
-    self.headerFrame:SetBackdropColor(0.15, 0.15, 0.18, 1.0)
-    
-    -- Title text
-    local titleText = self.headerFrame:CreateFontString(nil, "ARTWORK", "SDIT_FontLarge")
-    titleText:SetPoint("LEFT", self.headerFrame, "LEFT", 8, 0)
-    titleText:SetText(addon.L("WINDOW_TITLE"))
-    titleText:SetTextColor(0.95, 0.95, 1.0, 1.0)
-    self.headerTitle = titleText
-    
-    -- Make header draggable
-    self:SetupDragAndDrop()
-    
-    addon.log.debug("Header created for window: %s", self.name)
-    
-    return self.headerFrame
-end
-
--- ============================================================================
--- Control Buttons (Minimize, Close)
--- ============================================================================
-
-function MainWindow:CreateControlButtons()
-    local buttonY = -4  -- Y offset from top
-    local Styles = addon.Styles
-    
-    -- Close button (X)
-    self.closeButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_CloseButton",
-        self.buttonSize, self.buttonSize, addon.L("BUTTON_CLOSE"), "danger", "SDIT_FontClose")
-    self.closeButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -4, buttonY)
-    self.closeButton:SetScript("OnClick", function()
-        self:Hide()
-        addon.log.debug("Window closed: %s", self.name)
-    end)
-    
-    -- Minimize button (_)
-    self.minimizeButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_MinimizeButton",
-        self.buttonSize, self.buttonSize, addon.L("BUTTON_MINIMIZE"))
-    self.minimizeButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -32, buttonY)
-    self.minimizeButton:SetScript("OnClick", function()
-        self:ToggleMinimize()
-    end)
-
-    -- Character list (three bars), directly left of the minimize button
-    self.listButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_CharacterListButton",
-        self.buttonSize, self.buttonSize, "")
-    self.listButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -60, buttonY)
-    for index, offset in ipairs({ 4, 0, -4 }) do
-        local bar = self.listButton:CreateTexture(nil, "OVERLAY")
-        bar:SetTexture("Interface\\Buttons\\WHITE8X8")
-        bar:SetSize(14, 2)
-        bar:SetPoint("CENTER", self.listButton, "CENTER", 0, offset)
-        bar:SetVertexColor(0.85, 0.85, 0.9, 1.0)
-        self.listButton["bar" .. index] = bar
-    end
-    self.listButton:SetScript("OnClick", function()
-        self:OpenCharacterList()
-    end)
-
-    self.settingsButton = Styles.CreateFlatButton(self.headerFrame, self.name .. "_SettingsButton",
-        self.buttonSize, self.buttonSize, "")
-    self.settingsButton:SetPoint("TOPRIGHT", self.headerFrame, "TOPRIGHT", -88, buttonY)
-    local settingsIcon = self.settingsButton:CreateTexture(nil, "OVERLAY")
-    settingsIcon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
-    settingsIcon:SetSize(18, 18)
-    settingsIcon:SetPoint("CENTER", self.settingsButton, "CENTER", 0, 0)
-    self.settingsButton:SetScript("OnClick", function()
-        self:OpenSettings()
-    end)
-
-    if not addon.UI:IsAvailable("core.settings") then
-        self.settingsButton:Hide()
-    end
-    
-    addon.log.debug("Control buttons created for window: %s", self.name)
-end
-
--- ============================================================================
--- Footer (Import, Invite)
+-- Footer (Import, Guild Meeting, Invite)
 -- ============================================================================
 
 function MainWindow:CreateFooter()
     local Styles = addon.Styles
     local padding = 8
-    
+
     self.footerFrame = CreateFrame("Frame", self.name .. "_Footer", self.frame, "BackdropTemplate")
-    self.footerFrame:SetSize(self.width - (self.borderWidth * 2), self.footerHeight)
-    self.footerFrame:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", self.borderWidth, self.borderWidth)
+    self.footerFrame:SetSize(self.width, self.footerHeight)
+    self.footerFrame:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 0, 0)
     self.footerFrame:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
     })
     self.footerFrame:SetBackdropColor(0.15, 0.15, 0.18, 1.0)
-    
+
     self.importButton = Styles.CreateFlatButton(self.footerFrame, self.name .. "_ImportButton",
         self.footerButtonWidth, self.footerButtonHeight, addon.L("BUTTON_IMPORT"))
     self.importButton:SetPoint("LEFT", self.footerFrame, "LEFT", padding, 0)
     self.importButton:SetScript("OnClick", function()
         self:OnImportClick()
     end)
-    
+
     self.inviteButton = Styles.CreateFlatButton(self.footerFrame, self.name .. "_InviteButton",
         self.footerButtonWidth, self.footerButtonHeight, addon.L("BUTTON_INVITE"))
     self.inviteButton:SetPoint("RIGHT", self.footerFrame, "RIGHT", -padding, 0)
@@ -218,9 +88,9 @@ function MainWindow:CreateFooter()
     if not addon.Roles:Can("guild.meeting") then
         self.guildMeetingButton:Hide()
     end
-    
-    addon.log.debug("Footer created for window: %s", self.name)
-    
+
+    addon.log.debug("Footer created for invite list: %s", self.name)
+
     return self.footerFrame
 end
 
@@ -545,31 +415,11 @@ function MainWindow:FinishRaidConversion()
     end
 end
 
-function MainWindow:OpenCharacterList()
-    if not self.characterListWindow then
-        self.characterListWindow = addon.CharacterListWindow:new()
+-- Role changes may show or hide the button after the list was created.
+function MainWindow:SetAvailableActions(guildMeeting)
+    if self.guildMeetingButton then
+        self.guildMeetingButton:SetShown(guildMeeting and true or false)
     end
-    self.characterListWindow:Toggle()
-end
-
-function MainWindow:OpenSettings()
-    addon.UI:Open("core.settings")
-end
-
--- Role changes may show or hide these buttons after the window was created.
-function MainWindow:SetAvailableActions(settings, guildMeeting)
-    local function setShown(button, shown)
-        if not button then
-            return
-        end
-        if shown then
-            button:Show()
-        else
-            button:Hide()
-        end
-    end
-    setShown(self.settingsButton, settings)
-    setShown(self.guildMeetingButton, guildMeeting)
 end
 
 -- Ends everything that runs on its own while the invite module is disabled; imported data stays.
@@ -584,9 +434,6 @@ function MainWindow:Suspend()
     if self.inviteSystem then
         self.inviteSystem:ClearQueue()
     end
-    if self.characterListWindow then
-        self.characterListWindow:Hide()
-    end
     self:Hide()
     if self.tableEventsRegistered then
         addon.events:UnregisterAll("invite.table")
@@ -596,6 +443,7 @@ function MainWindow:Suspend()
 end
 
 function MainWindow:Resume()
+    self:Show()
     if not self.tableContainer then
         return
     end
@@ -652,117 +500,15 @@ end
 -- ============================================================================
 
 function MainWindow:CreateContentFrame()
-    -- Create content frame (placeholder for child elements)
+    -- Holds the table above the footer
     self.contentFrame = CreateFrame("Frame", self.name .. "_Content", self.frame)
-    self.contentFrame:SetSize(
-        self.width - (self.borderWidth * 2),
-        self.height - self.headerHeight - self.footerHeight - (self.borderWidth * 2)
-    )
-    self.contentFrame:SetPoint("TOPLEFT", self.headerFrame, "BOTTOMLEFT", 0, 0)
+    self.contentFrame:SetSize(self.width, self.height - self.footerHeight)
+    self.contentFrame:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, 0)
     self.contentFrame:EnableMouse(false)
-    
-    addon.log.debug("Content frame created for window: %s", self.name)
-    
+
+    addon.log.debug("Content frame created for invite list: %s", self.name)
+
     return self.contentFrame
-end
-
--- ============================================================================
--- Drag and Drop
--- ============================================================================
-
-function MainWindow:SetupDragAndDrop()
-    self.headerFrame:SetScript("OnMouseDown", function(frame, button)
-        if button == "LeftButton" then
-            self.isDragging = true
-            local mx, my = GetCursorPosition()
-            local px, py = self.frame:GetLeft(), self.frame:GetTop()
-            self.dragOffsetX = px - (mx / self.frame:GetEffectiveScale())
-            self.dragOffsetY = py + (my / self.frame:GetEffectiveScale())
-            self.frame:StartMoving()
-            addon.log.debug("Drag started for window: %s", self.name)
-        end
-    end)
-    
-    self.headerFrame:SetScript("OnMouseUp", function(frame, button)
-        if button == "LeftButton" and self.isDragging then
-            self.isDragging = false
-            self.frame:StopMovingOrSizing()
-            
-            -- Save position
-            local x, y = GetFrameOffsets(self.frame)
-            self:SavePosition(x, y)
-            addon.log.debug("Drag ended, position saved: %.0f, %.0f", x, y)
-        end
-    end)
-    
-    self.headerFrame:SetScript("OnLeave", function(frame)
-        if self.isDragging then
-            self.isDragging = false
-            self.frame:StopMovingOrSizing()
-        end
-    end)
-end
-
--- ============================================================================
--- Minimize/Restore
--- ============================================================================
-
-function MainWindow:ToggleMinimize()
-    if self.isMinimized then
-        self:Restore()
-    else
-        self:Minimize()
-    end
-end
-
-function MainWindow:Minimize()
-    if self.isMinimized then
-        return
-    end
-    
-    -- Save current height
-    self.savedHeight = self.height
-    
-    -- Resize to header only
-    self.frame:SetHeight(self.headerHeight + (self.borderWidth * 2))
-    self.contentFrame:Hide()
-    if self.footerFrame then
-        self.footerFrame:Hide()
-    end
-    self.isMinimized = true
-    
-    -- Update button appearance
-    if self.minimizeButton then
-        self.minimizeButton.label:SetText("+")
-    end
-    
-    -- Save state
-    self:SaveState()
-    addon.log.debug("Window minimized: %s", self.name)
-end
-
-function MainWindow:Restore()
-    if not self.isMinimized then
-        return
-    end
-    
-    -- Restore height
-    local height = self.savedHeight or self.defaultHeight
-    self.frame:SetHeight(height)
-    self.contentFrame:Show()
-    if self.footerFrame then
-        self.footerFrame:Show()
-    end
-    self.isMinimized = false
-    
-    -- Update button appearance
-    if self.minimizeButton then
-        self.minimizeButton.label:SetText("_")
-    end
-    
-    -- Save state
-    self:SaveState()
-    addon.log.debug("Window restored: %s", self.name)
 end
 
 -- ============================================================================
@@ -777,31 +523,16 @@ function MainWindow:SetSize(width, height)
     end
 
     self.frame:SetSize(width, height)
-    if self.headerFrame then
-        self.headerFrame:SetWidth(width - (self.borderWidth * 2))
-    end
     if self.footerFrame then
-        self.footerFrame:SetWidth(width - (self.borderWidth * 2))
+        self.footerFrame:SetWidth(width)
     end
     if self.contentFrame then
-        local contentWidth = width - (self.borderWidth * 2)
-        local contentHeight = height - self.headerHeight - self.footerHeight - (self.borderWidth * 2)
-        self.contentFrame:SetSize(contentWidth, contentHeight)
+        local contentHeight = height - self.footerHeight
+        self.contentFrame:SetSize(width, contentHeight)
         if self.tableContainer then
-            self.tableContainer:SetSize(contentWidth, contentHeight)
+            self.tableContainer:SetSize(width, contentHeight)
         end
     end
-end
-
-function MainWindow:SetPosition(x, y)
-    self.x = x
-    self.y = y
-    if not self.frame then
-        return
-    end
-
-    self.frame:ClearAllPoints()
-    self.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, -y)
 end
 
 -- ============================================================================
@@ -809,108 +540,36 @@ end
 -- ============================================================================
 
 function MainWindow:Show()
-    if not self.frame then
-        return
+    if self.frame then
+        self.frame:Show()
     end
-    self.frame:Show()
-    addon.log.debug("Window shown: %s", self.name)
 end
 
 function MainWindow:Hide()
-    if not self.frame then
-        return
+    if self.frame then
+        self.frame:Hide()
     end
-    self.frame:Hide()
-    addon.log.debug("Window hidden: %s", self.name)
 end
 
 function MainWindow:IsShown()
     return self.frame and self.frame:IsShown() or false
 end
 
-function MainWindow:Toggle()
-    if self:IsShown() then
-        self:Hide()
-    else
-        self:Show()
-    end
-end
-
--- ============================================================================
--- State Persistence
--- ============================================================================
-
-function MainWindow:SavePosition(x, y)
-    if (not x or not y) and self.frame then
-        local frameX, frameY = GetFrameOffsets(self.frame)
-        x, y = x or frameX, y or frameY
-    end
-    self.x = x or self.x
-    self.y = y or self.y
-    
-    -- Save to config
-    if addon.windowStateManager then
-        addon.windowStateManager:SavePosition(self.name, self.x, self.y)
-    end
-end
-
-function MainWindow:SaveState()
-    if addon.windowStateManager then
-        addon.windowStateManager:SaveState(self.name, {
-            x = self.x,
-            y = self.y,
-            width = self.width,
-            height = self.height,
-            minimized = self.isMinimized,
-        })
-    end
-end
-
-function MainWindow:LoadState()
-    if addon.windowStateManager then
-        local state = addon.windowStateManager:LoadState(self.name)
-        if state then
-            self.x = state.x or self.x
-            self.y = state.y or self.y
-            self.width = state.width or self.width
-            self.height = state.height or self.height
-            self.isMinimized = false
-            
-            self:SetPosition(self.x, self.y)
-            self:SetSize(self.width, self.height)
-            
-            if state.minimized then
-                self:Minimize()
-            end
-            
-            addon.log.debug("Window state loaded: %s", self.name)
-            return true
-        end
-    end
-    return false
-end
-
 -- ============================================================================
 -- Initialization
 -- ============================================================================
 
-function MainWindow:Initialize()
+function MainWindow:Initialize(parent)
     -- The font objects used by all child frames must carry the saved font before they are created
     if addon.FontManager then
         addon.FontManager:Apply()
     end
-    
-    self:CreateFrame()
-    self:CreateHeader()
+
+    self:CreateFrame(parent)
     self:CreateContentFrame()
     self:CreateFooter()
-    self:CreateControlButtons()
-    if addon.windowStateManager then
-        addon.windowStateManager:Initialize()
-    end
-    self:LoadState()
-    
-    addon.log.debug("Main window initialized: %s", self.name)
+
+    addon.log.debug("Invite list initialized: %s", self.name)
 end
 
 -- ============================================================================
@@ -920,6 +579,6 @@ end
 addon.MainWindow = MainWindow
 addon.core.MainWindow = MainWindow
 
-addon.log.debug("Main window module loaded")
+addon.log.debug("Invite list module loaded")
 
 return MainWindow

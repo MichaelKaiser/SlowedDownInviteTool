@@ -6,13 +6,22 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
-## [Unreleased]
+## [2.0.0] - 2026-12-29 ✨ MAJOR RELEASE
 
 ### Added
+- Der Gilden-Broker zeigt in der Spalte „Main“ bei zugeordneten Twinks den Charakternamen ihres Mains.
+- Modul „Manage Main/Twinks“ (Recht „Main/Twinks verwalten“): Gildenliste mit Twinks unter ihrem Main (auf- und zuklappbar), Zuordnung per Dropdown, Lösen und „Zum Main machen“ mit Rangauswahl für beide Charaktere. Die Zuordnungen werden zwischen allen Addon-Nutzern synchronisiert.
+- Modul „Tag-Management“ (nur Gildenmeister): Tags mit Name, Beschreibung, Rechten der Module und automatischer Vergabe nach Gildenrang.
+- Charakteren lassen sich im Gildenmanagement (Reiter „Char-Tags“) Tags zuweisen; Tags und Zuweisungen werden zwischen allen Addon-Nutzern synchronisiert.
+- Jeder Charakter meldet beim Einloggen Berufe und Skillhöhen; wer das Recht „Berufe empfangen“ hat, sieht sie im Reiter „Berufe“.
 - Die Versionsübersicht zeigt zusätzlich die je Charakter aktiven Module. Ältere Addon-Versionen erscheinen als „unbekannt“, inzwischen abgemeldete Charaktere als „(offline)“.
-- Module „Invite“, „Gildenmanagement“ und „Gilden-Broker“ lassen sich pro Charakter in den Optionen (`/sdtools config`, Gruppe „Module“) ein- und ausschalten; die Übersicht zeigt den Zustand jedes Moduls.
+- Module „Invite“, „Gildenmanagement“, „Gilden-Broker“, „Manage Main/Twinks“ und „Tag-Management“ lassen sich pro Charakter in den Optionen (`/sdtools config`, Gruppe „Module“) ein- und ausschalten; die Übersicht zeigt den Zustand jedes Moduls.
 
 ### Changed
+- Das Einstellungsfenster heißt jetzt **„Slowed Down Tools“**, ist das Hauptfenster für alle Spieler (Minimap-Button, `/sdtools`) und öffnet den zuletzt benutzten Reiter. Die InviteList ist darin der oberste Reiter; ihr Inhalt ist unverändert. Größe, Position und Minimieren gelten für das ganze Fenster.
+- Der Reiter „Manage Chars“ heißt jetzt „Manage Discordnamen“ (englisch „Manage Discord Names“).
+- Charakternamen erscheinen überall in ihrer Klassenfarbe (Einstellungsreiter, Auswahllisten, Dialoge und Chat-Meldungen).
+- **Rechte hängen an Tags statt am Gildenrang.** Der Gildenmeister hat immer alle Rechte. Bis er etwas ändert, behält der Offiziersrang über den Tag „Offizier“ „Zuordnungen verwalten“, „Versionen sehen“ und „Berufe empfangen“. Zuordnungen importiert nur noch der Gildenmeister. Die Versionsübersicht hängt am Recht „Versionen sehen“. Ältere Addon-Versionen prüfen weiterhin den Rang.
 - Das Addon heißt jetzt **Slowed Down Tools**. Ordner, TOC, gespeicherte Daten und Addon-Kanal behalten den bisherigen Namen; ein Update übernimmt alle Daten.
 - Neuer Hauptbefehl `/sdtools`; `/sdit`, `/sdi` und `/sloweddowninvitetool` funktionieren übergangsweise weiter.
 - Die Charakterdatenbank wird je Gilde geführt. Die bisherigen Zuordnungen übernimmt die Gilde des ersten Charakters mit Gilde nach dem Update; die Altdaten bleiben für einen Rückfall unverändert gespeichert.
@@ -20,14 +29,18 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 - Das Release-Paket heißt `SlowedDownTools-<Version>.zip`.
 - Die Versionsabfrage fragt frühestens alle 10 Sekunden neu; dazwischen bleibt die Liste stehen und wird weiter ergänzt.
 - Gildenmanagement und die von der Rolle abhängigen Buttons folgen Rollenwechseln und verspätet geladenen Gildendaten sofort, ohne Reload.
-- Der Code der Module liegt jetzt in eigenen Ordnern (`src/modules/invite`, `guild`, `broker`).
+- Der Code der Module liegt jetzt in eigenen Ordnern (`src/modules/invite`, `guild`, `alts`, `tags`, `broker`).
+
+### Removed
+- Das Fenster „Charaktere“ mit seinem ☰-Button in der InviteList.
 
 ### Security
 - Zuordnungen importieren, bestätigen und manuell hinzufügen prüft die Berechtigung auch beim Ausführen, nicht nur bei der Sichtbarkeit.
-- Ankündigungen geänderter Zuordnungen werden nur noch von Offizieren und dem Gildenmeister angenommen (Rangrecht „Offizierschat“, sonst Rang direkt unter dem Gildenmeister). Die Weitergabe bestätigter Zuordnungen beim Nachholen bleibt für alle Mitglieder möglich.
+- Ankündigungen geänderter Zuordnungen werden nur noch von Charakteren mit dem Recht „Zuordnungen verwalten“ angenommen. Die Weitergabe bestätigter Zuordnungen beim Nachholen bleibt für alle Mitglieder möglich.
 
 ### Fixed
 - Die Synchronisation gilt erst als abgeschlossen, wenn alle Datenblöcke angekommen sind; fehlt einer, wird später erneut nachgefragt.
+- Der eigene Charakter wird am vollen Charakternamen (Vor- und Nachname) erkannt, nicht mehr nur am Vornamen. Das betrifft Rechte aus zugewiesenen Tags, den Abgleich der Datenbanken, die Berufsliste und die Erkennung von Gildenmitgliedern in der Gruppe. Charakternamen dürfen jetzt bis zu 49 Bytes lang sein.
 
 ---
 

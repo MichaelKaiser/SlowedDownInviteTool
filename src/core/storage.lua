@@ -94,5 +94,44 @@ function Storage:CharacterStore()
     return store
 end
 
+-- Table of the current guild inside an account wide saved variable
+local function GuildTable(root, key)
+    if type(root.guilds) ~= "table" then
+        root.guilds = {}
+    end
+    if type(root.guilds[key]) ~= "table" then
+        root.guilds[key] = {}
+    end
+    return root.guilds[key]
+end
+
+-- Tag definitions and character tags of the current guild; only TagDatabase works on this table.
+function Storage:TagStore()
+    local key = self:GuildKey()
+    local store = {}
+    if key then
+        if type(SDIT_TagDB) ~= "table" then
+            SDIT_TagDB = {}
+        end
+        store = GuildTable(SDIT_TagDB, key)
+    end
+    store.tags = type(store.tags) == "table" and store.tags or {}
+    store.chars = type(store.chars) == "table" and store.chars or {}
+    store.links = type(store.links) == "table" and store.links or {}
+    return store
+end
+
+-- Reported professions of guild members, by character; only Professions works on this table.
+function Storage:ProfessionStore()
+    local key = self:GuildKey()
+    if not key then
+        return {}
+    end
+    if type(SDIT_ProfessionDB) ~= "table" then
+        SDIT_ProfessionDB = {}
+    end
+    return GuildTable(SDIT_ProfessionDB, key)
+end
+
 addon.Storage = Storage
 addon.core.Storage = Storage

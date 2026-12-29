@@ -213,7 +213,7 @@ function MemberSelectionManager:UpdateDropdownOptions(memberData)
     -- Restore previous selection if still valid; keep showing it while the character is offline
     local previousSelection = self:GetMemberSelection(memberData)
     if previousSelection and not dropdown:SetSelectedByName(previousSelection) then
-        dropdown.buttonText:SetText(previousSelection)
+        dropdown.buttonText:SetText(addon.GuildMemberAPI.ColorName(previousSelection))
     end
     
     self:TryAutoSelect(memberData, options)

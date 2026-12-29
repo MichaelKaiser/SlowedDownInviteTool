@@ -73,6 +73,7 @@ end
 
 local function Reset()
     _G.SDIT_Config, _G.SDIT_Data, _G.SDIT_WindowState, _G.SDIT_CharacterDB = nil, nil, nil, nil
+    _G.SDIT_TagDB, _G.SDIT_ProfessionDB = nil, nil
     inGuild, guildKnown, officer, dataObjects = true, true, false, 0
     helpers.InstallLibStub({ ["LibDataBroker-1.1"] = {
         NewDataObject = function(_, _, object)
@@ -181,15 +182,17 @@ TestRunner:Describe("Modules - side effects", function(it, suite)
         AssertEqual(window:IsShown(), false)
         AssertEqual(window.frame:GetScript("OnUpdate"), nil)
         AssertEqual(window.tableEventsRegistered, false)
-        local output = helpers.Joined(helpers.CapturePrint(SlashCmdList.SDIT, ""))
-        Assert(output:find(addon.L.MODULE_INVITE_INACTIVE, 1, true), output)
+        -- The window stays usable without the invite list
+        SlashCmdList.SDIT("show")
+        Assert(addon.settingsWindow:IsShown(), "window not opened")
+        AssertEqual(addon.settingsWindow.tabs.invite.registered, false)
         AssertEqual(window:IsShown(), false)
 
         addon.Modules:SetEnabled("invite", true)
         Assert(window.tableEventsRegistered, "listeners not restored")
         Assert(window.frame:GetScript("OnUpdate"), "status polling not restored")
-        SlashCmdList.SDIT("show")
-        Assert(window:IsShown(), "window not reopened")
+        AssertEqual(addon.settingsWindow.order[1], "invite")
+        Assert(window:IsShown(), "invite list not restored")
     end)
 
     it("removes the guild management tabs from an open settings window", function()
@@ -202,16 +205,59 @@ TestRunner:Describe("Modules - side effects", function(it, suite)
         officer = false
         Fire("GUILD_ROSTER_UPDATE")
         AssertEqual(settings.tabs.characters.button:IsShown(), false)
-        AssertEqual(settings.tabs.import.button:IsShown(), false)
-        AssertEqual(settings.activeTab, "versions")
-        AssertEqual(addon.UI:IsAvailable("core.settings"), false)
+        AssertEqual(settings.tabs.import, nil, "only the guild master imports")
+        AssertEqual(settings.tabs.versions.button:IsShown(), false)
+        AssertEqual(settings.activeTab, "invite")
 
         officer = true
         Fire("GUILD_ROSTER_UPDATE")
         AssertEqual(settings.tabs.characters.button:IsShown(), true)
         addon.Modules:SetEnabled("guild", false)
         addon.Modules:SetEnabled("guild", true)
-        AssertEqual(#addon.UI.settingsTabs, 3, "tabs registered twice or lost")
+        AssertEqual(#addon.UI.settingsTabs, 6, "tabs registered twice or lost")
+    end)
+
+    it("reopens the tab the player used last, also after a reload", function()
+        officer = true
+        local addon = Boot()
+        SlashCmdList.SDIT("")
+        AssertEqual(addon.settingsWindow.activeTab, "invite")
+        addon.settingsWindow.tabs.characters.button:Click()
+        SlashCmdList.SDIT("")
+        AssertEqual(addon.settingsWindow:IsShown(), false)
+
+        local reloaded = Boot()
+        SlashCmdList.SDIT("")
+        AssertEqual(reloaded.settingsWindow.activeTab, "characters")
+
+        -- A tab that is gone falls back to the first one
+        officer = false
+        local demoted = Boot()
+        SlashCmdList.SDIT("")
+        AssertEqual(demoted.settingsWindow.activeTab, "invite")
+    end)
+
+    it("follows the window size and lets '+' of the broker open the invite list", function()
+        officer = true
+        local addon = Boot()
+        SlashCmdList.SDIT("show")
+        local window = addon.settingsWindow
+        window.tabs.characters.button:Click()
+        local panel = window.tabs.characters.panel
+
+        addon.ConfigUI:SetWindowWidth(nil, 900)
+        AssertEqual(window.content:GetWidth(), 896)
+        AssertEqual(addon.mainWindow.width, 896)
+        AssertEqual(window.tabs.characters.panel, panel, "rebuilt while the slider moves")
+        window.tabs.versions.button:Click()
+        window.tabs.characters.button:Click()
+        Assert(window.tabs.characters.panel ~= panel, "not rebuilt for the new size")
+        Assert(window.tabs.characters.panel:IsShown())
+
+        window.minimizeButton:Click()
+        Assert(addon.UI:Open("invite.window", "Show"))
+        AssertEqual(window.activeTab, "invite")
+        AssertEqual(window.isMinimized, false)
     end)
 
     it("starts dependencies first and releases a module that fails to start", function()
@@ -248,14 +294,11 @@ TestRunner:Describe("Modules - side effects", function(it, suite)
         AssertEqual(args.invite.get(), true)
         AssertEqual(args.loot.get(), false)
         AssertEqual(args.loot.disabled, true)
-        Assert(args.guildStatus.name():find(addon.L.MODULE_REASON_NOT_OFFICER, 1, true))
+        Assert(args.guildStatus.name():find(addon.L.MODULE_REASON_NO_RIGHT, 1, true))
         args.invite.set(nil, false)
         AssertEqual(Status(addon, "invite"), "disabled")
 
-        -- Officers keep access to guild management without the invite window and the broker
-        AssertEqual(args.openSettings.hidden(), true)
-        officer = true
-        AssertEqual(args.openSettings.hidden(), false)
+        -- Everybody can open the window from the options
         args.openSettings.func()
         Assert(addon.settingsWindow.frame:IsShown(), "settings window not opened")
     end)

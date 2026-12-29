@@ -16,8 +16,10 @@ local AssertFalse = framework.AssertFalse
 
 require("src.utils.json")
 require("src.core.character_database")
+require("src.utils.guild_api")
 require("src.core.events")
 require("src.core.comm")
+require("src.core.tag_database")
 require("src.core.character_sync")
 require("src.core.character_data")
 require("src.core.roles")
@@ -311,7 +313,13 @@ TestRunner:Describe("CharacterSync", function(it, suite)
 
     it("tells everybody about an import and lets them fetch the changes", function()
         useNode("Alice")
-        local result = guild.ImportMappings('{"' .. MICHA .. '":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}')
+        local text = '{"' .. MICHA .. '":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}'
+        AssertEqual(select(2, guild.ImportMappings(text)), "forbidden", "officers may not import")
+
+        local isLeader = _G.UnitIsGuildLeader
+        _G.UnitIsGuildLeader = function() return helpers.playerName == "Alice" end
+        local result = guild.ImportMappings(text)
+        _G.UnitIsGuildLeader = isLeader
         AssertEqual(result.added, 1)
         deliver()
 

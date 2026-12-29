@@ -10,13 +10,9 @@ local function GetMetadata(field, default)
 	return (getMetadata and getMetadata(addonName, field)) or default
 end
 
--- Opens the window of the invite module; `action` is "Toggle" (default) or "Show".
-local function OpenInviteWindow(action)
-	if not addon.UI:IsAvailable("invite.window") then
-		print("|cFFFFD700" .. addon.L.MODULE_INVITE_INACTIVE .. "|r")
-		return false
-	end
-	return addon.UI:Open("invite.window", action)
+-- Opens the main window; `action` is "Toggle" (default), "Show" or "Hide".
+local function OpenWindow(action)
+	return addon.UI:Open("core.settings", action or "Toggle")
 end
 
 local function RegisterSlashCommands()
@@ -50,7 +46,7 @@ local function ProcessCommand(msg, editBox)
 	local cmd = msg:match("^(%S*)")
 	
 	if cmd == "" or cmd == "toggle" then
-		OpenInviteWindow("Toggle")
+		OpenWindow("Toggle")
 		
 	elseif cmd == "help" then
 		PrintHelp()
@@ -64,11 +60,10 @@ local function ProcessCommand(msg, editBox)
 		end
 		
 	elseif cmd == "show" or cmd == "open" then
-		OpenInviteWindow("Show")
+		OpenWindow("Show")
 		
 	elseif cmd == "hide" or cmd == "close" then
-		-- Without the invite module there is no window to hide
-		addon.UI:Open("invite.window", "Hide")
+		OpenWindow("Hide")
 		
 	elseif cmd == "status" then
 		addon.core.PrintStatus()
@@ -90,7 +85,7 @@ local function ProcessCommand(msg, editBox)
 end
 
 addon.core.ProcessCommand = ProcessCommand
-addon.core.OpenInviteWindow = OpenInviteWindow
+addon.core.OpenWindow = OpenWindow
 addon.core.RegisterSlashCommands = RegisterSlashCommands
 
 RegisterSlashCommands()

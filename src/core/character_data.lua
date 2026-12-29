@@ -1,6 +1,7 @@
 -- SlowedDownInviteTool - Shared Character Data
--- The modules' view of the character assignments: everybody may read and suggest, only officers
--- and the guild master may import and confirm. Changes are shared with the guild.
+-- The modules' view of the character assignments: everybody may read and suggest, only the guild
+-- master may import and only players with the right "guild.manage" may confirm. Changes are
+-- shared with the guild.
 
 local addonName, addon = ...
 
@@ -45,7 +46,7 @@ end
 -- records: {["<discordId>"] = { discordName = "...", characters = { "..." } }}, all confirmed.
 -- Returns the result of CharacterDatabase:ImportMappings, or false/nil and a reason.
 function CharacterData:Import(records)
-    if not addon.Roles:Can("guild.manage") then
+    if not addon.Roles:Can("guild.import") then
         return false, "forbidden"
     end
 

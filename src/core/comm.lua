@@ -14,6 +14,32 @@ local Comm = {
     pumping = false,
 }
 
+-- Keeps the separators of the message formats out of free text
+function Comm.Escape(text)
+    return (tostring(text):gsub("[%%:;,|~%c]", function(char)
+        return string.format("%%%02X", char:byte())
+    end))
+end
+
+function Comm.Unescape(text)
+    return (text:gsub("%%(%x%x)", function(hex)
+        return string.char(tonumber(hex, 16))
+    end))
+end
+
+function Comm.Split(text, separator)
+    local parts, start = {}, 1
+    while true do
+        local found = text:find(separator, start, true)
+        if not found then
+            parts[#parts + 1] = text:sub(start)
+            return parts
+        end
+        parts[#parts + 1] = text:sub(start, found - 1)
+        start = found + #separator
+    end
+end
+
 local function SendNow(message)
     local send = C_ChatInfo and C_ChatInfo.SendAddonMessage or _G.SendAddonMessage
     if not send then

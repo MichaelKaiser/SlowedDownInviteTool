@@ -11,7 +11,8 @@ local STATUS_CONFIRMED = "confirmed"
 local STATUS_UNCONFIRMED = "unconfirmed"
 
 local MAX_DISCORD_NAME_LENGTH = 40
-local MAX_CHARACTER_NAME_LENGTH = 24
+-- A first and a last name of up to 12 letters each, which may take two bytes
+local MAX_CHARACTER_NAME_LENGTH = 49
 
 local CharacterDatabase = {
     STATUS_CONFIRMED = STATUS_CONFIRMED,

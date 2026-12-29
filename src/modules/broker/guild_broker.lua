@@ -9,6 +9,7 @@ local columns = {
     { key = "zone", label = "COLUMN_ZONE" },
     { key = "note", label = "BROKER_NOTE" },
     { key = "discord", label = "COLUMN_DISCORD" },
+    { key = "main", label = "COLUMN_MAIN", isCharacterName = true },
 }
 local padding, gap = 10, 12
 local buttonSize, buttonGap = 24, 4
@@ -35,23 +36,41 @@ local function GetDiscordNames()
     return names
 end
 
+-- Fills in the main of every assigned twink; mains and other characters stay empty.
+-- ranks: rank index of every guild member by lower case name, offline mains included
+local function SetMains(rows, ranks)
+    local tags = addon.TagData:GetTags()
+    for _, row in ipairs(rows) do
+        local main = addon.TagData:GetMain(row.name)
+        local mainRank = main and ranks[main:lower()]
+        if mainRank and addon.TagData:GetAltRole(row.name, row.rankIndex, tags) == "twink"
+            and addon.TagData:GetAltRole(main, mainRank, tags) == "main" then
+            row.main = main
+        end
+    end
+end
+
 function Broker:Collect()
-    local rows = {}
+    local rows, ranks = {}, {}
     if not IsInGuild() then return rows, 0, 0 end
     local total, online = GetNumGuildMembers()
     local names = GetDiscordNames()
     for i = 1, total or 0 do
         local name, rank, rankIndex, level, _, zone, note, _, isOnline, status, class = GetGuildRosterInfo(i)
-        if name and isOnline then
+        if name then
             name = addon.CharacterData.NormalizeCharacterName(name) or name
+            ranks[name:lower()] = rankIndex
+        end
+        if name and isOnline then
             local assignment = names[name:lower()]
             rows[#rows + 1] = {
                 name = name, rank = rank or "", rankIndex = rankIndex, level = level or 0,
                 zone = zone or "", note = note or "", class = class, afk = status == 1,
-                discord = assignment and assignment.name or "",
+                discord = assignment and assignment.name or "", main = "",
             }
         end
     end
+    SetMains(rows, ranks)
     return rows, total or 0, online or #rows
 end
 
@@ -179,6 +198,15 @@ function Broker:CreateTooltip()
     return frame
 end
 
+-- Other characters than the one of the row get their own class color
+local function CellText(row, column)
+    local value = row[column.key]
+    if column.isCharacterName and value ~= "" then
+        return addon.GuildMemberAPI.ColorName(value)
+    end
+    return tostring(value)
+end
+
 local function GetRowWidget(frame, index)
     local row = frame.rowWidgets[index]
     if row then return row end
@@ -221,7 +249,7 @@ function Broker:RefreshTooltip()
         frame.measure:SetText(addon.L[column.label])
         widths[i] = frame.measure:GetStringWidth() + 4
         for _, row in ipairs(self.rows) do
-            frame.measure:SetText(tostring(row[column.key]))
+            frame.measure:SetText(CellText(row, column))
             widths[i] = math.max(widths[i], frame.measure:GetStringWidth() + 4)
         end
         tableWidth = tableWidth + widths[i]
@@ -279,7 +307,7 @@ function Broker:RefreshTooltip()
             cell:ClearAllPoints()
             cell:SetPoint("TOPLEFT", row, "TOPLEFT", x, 0)
             cell:SetWidth(widths[i])
-            cell:SetText(tostring(data[column.key]))
+            cell:SetText(CellText(data, column))
             cell:SetTextColor(classColor.r, classColor.g, classColor.b)
             rowHeight = math.max(rowHeight, cell:GetStringHeight() + 4)
             x = x + widths[i] + gap
@@ -369,7 +397,9 @@ function Broker:Init()
     end)
     self.eventFrame = events
     self.enabled = true
-    addon.events:Register("broker", "CHARACTER_DB_CHANGED", function() Broker:Update() end)
+    for _, eventName in ipairs({ "CHARACTER_DB_CHANGED", "TAGS_CHANGED" }) do
+        addon.events:Register("broker", eventName, function() Broker:Update() end)
+    end
     addon.events:Register("broker", "CONFIG_CHANGED", function(_, section)
         if section == "broker" then Broker:RefreshTooltip() end
     end)

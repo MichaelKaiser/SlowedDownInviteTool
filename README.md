@@ -30,15 +30,47 @@
 - Minimap-Button: Linksklick auf das Addon-Icon
 - Konfiguration: Rechtsklick auf Minimap-Button oder `/sdtools config`
 
+Das Fenster **„Slowed Down Tools“** steht allen Spielern offen und zeigt links
+die Reiter, ganz oben die InviteList. Verwaltungsreiter erscheinen nur mit dem
+passenden Recht. Es öffnet den zuletzt benutzten Reiter.
+
 **Gilden-Broker:** In einer LibDataBroker-kompatiblen Leiste den Eintrag
 `SlowedDownInviteTool_Guild` aktivieren. Der Tooltip zeigt Nachricht des Tages,
-Online-Mitglieder und vorhandene Discord-Zuordnungen. Ein Uhrensymbol links
+Online-Mitglieder und vorhandene Discord-Zuordnungen, bei zugeordneten Twinks
+in der Spalte „Main“ den Namen ihres Mains. Ein Uhrensymbol links
 kennzeichnet AFK-Mitglieder; die Zeile unter dem Mauszeiger wird gelb hervorgehoben.
 Spaltenköpfe sortieren;
-Linksklick flüstert, Rechtsklick lädt ein. `+` öffnet das Invitefenster, das
-Zahnrad für Offiziere die Einstellungen. Schrift und Hintergrund sind unter
+Linksklick flüstert, Rechtsklick lädt ein. `+` öffnet die InviteList, das
+Zahnrad das Fenster „Slowed Down Tools“. Schrift und Hintergrund sind unter
 „Broker-Tooltip“ konfigurierbar. Bei FuBar oder anderen Leisten ohne native
 LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
+
+**Tags und Rechte:** Was ein Charakter darf, bestimmen seine Tags, nicht mehr
+der Gildenrang. Der Gildenmeister hat immer alle Rechte und pflegt im Reiter
+„Tag-Management“ Name, Beschreibung, Rechte und die Gildenränge, die ein Tag
+automatisch erhalten (folgt jeder Beförderung und Degradierung). Verfügbare
+Rechte: „Gildentreffen einladen“, „Zuordnungen verwalten“, „Tags zuweisen“,
+„Berufe empfangen“, „Main/Twinks verwalten“ und „Versionen sehen“ (Reiter
+„Versionen“). Nur der Gildenmeister importiert Zuordnungen. Im Reiter
+„Char-Tags“ vergibt man Tags an Charaktere. Zum Start gibt es den Tag
+„Offizier“ für den Offiziersrang mit „Zuordnungen verwalten“, „Berufe
+empfangen“ und „Versionen sehen“, bis der Gildenmeister ihn ändert. Tags werden
+über den Gildenkanal zwischen allen Addon-Nutzern synchronisiert. Die Prüfung
+erfolgt im Addon und schützt nicht gegen manipulierte Clients.
+
+**Manage Main/Twinks:** Mit dem Recht „Main/Twinks verwalten“ (anfangs nur der
+Gildenmeister) zeigt der Reiter „Manage Main/Twinks“ alle Gildenmitglieder:
+Mains (Tag „Main“) mit ihren Twinks darunter (+/- klappt auf und zu), Twinks
+ohne Main mit einem Dropdown der Mains, danach alle ohne einen der beiden Tags.
+„Lösen“ entfernt eine Zuordnung, „Zum Main machen“ tauscht die Tags, ordnet die
+Twinks dem neuen Main zu und ändert auf Wunsch die Gildenränge beider
+Charaktere (mit den eigenen Gildenrechten, nicht im Kampf). Die Tags „Main“ und
+„Twink“ lassen sich nicht umbenennen oder löschen.
+
+**Berufe:** Beim Einloggen meldet jeder Charakter seine Berufe und Skillhöhen
+über den Addon-Kanal. Wer das Recht „Berufe empfangen“ hat, speichert sie und
+sieht sie im Reiter „Berufe“; beim eigenen Login werden sie von allen
+Online-Mitgliedern erneut angefordert.
 
 **Daten importieren:**
 1. Exportiere Event-Daten aus WoWGroupPlaner Discord-Bot als JSON
@@ -86,14 +118,43 @@ LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
 - Minimap button: Left-click addon icon
 - Configuration: Right-click minimap button or `/sdtools config`
 
+The **“Slowed Down Tools”** window is open to every player and lists its tabs on
+the left, the InviteList on top. Management tabs only appear with the matching
+right. It opens the tab used last.
+
 **Guild broker:** Enable `SlowedDownInviteTool_Guild` in a LibDataBroker display.
-The tooltip shows the message of the day, online members and known Discord
-assignments. A clock icon on the left marks AFK members, and the row under the
+The tooltip shows the message of the day, online members, known Discord
+assignments and, for assigned twinks, their main in the “Main” column. A clock icon on the left marks AFK members, and the row under the
 mouse is highlighted in yellow. Click headers to sort,
 left-click a row to whisper, or right-click
-to invite. `+` opens the invite window; the officer-only gear opens settings.
+to invite. `+` opens the InviteList; the gear opens the “Slowed Down Tools” window.
 Configure its font and background under “Broker tooltip”. FuBar and other
 displays without native LibDataBroker support require a compatible LDB bridge.
+
+**Tags and rights:** What a character may do is decided by its tags, no longer by
+the guild rank. The guild master always has all rights and maintains name,
+description, rights and automatically tagged guild ranks (following every
+promotion and demotion) on the “Tag management” tab. Rights: “Guild meeting
+invites”, “Manage assignments”, “Assign tags”, “Receive professions”, “Manage
+mains/twinks” and “See versions” (“Versions” tab). Only the guild master imports
+assignments. Tags are given to characters on the “Char tags” tab. Until the
+guild master changes it, an “Officer” tag for the officer rank grants “Manage
+assignments”, “Receive professions” and “See versions”. Tags are synchronized
+between all addon users over the guild channel. The check happens inside the
+addon and does not protect against modified clients.
+
+**Manage Main/Twinks:** With the right “Manage mains/twinks” (only the guild
+master at first) the “Manage Main/Twinks” tab lists all guild members: mains
+(tag “Main”) with their twinks below (+/- folds them), twinks without a main
+with a dropdown of the mains, then everybody without either tag. “Remove”
+deletes an assignment; “Make main” swaps the tags, moves the twinks to the new
+main and optionally changes both guild ranks (with your own guild permissions,
+not in combat). The tags “Main” and “Twink” cannot be renamed or deleted.
+
+**Professions:** At login every character reports its professions and skill
+levels over the addon channel. Players with “Receive professions” store them,
+see them on the “Professions” tab, and ask all online members again when they
+log in.
 
 **Import data:**
 1. Export event data from WoWGroupPlaner Discord bot as JSON

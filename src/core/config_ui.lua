@@ -197,12 +197,10 @@ function ConfigUI:CreateModuleOptions()
 			type = "description",
 		}
 	end
-	-- Without the invite window and the broker this is the only way to the settings window
 	args.openSettings = {
 		order = 100,
 		name = function() return addon.L.SETTINGS_TITLE end,
 		type = "execute",
-		hidden = function() return not addon.UI:IsAvailable("core.settings") end,
 		func = function() addon.UI:Open("core.settings") end,
 	}
 	return { order = 1.5, name = addon.L.CONFIG_GROUP_MODULES, type = "group", args = args }

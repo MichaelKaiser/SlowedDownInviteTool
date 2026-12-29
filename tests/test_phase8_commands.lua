@@ -19,6 +19,7 @@ local addon = helpers.Load(
     "src.core.settings_manager",
     "src.core.config",
     "src.core.events",
+    "src.utils.guild_api",
     "src.core.addon",
     "src.core.config_ui",
     "src.core.roles",
@@ -48,20 +49,13 @@ local function NewMainWindowClass()
     
     function class:new()
         class.created = class.created + 1
-        local window = {}
+        -- Real frames are shown as soon as they are created
+        local window = { frame = CreateFrame("Frame", "FakeMainWindow", UIParent) }
         
-        function window:Initialize()
-            -- Real frames are shown as soon as they are created
-            self.frame = CreateFrame("Frame", "FakeMainWindow", UIParent)
-        end
-        function window:RestoreImportedData() class.restored = (class.restored or 0) + 1 end
-        function window:Show() self.frame:Show() end
+        function window:Show(tab) self.activeTab = tab or self.activeTab; self.frame:Show() end
         function window:Hide() self.frame:Hide() end
         function window:IsShown() return self.frame:IsShown() end
-        function window:Toggle()
-            if self.frame:IsShown() then self.frame:Hide() else self.frame:Show() end
-        end
-        function window:SetSize(width, height) self.frame:SetSize(width, height) end
+        window.frame:Hide()
         
         return window
     end
@@ -89,8 +83,8 @@ end
 local function ResetEnvironment()
     helpers.SetLocale("enUS")
     helpers.loggedIn = false
-    addon.mainWindow = nil
-    addon.MainWindow = NewMainWindowClass()
+    addon.settingsWindow = nil
+    addon.SettingsWindow = NewMainWindowClass()
     addon.DEBUG = false
     _G.SDIT_Config = nil
     helpers.RemoveLibStub()
@@ -140,72 +134,61 @@ TestRunner:Describe("Slash commands", function(it, suite)
         AssertTrue(output:find("/sdtools config", 1, true) ~= nil, output)
         AssertTrue(output:find("/sdtools show", 1, true) ~= nil, output)
         AssertTrue(output:find("v0.1.0", 1, true) ~= nil, output)
-        AssertEqual(addon.mainWindow, nil)
+        AssertEqual(addon.settingsWindow, nil)
     end)
     
     it("opens the freshly created window on the first command", function()
         Run("")
-        AssertTrue(addon.mainWindow.frame:IsShown())
-        AssertEqual(addon.MainWindow.restored, 1, "Saved import is restored once on creation")
+        AssertTrue(addon.settingsWindow.frame:IsShown())
         
         Run("")
-        AssertFalse(addon.mainWindow.frame:IsShown())
-        AssertEqual(addon.MainWindow.restored, 1)
+        AssertFalse(addon.settingsWindow.frame:IsShown())
     end)
     
     it("toggles the main window for an empty command", function()
         Run("")
-        AssertNotNil(addon.mainWindow)
-        AssertTrue(addon.mainWindow.frame:IsShown())
+        AssertNotNil(addon.settingsWindow)
+        AssertTrue(addon.settingsWindow.frame:IsShown())
         
         Run("")
-        AssertFalse(addon.mainWindow.frame:IsShown())
+        AssertFalse(addon.settingsWindow.frame:IsShown())
     end)
     
     it("treats nil and whitespace-only input like an empty command", function()
         Run(nil)
-        AssertTrue(addon.mainWindow.frame:IsShown())
+        AssertTrue(addon.settingsWindow.frame:IsShown())
         Run("\t  ")
-        AssertFalse(addon.mainWindow.frame:IsShown())
+        AssertFalse(addon.settingsWindow.frame:IsShown())
     end)
     
     it("shows and hides the main window", function()
         Run("show")
-        AssertTrue(addon.mainWindow.frame:IsShown())
+        AssertTrue(addon.settingsWindow.frame:IsShown())
         
         Run("hide")
-        AssertFalse(addon.mainWindow.frame:IsShown())
+        AssertFalse(addon.settingsWindow.frame:IsShown())
         
         Run("open")
-        AssertTrue(addon.mainWindow.frame:IsShown())
+        AssertTrue(addon.settingsWindow.frame:IsShown())
         Run("close")
-        AssertFalse(addon.mainWindow.frame:IsShown())
+        AssertFalse(addon.settingsWindow.frame:IsShown())
     end)
     
     it("creates the main window only once", function()
         Run("show")
         Run("hide")
         Run("show")
-        AssertEqual(addon.MainWindow.created, 1)
+        AssertEqual(addon.SettingsWindow.created, 1)
     end)
     
     it("does not create a window just to hide it", function()
         Run("hide")
-        AssertNil(addon.mainWindow)
-        AssertEqual(addon.MainWindow.created, 0)
-    end)
-    
-    it("applies the saved settings to a new window", function()
-        local spy = Spy(addon.Invite, "ApplyWindowSettings")
-        Run("show")
-        spy.restore()
-        
-        AssertEqual(spy.calls, 1)
-        AssertEqual(spy.args[2], addon.mainWindow)
+        AssertNil(addon.settingsWindow)
+        AssertEqual(addon.SettingsWindow.created, 0)
     end)
     
     it("reports an unavailable main window", function()
-        addon.MainWindow = nil
+        addon.SettingsWindow = nil
         local output = helpers.Joined(Run("show"))
         AssertTrue(output:find(addon.L_enUS.SLASH_WINDOW_UNAVAILABLE, 1, true) ~= nil, output)
     end)
@@ -258,9 +241,9 @@ TestRunner:Describe("Slash commands", function(it, suite)
         AssertTrue(output:find("/sdtools config", 1, true) ~= nil, output)
         
         Run("   SHOW   ")
-        AssertTrue(addon.mainWindow.frame:IsShown())
+        AssertTrue(addon.settingsWindow.frame:IsShown())
         Run("HiDe")
-        AssertFalse(addon.mainWindow.frame:IsShown())
+        AssertFalse(addon.settingsWindow.frame:IsShown())
     end)
     
     it("reports unknown commands and keeps working afterwards", function()
@@ -277,8 +260,8 @@ TestRunner:Describe("Slash commands", function(it, suite)
             Run("show")
             Run("hide")
         end
-        AssertFalse(addon.mainWindow.frame:IsShown())
-        AssertEqual(addon.MainWindow.created, 1)
+        AssertFalse(addon.settingsWindow.frame:IsShown())
+        AssertEqual(addon.SettingsWindow.created, 1)
     end)
     
     it("prints localized texts", function()
@@ -323,9 +306,9 @@ TestRunner:Describe("Minimap button", function(it, suite)
         local onClick = minimapLibs.objects["SlowedDownInviteTool"].OnClick
         
         onClick(nil, "LeftButton")
-        AssertTrue(addon.mainWindow.frame:IsShown())
+        AssertTrue(addon.settingsWindow.frame:IsShown())
         onClick(nil, "LeftButton")
-        AssertFalse(addon.mainWindow.frame:IsShown())
+        AssertFalse(addon.settingsWindow.frame:IsShown())
     end)
     
     it("opens the configuration on right click", function()

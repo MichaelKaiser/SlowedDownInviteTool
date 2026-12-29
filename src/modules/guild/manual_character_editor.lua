@@ -163,7 +163,7 @@ function Editor:RefreshCharacters()
         local name = addon.CharacterData.NormalizeCharacterName(member.name)
         local key = name and name:lower()
         if key and not assigned[key] and not seen[key] then
-            options[#options + 1] = { name = name }
+            options[#options + 1] = { name = name, displayName = addon.GuildMemberAPI.ColorName(name, member.classFileName) }
             seen[key] = true
         end
     end

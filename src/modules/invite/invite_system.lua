@@ -57,7 +57,7 @@ function InviteSystem:QueueInvite(characterName, memberData)
     -- Check if already queued
     for _, queued in ipairs(self.inviteQueue) do
         if queued.characterName == characterName then
-            addon.log.warn("Character already queued: %s", characterName)
+            addon.log.warn("Character already queued: %s", addon.GuildMemberAPI.ColorName(characterName))
             return false
         end
     end
@@ -258,7 +258,7 @@ function InviteSystem:_GenerateFeedback(results, invalidInvites)
         for _, charName in ipairs(results.success) do
             table.insert(self.feedbackMessages, {
                 type = "success",
-                message = string.format("✓ %s eingeladen", charName)
+                message = string.format("✓ %s eingeladen", addon.GuildMemberAPI.ColorName(charName))
             })
         end
     end
@@ -269,7 +269,7 @@ function InviteSystem:_GenerateFeedback(results, invalidInvites)
             local reason = self:_GetFailureReason(failure.reason)
             table.insert(self.feedbackMessages, {
                 type = "error",
-                message = string.format("✗ %s: %s", failure.name, reason)
+                message = string.format("✗ %s: %s", addon.GuildMemberAPI.ColorName(failure.name), reason)
             })
         end
     end
@@ -280,7 +280,7 @@ function InviteSystem:_GenerateFeedback(results, invalidInvites)
             local reason = self:_GetFailureReason(invalid.reason)
             table.insert(self.feedbackMessages, {
                 type = "warning",
-                message = string.format("⚠ %s: %s", invalid.name, reason)
+                message = string.format("⚠ %s: %s", addon.GuildMemberAPI.ColorName(invalid.name), reason)
             })
         end
     end

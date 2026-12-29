@@ -19,14 +19,19 @@ sich als JSON importieren und übersichtlich nach Anmeldestatus und Rolle
 sortieren.
 
 FUNKTIONEN
+• Ein Hauptfenster „Slowed Down Tools“ für alle Spieler mit Reitern für InviteList und Verwaltung
 • JSON-Import von Event- und Teilnehmerdaten
 • Teilnehmer nach Angemeldet, Bank und Später sowie Tank, Heiler und DD sortieren
 • Teilnehmer auswählen und gesammelt einladen
 • Passenden Gildencharakter für Anmeldungen ohne Charaktername auswählen
 • Vor größeren Einladungen fragen, ob die Gruppe in einen Schlachtzug umgewandelt werden soll
-• Gilden-Broker mit Online-Übersicht, Flüstern und Einladen
-• Discord-zu-Charakter-Zuordnungen je Gilde synchronisieren; Offiziere können sie verwalten
-• Invite-, Gildenmanagement- und Broker-Module pro Charakter aktivieren oder deaktivieren
+• Gilden-Broker mit Online-Übersicht, Main der Twinks, Flüstern und Einladen
+• Discord-zu-Charakter-Zuordnungen je Gilde synchronisieren
+• Tag-basierte Rechte: Der Gildenmeister definiert Tags, ihre Rechte und automatische Gildenränge
+• Charakteren Tags zuweisen, synchron bei allen Addon-Nutzern der Gilde
+• Berufe und Skillhöhen der Mitglieder beim Login erfassen und anzeigen
+• Twinks ihrem Main zuordnen und den Main samt Gildenrang wechseln
+• Invite-, Gildenmanagement-, Main/Twink-, Tag- und Broker-Module pro Charakter aktivieren oder deaktivieren
 • Benutzeroberfläche auf Deutsch und Englisch
 
 SCHNELLSTART
@@ -41,14 +46,19 @@ participants. Import event data as JSON from WoWGroupPlaner Discord exports,
 then review participants by signup status and role.
 
 FEATURES
+• One “Slowed Down Tools” main window for every player with tabs for the invite list and management
 • Import event and participant data from JSON
 • Organize participants by Active, Bank and Late status and by role
 • Select participants and invite them in batches
 • Choose a guild character for signups without a character name
 • Prompt before converting a group to a raid for larger invite lists
-• Guild broker with an online roster, whisper and invite actions
-• Synchronize Discord-to-character assignments per guild; officers can manage them
-• Enable or disable the Invite, Guild Management and Broker modules per character
+• Guild broker with an online roster, the main of each twink, whisper and invite actions
+• Synchronize Discord-to-character assignments per guild
+• Tag-based rights: the guild master defines tags, their rights and automatic guild ranks
+• Assign tags to characters, synchronized between all addon users of the guild
+• Collect and show the professions and skill levels of members at login
+• Assign twinks to their mains and switch the main, including the guild ranks
+• Enable or disable the Invite, Guild Management, Main/Twink, Tag and Broker modules per character
 • User interface in English and German
 
 QUICK START
