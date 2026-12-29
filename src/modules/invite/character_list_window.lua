@@ -55,14 +55,6 @@ function CharacterListWindow:CreateFrame()
         addon.windowStateManager:RestoreFramePosition(STATE_KEY, frame)
     end
 
-    if type(addon.events) == "table" and type(addon.events.RegisterEvent) == "function" then
-        addon.events:RegisterEvent("CHARACTER_DB_CHANGED", function()
-            if frame:IsShown() then
-                self:Render()
-            end
-        end)
-    end
-
     frame:Hide()
 end
 
@@ -275,7 +267,7 @@ function CharacterListWindow:GetClassLookup(forceRefresh)
 end
 
 function CharacterListWindow:GetEntries()
-    local entries = addon.CharacterDatabase:GetRows()
+    local entries = addon.CharacterData:GetRows()
     table.sort(entries, function(a, b)
         local nameA, nameB = a.char:lower(), b.char:lower()
         if nameA ~= nameB then
@@ -330,6 +322,14 @@ end
 -- ============================================================================
 
 function CharacterListWindow:Show()
+    -- Subscribed on every show: disabling the invite module removes the subscription
+    if type(addon.events) == "table" and type(addon.events.Register) == "function" then
+        addon.events:Register("invite.characters", "CHARACTER_DB_CHANGED", function()
+            if self.frame:IsShown() then
+                self:Render()
+            end
+        end)
+    end
     self.frame:Show()
     self:Render(true)
 end

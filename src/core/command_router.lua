@@ -14,9 +14,9 @@ local function InitializeCommands()
 		addon.log.warn("Minimap button module not available")
 	end
 
-	if addon.GuildBroker then
-		addon.GuildBroker:Init()
-	end
+	-- Roles first: they decide which modules are available
+	addon.Roles:Start()
+	addon.Modules:Start()
 	
 	addon.log.debug("Command Router initialized")
 end
@@ -28,7 +28,7 @@ lifecycleFrame:SetScript("OnEvent", function(self, event, loadedAddonName)
 		return
 	end
 	
-	-- All files are loaded now; make sure our handler wins over main.lua's /sdit registration
+	-- All files are loaded now; make sure our handler is the one bound to /sdit
 	addon.core.RegisterSlashCommands()
 	
 	if (IsLoggedIn or IsPlayerLoggedIn)() then

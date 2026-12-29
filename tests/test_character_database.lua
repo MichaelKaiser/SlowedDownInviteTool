@@ -16,10 +16,18 @@ local AssertFalse = framework.AssertFalse
 
 require("src.utils.json")
 require("src.core.character_database")
+require("src.core.events")
+require("src.core.comm")
 require("src.core.character_sync")
+require("src.core.character_data")
+require("src.core.roles")
+require("src.modules.guild.mapping_import")
 
 local database = addon.CharacterDatabase
 local sync = addon.CharacterSync
+local comm = addon.Comm
+local guild = addon.GuildManagement
+local characterData = addon.CharacterData
 
 local MICHA = "231797826022146048"
 local OTHER = "331797826022146049"
@@ -34,8 +42,11 @@ local wire = {}
 local timers = {}
 local sentTypes = {}
 
--- The sync module is a singleton, so the state of the simulated player is swapped in and out.
-local SYNC_FIELDS = { "outbox", "pumping", "offers", "expectedProvider" }
+-- Sync and channel are singletons, so the state of the simulated player is swapped in and out.
+local NODE_FIELDS = {
+    { sync, "offers" }, { sync, "expectedProvider" }, { sync, "received" },
+    { comm, "outbox" }, { comm, "pumping" },
+}
 
 local function useNode(name)
     helpers.playerName = name
@@ -45,14 +56,14 @@ local function useNode(name)
     if current then
         local saved = nodes[current]
         saved.db = _G.SDIT_CharacterDB
-        for _, field in ipairs(SYNC_FIELDS) do
-            saved[field] = sync[field]
+        for _, field in ipairs(NODE_FIELDS) do
+            saved[field[2]] = field[1][field[2]]
         end
     end
     current = name
     _G.SDIT_CharacterDB = nodes[name].db
-    for _, field in ipairs(SYNC_FIELDS) do
-        sync[field] = nodes[name][field]
+    for _, field in ipairs(NODE_FIELDS) do
+        field[1][field[2]] = nodes[name][field[2]]
     end
 end
 
@@ -88,6 +99,9 @@ local function reset()
     helpers.reset()
     nodes, current, wire, timers, sentTypes = {}, nil, {}, {}, {}
     _G.SDIT_CharacterDB = nil
+    -- The acting player is an officer; the others see Alice as one in the roster (rank 1)
+    _G.C_GuildInfo.IsGuildOfficer = function() return true end
+    helpers.setGuildRoster({ { name = "Alice", online = true } })
     _G.C_Timer = {
         After = function(_, callback)
             local owner = current
@@ -297,7 +311,7 @@ TestRunner:Describe("CharacterSync", function(it, suite)
 
     it("tells everybody about an import and lets them fetch the changes", function()
         useNode("Alice")
-        local result = sync:ImportMappings('{"' .. MICHA .. '":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}')
+        local result = guild.ImportMappings('{"' .. MICHA .. '":{"discordName":"Baturios | Micha","characters":["Baturios Flitzeflink"]}}')
         AssertEqual(result.added, 1)
         deliver()
 
@@ -311,9 +325,9 @@ TestRunner:Describe("CharacterSync", function(it, suite)
 
     it("reports unusable import text", function()
         useNode("Alice")
-        local _, reason = sync:ImportMappings("   ")
+        local _, reason = guild.ImportMappings("   ")
         AssertEqual(reason, "empty")
-        _, reason = sync:ImportMappings("{broken")
+        _, reason = guild.ImportMappings("{broken")
         AssertEqual(reason, "invalid_json")
         AssertEqual(#database:GetRows(), 0)
     end)
@@ -325,12 +339,60 @@ TestRunner:Describe("CharacterSync", function(it, suite)
         deliver()
 
         useNode("Alice")
-        local result = sync:ApplyStatusChanges({ { id = MICHA, char = "Baturios", status = "unconfirmed" } })
-        AssertEqual(result.changed, 1)
+        local changed = characterData:SetStatuses({ { id = MICHA, char = "Baturios", status = "unconfirmed" } })
+        AssertEqual(changed, 1)
         deliver()
 
         AssertEqual(Characters("Bob", MICHA), "Baturios:unconfirmed")
         AssertEqual(database:GetVersion(), 2)
+    end)
+
+    it("refuses imports and status changes of players without officer rank", function()
+        ImportInto("Alice", { [MICHA] = { discordName = "Micha", characters = { "Baturios" } } })
+        useNode("Alice")
+        _G.C_GuildInfo.IsGuildOfficer = function() return false end
+
+        local result, reason = characterData:Import({ [OTHER] = { discordName = "Other", characters = { "Twink" } } })
+        AssertFalse(result)
+        AssertEqual(reason, "forbidden")
+        local changed
+        changed, reason = characterData:SetStatuses({ { id = MICHA, char = "Baturios", status = "unconfirmed" } })
+        AssertFalse(changed)
+        AssertEqual(reason, "forbidden")
+        result, reason = guild.ImportMappings('{"' .. OTHER .. '":{"discordName":"Other","characters":["Twink"]}}')
+        AssertNil(result)
+        AssertEqual(reason, "forbidden")
+
+        AssertEqual(Characters("Alice", MICHA), "Baturios:confirmed")
+        AssertEqual(Characters("Alice", OTHER), "")
+        AssertEqual(#sentTypes, 0)
+    end)
+
+    it("ignores update announcements of senders without officer rank", function()
+        useNode("Bob")
+        AssertFalse(sync:HandleMessage("SDIT", "DBU:7", "GUILD", "Mallory-Realm"), "unknown sender")
+
+        helpers.setGuildRoster({ { name = "Alice", online = true }, { name = "Mallory", rankIndex = 3, online = true } })
+        AssertFalse(sync:HandleMessage("SDIT", "DBU:7", "GUILD", "Mallory-Realm"))
+        AssertEqual(CountSent("DBR"), 0)
+        AssertTrue(sync:HandleMessage("SDIT", "DBU:7", "GUILD", "Alice-Realm"))
+        AssertEqual(CountSent("DBR"), 1)
+    end)
+
+    it("keeps the old version while a data chunk is missing", function()
+        useNode("Bob")
+        sync.expectedProvider = "Alice"
+        local function Chunk(index, char)
+            return sync:HandleMessage("SDIT",
+                "DBD:Bob:" .. index .. "/2:5:" .. MICHA .. ",Micha," .. char .. ",C,5", "GUILD", "Alice-Realm")
+        end
+
+        AssertTrue(Chunk(2, "Zweitchar"))
+        AssertEqual(database:GetVersion(), 0)
+        AssertTrue(Chunk(2, "Zweitchar"))
+        AssertEqual(database:GetVersion(), 0)
+        AssertTrue(Chunk(1, "Baturios"))
+        AssertEqual(database:GetVersion(), 5)
     end)
 
     it("shares an assignment found while inviting as unconfirmed, unless it is already known", function()

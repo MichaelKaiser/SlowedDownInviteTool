@@ -42,18 +42,10 @@ local function CreateDropdown(parent, y, width)
     return dropdown
 end
 
-function Editor:new(settingsWindow)
+function Editor:new()
     local self = setmetatable({}, Editor)
-    self.settingsWindow = settingsWindow
     self.guildAPI = addon.GuildMemberAPI:new()
     self:CreateFrame()
-    if addon.events and addon.events.RegisterEvent then
-        local function RefreshIfVisible()
-            if self.frame:IsShown() then self:RefreshCharacters() end
-        end
-        addon.events:RegisterEvent("GUILD_ROSTER_CHANGED", RefreshIfVisible)
-        addon.events:RegisterEvent("CHARACTER_DB_CHANGED", RefreshIfVisible)
-    end
     return self
 end
 
@@ -162,13 +154,13 @@ function Editor:RefreshCharacters()
     local selected = self.characterDropdown.selectedValue
     local selectedName = selected and selected.name
     local assigned = {}
-    for _, row in ipairs(addon.CharacterDatabase:GetRows()) do
-        local name = addon.CharacterDatabase.NormalizeCharacterName(row.char)
+    for _, row in ipairs(addon.CharacterData:GetRows()) do
+        local name = addon.CharacterData.NormalizeCharacterName(row.char)
         if name then assigned[name:lower()] = true end
     end
     local options, seen = {}, {}
     for _, member in ipairs(self.guildAPI:GetGuildMembers(true)) do
-        local name = addon.CharacterDatabase.NormalizeCharacterName(member.name)
+        local name = addon.CharacterData.NormalizeCharacterName(member.name)
         local key = name and name:lower()
         if key and not assigned[key] and not seen[key] then
             options[#options + 1] = { name = name }
@@ -184,7 +176,7 @@ function Editor:RefreshDiscordNames()
     local selected = self.discordDropdown.selectedValue
     local selectedId = selected and selected.id
     local options, seen, counts = {}, {}, {}
-    for _, row in ipairs(addon.CharacterDatabase:GetRows()) do
+    for _, row in ipairs(addon.CharacterData:GetRows()) do
         if not seen[row.id] then
             options[#options + 1] = { name = row.discordName, id = row.id }
             local key = row.discordName:lower()
@@ -247,6 +239,10 @@ function Editor:Apply()
         self:SetStatus("MANUAL_NOT_IN_GUILD", "error")
         return false
     end
+    if not addon.Roles:Can("guild.manage") then
+        self:SetStatus("GUILD_FORBIDDEN", "error")
+        return false
+    end
     local _, character = self.characterDropdown:GetSelected()
     self:RefreshCharacters()
     local _, availableCharacter = self.characterDropdown:GetSelected()
@@ -258,13 +254,13 @@ function Editor:Apply()
     local _, discord = self.discordDropdown:GetSelected()
     local name = self.discordMode and discord and discord.name or
         (not self.discordMode and self.nameInput:GetText())
-    name = addon.CharacterDatabase.NormalizeDiscordName(name)
+    name = addon.CharacterData.NormalizeDiscordName(name)
     if not name then
         self:SetStatus("MANUAL_INVALID_NAME", "error")
         return false
     end
     local id = (self.idInput:GetText() or ""):match("^%s*(.-)%s*$")
-    if not addon.CharacterDatabase.IsValidDiscordId(id) then
+    if not addon.CharacterData.IsValidDiscordId(id) then
         self:SetStatus("MANUAL_INVALID_ID", "error")
         return false
     end
@@ -272,13 +268,13 @@ function Editor:Apply()
         self:SetStatus("MANUAL_ID_MISMATCH", "error")
         return false
     end
-    for _, row in ipairs(addon.CharacterDatabase:GetRows()) do
+    for _, row in ipairs(addon.CharacterData:GetRows()) do
         if row.id == id and row.discordName ~= name then
             self:SetStatus("MANUAL_ID_MISMATCH", "error")
             return false
         end
     end
-    if not addon.CharacterSync:ShareAssignment(id, name, availableCharacter.name) then
+    if not addon.CharacterData:Suggest(id, name, availableCharacter.name) then
         self:SetStatus("MANUAL_ADD_FAILED", "error")
         return false
     end
@@ -288,6 +284,14 @@ function Editor:Apply()
 end
 
 function Editor:Show()
+    -- Subscribed on every show: disabling guild management removes the subscriptions
+    if addon.events and addon.events.Register then
+        local function RefreshIfVisible()
+            if self.frame:IsShown() then self:RefreshCharacters() end
+        end
+        addon.events:Register("guild.editor", "GUILD_ROSTER_CHANGED", RefreshIfVisible)
+        addon.events:Register("guild.editor", "CHARACTER_DB_CHANGED", RefreshIfVisible)
+    end
     self.frame:Show()
     self:RefreshCharacters()
     if IsInGuild() then

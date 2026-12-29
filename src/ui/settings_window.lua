@@ -1,25 +1,32 @@
 -- SlowedDownInviteTool - Settings Window with Selectable Tabs
+-- The window and the version overview belong to the core; modules add their tabs with
+-- UI:RegisterSettingsTab.
 
 local addonName, addon = ...
 
 local SettingsWindow = {}
 SettingsWindow.__index = SettingsWindow
 
-local WINDOW_WIDTH = 640
+local WINDOW_WIDTH = 700
 local WINDOW_HEIGHT = 440
 local SIDEBAR_WIDTH = 140
 local VERSION_ROW_HEIGHT = 22
-local NAME_COLUMN_WIDTH = 190
+local NAME_COLUMN_WIDTH = 200
+local VERSION_COLUMN_WIDTH = 70
 local SCROLLBAR_INSET = 24
 local PANEL_PADDING = 10
 local TAB_BUTTON_HEIGHT = 28
-local ACTION_BUTTON_WIDTH = 110
-local ACTION_BUTTON_HEIGHT = 26
-local ACTION_AREA_HEIGHT = 64
-local DISCORD_COLUMN_WIDTH = 200
-local CHARACTER_COLUMN_WIDTH = 170
-local CHECKBOX_SIZE = 16
 local STATE_KEY = "SlowedDownInviteTool_SettingsWindow"
+
+-- Shared measures for the content of the tabs
+SettingsWindow.LAYOUT = {
+    padding = PANEL_PADDING,
+    scrollbarInset = SCROLLBAR_INSET,
+    rowHeight = VERSION_ROW_HEIGHT,
+    buttonWidth = 110,
+    buttonHeight = 26,
+    actionAreaHeight = 64,
+}
 
 function SettingsWindow:SavePosition()
     if addon.windowStateManager then
@@ -32,15 +39,22 @@ function SettingsWindow:LoadPosition()
         and addon.windowStateManager:RestoreFramePosition(STATE_KEY, self.frame)
 end
 
-function SettingsWindow:new(mainWindow)
+function SettingsWindow:new()
     local self = setmetatable({}, SettingsWindow)
-    self.mainWindow = mainWindow
     self.frame = nil
     self.versionRows = {}
-    self.characterRows = {}
-    self.pendingStatuses = {}
+    self.tabs = {}
     self:CreateFrame()
     return self
+end
+
+-- Calls an optional method of every registered tab.
+function SettingsWindow:NotifyTabs(method)
+    for _, tab in pairs(self.tabs) do
+        if tab.registered and tab.controller[method] then
+            tab.controller[method](tab.controller)
+        end
+    end
 end
 
 function SettingsWindow:CreateFrame()
@@ -81,7 +95,7 @@ function SettingsWindow:CreateFrame()
     end)
     frame:SetScript("OnHide", function()
         frame:StopMovingOrSizing()
-        if self.manualEditor then self.manualEditor:Hide() end
+        self:NotifyTabs("OnHide")
     end)
     self:LoadPosition()
 
@@ -104,11 +118,6 @@ function SettingsWindow:CreateFrame()
     sidebar:SetBackdropColor(0.1, 0.1, 0.12, 0.9)
     self.sidebar = sidebar
 
-    self.tabs = {}
-    self.versionTabButton = self:CreateTabButton("versions", addon.L("SETTINGS_TAB_VERSIONS"), 1)
-    self.importTabButton = self:CreateTabButton("import", addon.L("SETTINGS_TAB_MAPPING_IMPORT"), 2)
-    self.charactersTabButton = self:CreateTabButton("characters", addon.L("SETTINGS_TAB_MANAGE_CHARS"), 3)
-
     local content = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     content:SetSize(WINDOW_WIDTH - SIDEBAR_WIDTH - 24, WINDOW_HEIGHT - 48)
     content:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 4, 0)
@@ -116,23 +125,18 @@ function SettingsWindow:CreateFrame()
     content:SetBackdropColor(0.1, 0.1, 0.12, 0.9)
     self.content = content
 
-    self:CreateVersionsPanel()
-    self:CreateImportPanel()
-    self:CreateCharactersPanel()
+    self:SyncTabs()
+    addon.events:Register("core.settings", "SETTINGS_TABS_CHANGED", function()
+        self:SyncTabs()
+    end)
 
     frame:Hide()
     return frame
 end
 
-function SettingsWindow:CreateTabButton(key, text, position)
-    local button = addon.Styles.CreateFlatButton(self.sidebar, nil, SIDEBAR_WIDTH - 12, TAB_BUTTON_HEIGHT, text)
-    button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 6, -6 - (position - 1) * (TAB_BUTTON_HEIGHT + 6))
-    button:SetScript("OnClick", function()
-        self:SelectTab(key)
-    end)
-    self.tabs[key] = { button = button }
-    return button
-end
+-- ============================================================================
+-- Tabs
+-- ============================================================================
 
 -- Every tab owns a panel that fills the content area; only the selected one is shown.
 function SettingsWindow:CreatePanel(key, titleText)
@@ -151,6 +155,73 @@ function SettingsWindow:CreatePanel(key, titleText)
     return panel, title
 end
 
+function SettingsWindow:CreateTab(definition)
+    local key = definition.id
+    local text = addon.L(definition.labelKey)
+    local button = addon.Styles.CreateFlatButton(self.sidebar, nil, SIDEBAR_WIDTH - 12, TAB_BUTTON_HEIGHT, text)
+    button:SetScript("OnClick", function()
+        self:SelectTab(key)
+    end)
+    local tab = { button = button }
+    self.tabs[key] = tab
+
+    local panel, title = self:CreatePanel(key, text)
+    tab.controller = definition.build(self, panel, title) or {}
+    return tab
+end
+
+-- Matches the sidebar with the registered tabs; panels of removed tabs are kept for their return.
+function SettingsWindow:SyncTabs()
+    local registered = {}
+    for position, definition in ipairs(addon.UI.settingsTabs) do
+        registered[definition.id] = true
+        local tab = self.tabs[definition.id] or self:CreateTab(definition)
+        tab.registered = true
+        tab.button:ClearAllPoints()
+        tab.button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT",
+            6, -6 - (position - 1) * (TAB_BUTTON_HEIGHT + 6))
+        tab.button:Show()
+    end
+
+    local lostActiveTab = false
+    for key, tab in pairs(self.tabs) do
+        if tab.registered and not registered[key] then
+            tab.registered = false
+            tab.button:Hide()
+            tab.panel:Hide()
+            if tab.controller.OnRelease then
+                tab.controller:OnRelease()
+            end
+            lostActiveTab = lostActiveTab or self.activeTab == key
+        end
+    end
+
+    if lostActiveTab then
+        if self.frame:IsShown() then
+            self:SelectTab("versions")
+        else
+            self.activeTab = nil
+        end
+    end
+end
+
+function SettingsWindow:SelectTab(key)
+    self.activeTab = key
+    for tabKey, tab in pairs(self.tabs) do
+        tab.button:SetHighlighted(tabKey == key)
+        if tabKey == key then
+            tab.panel:Show()
+        else
+            tab.panel:Hide()
+        end
+    end
+
+    local tab = self.tabs[key]
+    if tab and tab.controller.OnShow then
+        tab.controller:OnShow()
+    end
+end
+
 function SettingsWindow:CreateStatusText(parent, width)
     local status = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
     status:SetWidth(width)
@@ -159,8 +230,16 @@ function SettingsWindow:CreateStatusText(parent, width)
     return status
 end
 
-function SettingsWindow:CreateVersionsPanel()
-    local panel, title = self:CreatePanel("versions", addon.L("SETTINGS_TAB_VERSIONS"))
+function SettingsWindow:SetStatus(fontString, message, style)
+    fontString:SetText(message)
+    addon.Styles.ApplyTextStyle(fontString, style)
+end
+
+-- ============================================================================
+-- Version overview
+-- ============================================================================
+
+function SettingsWindow:CreateVersionsPanel(panel, title)
     local content = self.content
     self.versionTitle = title
 
@@ -174,7 +253,8 @@ function SettingsWindow:CreateVersionsPanel()
     self.versionHeader:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
     local headerColor = addon.Styles.Colors.SectionHeader
     self.versionHeader:SetBackdropColor(headerColor.r, headerColor.g, headerColor.b, headerColor.a)
-    self:CreateCells(self.versionHeader, addon.L("COLUMN_CHARACTER"), addon.L("COLUMN_VERSION"))
+    self:CreateCells(self.versionHeader,
+        addon.L("COLUMN_CHARACTER"), addon.L("COLUMN_VERSION"), addon.L("COLUMN_MODULES"))
 
     self.versionScroll = CreateFrame(
         "ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
@@ -193,112 +273,23 @@ function SettingsWindow:CreateVersionsPanel()
     end)
 end
 
-function SettingsWindow:CreateImportPanel()
-    local panel, title = self:CreatePanel("import", addon.L("SETTINGS_TAB_MAPPING_IMPORT"))
-    local width = self.content:GetWidth() - PANEL_PADDING * 2
-    local height = self.content:GetHeight()
-
-    local description = self:CreateStatusText(panel, width)
-    description:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-    description:SetText(addon.L("MAPPING_IMPORT_DESC"))
-    addon.Styles.ApplyTextStyle(description, "secondary")
-
-    local inputTop = PANEL_PADDING + 62
-    self.importInput = addon.TextInputField:new(panel, width, height - inputTop - ACTION_AREA_HEIGHT)
-    self.importInput.frame:SetPoint("TOPLEFT", panel, "TOPLEFT", PANEL_PADDING, -inputTop)
-
-    self.importButton = addon.Styles.CreateFlatButton(
-        panel, nil, ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT, addon.L("BUTTON_IMPORT"))
-    self.importButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PANEL_PADDING, PANEL_PADDING)
-    self.importButton:SetScript("OnClick", function()
-        self:OnImportClick()
-    end)
-
-    self.importStatus = self:CreateStatusText(panel, width - ACTION_BUTTON_WIDTH - 10)
-    self.importStatus:SetPoint("LEFT", self.importButton, "RIGHT", 10, 0)
-end
-
-function SettingsWindow:CreateCharactersPanel()
-    local panel, title = self:CreatePanel("characters", addon.L("SETTINGS_TAB_MANAGE_CHARS"))
-    local content = self.content
-    local tableWidth = content:GetWidth() - PANEL_PADDING * 2 - SCROLLBAR_INSET
-
-    local hint = self:CreateStatusText(panel, content:GetWidth() - PANEL_PADDING * 2)
-    hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
-    hint:SetText(addon.L("MANAGE_CHARS_HINT"))
-    addon.Styles.ApplyTextStyle(hint, "secondary")
-
-    self.characterHeader = CreateFrame("Frame", nil, panel, "BackdropTemplate")
-    self.characterHeader:SetSize(tableWidth, VERSION_ROW_HEIGHT)
-    self.characterHeader:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -8)
-    self.characterHeader:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-    local headerColor = addon.Styles.Colors.SectionHeader
-    self.characterHeader:SetBackdropColor(headerColor.r, headerColor.g, headerColor.b, headerColor.a)
-    self:CreateCharacterCells(self.characterHeader, addon.L("COLUMN_DISCORD"), addon.L("COLUMN_CHARACTER"))
-    local confirmed = self.characterHeader:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-    confirmed:SetPoint("RIGHT", self.characterHeader, "RIGHT", -8, 0)
-    confirmed:SetText(addon.L("COLUMN_CONFIRMED"))
-    addon.Styles.ApplyTextStyle(confirmed, "normal")
-
-    -- The table scrolls; the apply button below it stays visible
-    self.characterScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-    self.characterScroll:SetPoint("TOPLEFT", self.characterHeader, "BOTTOMLEFT", 0, 0)
-    self.characterScroll:SetSize(tableWidth, content:GetHeight() - 112 - ACTION_AREA_HEIGHT)
-
-    self.characterContent = CreateFrame("Frame", nil, self.characterScroll)
-    self.characterContent:SetSize(self.characterScroll:GetWidth(), self.characterScroll:GetHeight())
-    self.characterScroll:SetScrollChild(self.characterContent)
-
-    self.characterEmpty = self:CreateStatusText(panel, tableWidth)
-    self.characterEmpty:SetPoint("TOPLEFT", self.characterHeader, "BOTTOMLEFT", 8, -8)
-    self.characterEmpty:SetText(addon.L("MANAGE_CHARS_EMPTY"))
-    addon.Styles.ApplyTextStyle(self.characterEmpty, "secondary")
-
-    self.applyButton = addon.Styles.CreateFlatButton(
-        panel, nil, ACTION_BUTTON_WIDTH, ACTION_BUTTON_HEIGHT, addon.L("BUTTON_APPLY"))
-    self.applyButton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PANEL_PADDING, PANEL_PADDING)
-    self.applyButton:SetScript("OnClick", function()
-        self:OnApplyClick()
-    end)
-
-    self.manualAddButton = addon.Styles.CreateFlatButton(
-        panel, nil, 140, ACTION_BUTTON_HEIGHT, addon.L("MANAGE_CHARS_MANUAL_ADD"))
-    self.manualAddButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PANEL_PADDING, PANEL_PADDING)
-    self.manualAddButton:SetScript("OnClick", function()
-        if not self.manualEditor then
-            self.manualEditor = addon.ManualCharacterEditor:new(self)
-        end
-        self.manualEditor:Show()
-    end)
-
-    self.characterStatus = self:CreateStatusText(panel, content:GetWidth() - PANEL_PADDING * 2)
-    self.characterStatus:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", PANEL_PADDING, PANEL_PADDING + ACTION_BUTTON_HEIGHT + 5)
-
-    if type(addon.events) == "table" and type(addon.events.RegisterEvent) == "function" then
-        addon.events:RegisterEvent("CHARACTER_DB_CHANGED", function()
-            if self.frame:IsShown() and self.activeTab == "characters" then
-                self:RenderCharacters()
-            end
-        end)
+function SettingsWindow:CreateCells(parent, nameText, versionText, modulesText)
+    local function Cell(offset, width, text)
+        local cell = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
+        cell:SetPoint("LEFT", parent, "LEFT", offset, 0)
+        cell:SetWidth(width)
+        cell:SetJustifyH("LEFT")
+        cell:SetWordWrap(false)
+        cell:SetText(text)
+        addon.Styles.ApplyTextStyle(cell, "normal")
+        return cell
     end
-end
 
-function SettingsWindow:CreateCells(parent, nameText, versionText)
-    local name = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-    name:SetPoint("LEFT", parent, "LEFT", 8, 0)
-    name:SetWidth(NAME_COLUMN_WIDTH)
-    name:SetJustifyH("LEFT")
-    name:SetWordWrap(false)
-    name:SetText(nameText)
-    addon.Styles.ApplyTextStyle(name, "normal")
-
-    local version = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-    version:SetPoint("LEFT", parent, "LEFT", 8 + NAME_COLUMN_WIDTH + 8, 0)
-    version:SetJustifyH("LEFT")
-    version:SetText(versionText)
-    addon.Styles.ApplyTextStyle(version, "normal")
-
-    return name, version
+    local versionOffset = 8 + NAME_COLUMN_WIDTH + 8
+    local modulesOffset = versionOffset + VERSION_COLUMN_WIDTH + 8
+    return Cell(8, NAME_COLUMN_WIDTH, nameText),
+        Cell(versionOffset, VERSION_COLUMN_WIDTH, versionText),
+        Cell(modulesOffset, self.versionHeader:GetWidth() - modulesOffset, modulesText)
 end
 
 function SettingsWindow:GetVersionRow(index)
@@ -318,9 +309,25 @@ function SettingsWindow:GetVersionRow(index)
     end
 
     row = { frame = frame }
-    row.name, row.version = self:CreateCells(frame, "", "")
+    row.name, row.version, row.modules = self:CreateCells(frame, "", "", "")
     self.versionRows[index] = row
     return row
+end
+
+-- nil means the player's version does not tell, which is not the same as no active module.
+local function FormatModules(modules)
+    if not modules then
+        return addon.L("VERSIONS_MODULES_UNKNOWN")
+    end
+    if #modules == 0 then
+        return addon.L("VERSIONS_MODULES_NONE")
+    end
+    local names = {}
+    for index, id in ipairs(modules) do
+        local definition = addon.Modules:Get(id)
+        names[index] = definition and addon.L(definition.shortNameKey or definition.nameKey) or id
+    end
+    return table.concat(names, ", ")
 end
 
 function SettingsWindow:RenderVersions(versions)
@@ -339,197 +346,34 @@ function SettingsWindow:RenderVersions(versions)
     self.versionStatus:SetText(addon.L("VERSIONS_WAITING"))
     for index, entry in ipairs(versions) do
         local row = self:GetVersionRow(index)
-        row.name:SetText(entry.name)
+        row.name:SetText(entry.offline
+            and entry.name .. " " .. addon.L("VERSIONS_OFFLINE") or entry.name)
         row.version:SetText(entry.version)
+        row.modules:SetText(FormatModules(entry.modules))
+        local style = entry.offline and "secondary" or "normal"
+        for _, cell in ipairs({ row.name, row.version, row.modules }) do
+            addon.Styles.ApplyTextStyle(cell, style)
+        end
         row.frame:Show()
     end
     self.versionContent:SetHeight(math.max(
         self.versionScroll:GetHeight(), #versions * VERSION_ROW_HEIGHT))
 end
 
-function SettingsWindow:SelectTab(key)
-    self.activeTab = key
-    for tabKey, tab in pairs(self.tabs) do
-        tab.button:SetHighlighted(tabKey == key)
-        if tabKey == key then
-            tab.panel:Show()
-        else
-            tab.panel:Hide()
-        end
+function SettingsWindow:RequestVersions()
+    self:RenderVersions()
+    local requested, reason = addon.VersionCommunication:RequestVersions()
+    if not requested then
+        local message = reason == "not_in_guild"
+            and addon.L("VERSIONS_NOT_IN_GUILD")
+            or addon.L("VERSIONS_UNAVAILABLE")
+        self.versionStatus:SetText(message)
     end
-
-    if key == "versions" then
-        self:RenderVersions()
-        local requested, reason = addon.VersionCommunication:RequestVersions()
-        if not requested then
-            local message = reason == "not_in_guild"
-                and addon.L("VERSIONS_NOT_IN_GUILD")
-                or addon.L("VERSIONS_UNAVAILABLE")
-            self.versionStatus:SetText(message)
-        end
-    elseif key == "characters" then
-        self.characterStatus:SetText("")
-        self:RenderCharacters()
-    end
-end
-
-function SettingsWindow:SelectVersionsTab()
-    self:SelectTab("versions")
 end
 
 -- ============================================================================
--- Mapping import
+-- Visibility
 -- ============================================================================
-
-function SettingsWindow:SetStatus(fontString, message, style)
-    fontString:SetText(message)
-    addon.Styles.ApplyTextStyle(fontString, style)
-end
-
-function SettingsWindow:OnImportClick()
-    local L = addon.L
-    local result, reason, detail = addon.CharacterSync:ImportMappings(self.importInput:GetText())
-
-    -- Pasting something else (e.g. an event export) yields only invalid entries
-    if result and result.added + result.updated + result.unchanged == 0 and #result.errors > 0 then
-        result, reason = nil, "invalid_format"
-    end
-
-    if not result then
-        local messages = {
-            empty = L("MAPPING_IMPORT_EMPTY"),
-            invalid_json = L("MAPPING_IMPORT_INVALID_JSON"):format(tostring(detail)),
-            invalid_format = L("MAPPING_IMPORT_INVALID_FORMAT"),
-        }
-        self:SetStatus(self.importStatus, messages[reason] or L("MAPPING_IMPORT_INVALID_FORMAT"), "error")
-        return false
-    end
-
-    local lines = { L("MAPPING_IMPORT_RESULT"):format(result.added, result.updated, result.unchanged) }
-    if #result.errors > 0 then
-        lines[#lines + 1] = L("MAPPING_IMPORT_SKIPPED"):format(#result.errors)
-    end
-    self:SetStatus(self.importStatus, table.concat(lines, " "), #result.errors > 0 and "warning" or "success")
-    self.importInput:Clear()
-    return true
-end
-
--- ============================================================================
--- Character management
--- ============================================================================
-
-function SettingsWindow:CreateCharacterCells(parent, discordText, characterText)
-    local discord = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-    discord:SetPoint("LEFT", parent, "LEFT", 8, 0)
-    discord:SetWidth(DISCORD_COLUMN_WIDTH)
-    discord:SetJustifyH("LEFT")
-    discord:SetWordWrap(false)
-    discord:SetText(discordText)
-    addon.Styles.ApplyTextStyle(discord, "normal")
-
-    local character = parent:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-    character:SetPoint("LEFT", parent, "LEFT", 8 + DISCORD_COLUMN_WIDTH + 8, 0)
-    character:SetWidth(CHARACTER_COLUMN_WIDTH)
-    character:SetJustifyH("LEFT")
-    character:SetWordWrap(false)
-    character:SetText(characterText)
-    addon.Styles.ApplyTextStyle(character, "normal")
-
-    return discord, character
-end
-
-local function GetAssignmentKey(row)
-    return row.id .. "|" .. row.char
-end
-
-function SettingsWindow:GetCharacterRow(index)
-    local row = self.characterRows[index]
-    if row then
-        return row
-    end
-
-    local frame = CreateFrame("Frame", nil, self.characterContent, "BackdropTemplate")
-    frame:SetSize(self.characterContent:GetWidth(), VERSION_ROW_HEIGHT)
-    frame:SetPoint("TOPLEFT", self.characterContent, "TOPLEFT", 0, -(index - 1) * VERSION_ROW_HEIGHT)
-    frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-    if index % 2 == 0 then
-        frame:SetBackdropColor(0.15, 0.15, 0.18, 0.6)
-    else
-        frame:SetBackdropColor(0.08, 0.08, 0.1, 0.4)
-    end
-
-    row = { frame = frame }
-    row.discord, row.character = self:CreateCharacterCells(frame, "", "")
-
-    row.checkbox = addon.Checkbox:new(frame, 0, 0, CHECKBOX_SIZE)
-    row.checkbox.frame:ClearAllPoints()
-    row.checkbox.frame:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
-    row.checkbox:SetCheckColor(
-        addon.Styles.Colors.Selected.r, addon.Styles.Colors.Selected.g, addon.Styles.Colors.Selected.b)
-    row.checkbox.onStateChanged = function(state)
-        self:OnStatusToggled(row, state == addon.Checkbox.STATE_CHECKED)
-    end
-
-    self.characterRows[index] = row
-    return row
-end
-
--- Remembers the change until "Apply"; a row that is back at its stored status is no change.
-function SettingsWindow:OnStatusToggled(row, checked)
-    local status = checked and "confirmed" or "unconfirmed"
-    local key = GetAssignmentKey(row.assignment)
-    if status == row.assignment.status then
-        self.pendingStatuses[key] = nil
-    else
-        self.pendingStatuses[key] = status
-    end
-end
-
-function SettingsWindow:RenderCharacters()
-    local assignments = addon.CharacterDatabase:GetRows()
-
-    for _, row in ipairs(self.characterRows) do
-        row.frame:Hide()
-    end
-    self.characterEmpty:SetShown(#assignments == 0)
-
-    for index, assignment in ipairs(assignments) do
-        local row = self:GetCharacterRow(index)
-        row.assignment = assignment
-        row.discord:SetText(assignment.discordName)
-        row.character:SetText(assignment.char)
-        local status = self.pendingStatuses[GetAssignmentKey(assignment)] or assignment.status
-        row.checkbox:SetChecked(status == "confirmed")
-        row.frame:Show()
-    end
-    self.characterContent:SetHeight(math.max(
-        self.characterScroll:GetHeight(), #assignments * VERSION_ROW_HEIGHT))
-end
-
-function SettingsWindow:OnApplyClick()
-    local L = addon.L
-    local changes = {}
-    for _, row in ipairs(self.characterRows) do
-        local assignment = row.assignment
-        local status = assignment and row.frame:IsShown() and self.pendingStatuses[GetAssignmentKey(assignment)]
-        if status then
-            changes[#changes + 1] = { id = assignment.id, char = assignment.char, status = status }
-        end
-    end
-
-    if #changes == 0 then
-        self:SetStatus(self.characterStatus, L("MANAGE_CHARS_NO_CHANGES"), "secondary")
-        return false
-    end
-
-    local result = addon.CharacterSync:ApplyStatusChanges(changes)
-    self.pendingStatuses = {}
-    self:RenderCharacters()
-
-    local message = L("MANAGE_CHARS_APPLIED"):format(result.changed)
-    self:SetStatus(self.characterStatus, message, "success")
-    return true
-end
 
 function SettingsWindow:Show()
     self.frame:Show()
@@ -539,6 +383,15 @@ end
 function SettingsWindow:Hide()
     self.frame:Hide()
 end
+
+addon.UI:RegisterSettingsTab("core", "versions", "SETTINGS_TAB_VERSIONS", function(window, panel, title)
+    window:CreateVersionsPanel(panel, title)
+    return {
+        OnShow = function()
+            window:RequestVersions()
+        end,
+    }
+end)
 
 addon.SettingsWindow = SettingsWindow
 addon.ui.SettingsWindow = SettingsWindow

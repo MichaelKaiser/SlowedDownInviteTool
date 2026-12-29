@@ -22,14 +22,9 @@ end
 
 local function OnClick(self, button)
 	if button == "LeftButton" then
-		local window = addon.core.GetMainWindow(true)
-		if window and window.frame then
-			window:Toggle()
-		end
+		addon.core.OpenInviteWindow("Toggle")
 	elseif button == "RightButton" then
-		if addon.ConfigUI then
-			addon.ConfigUI:OpenConfig()
-		end
+		addon.UI:Open("core.options")
 	end
 end
 
@@ -94,5 +89,13 @@ addon.MinimapButton = {
 	Refresh = RefreshMinimapButton,
 	OnClick = OnClick,
 }
+
+if addon.events then
+	addon.events:Register("core.minimap", "CONFIG_CHANGED", function(_, section)
+		if section == "minimap" then
+			addon.MinimapButton.Refresh()
+		end
+	end)
+end
 
 addon.log.debug("Minimap button module loaded")

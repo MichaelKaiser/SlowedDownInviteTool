@@ -565,7 +565,7 @@ end)
 -- ============================================================================
 
 TestRunner:Describe("Invite list raid conversion", function(it, suite)
-    local MainWindow = require("src.ui.main_window")
+    local MainWindow = require("src.modules.invite.main_window")
     local oldDialogs, oldShow, oldTimer, oldEvents, oldYes, oldNo
     local shown, timer, listeners
 
@@ -581,7 +581,7 @@ TestRunner:Describe("Invite list raid conversion", function(it, suite)
             return shown
         end
         _G.C_Timer = { After = function(_, callback) timer = callback end }
-        addon.events = { RegisterEvent = function(_, name, callback) listeners[name] = callback end }
+        addon.events = { Register = function(_, _, name, callback) listeners[name] = callback end }
     end
     suite.afterEach = function()
         _G.StaticPopupDialogs, _G.StaticPopup_Show, _G.C_Timer, addon.events = oldDialogs, oldShow, oldTimer, oldEvents

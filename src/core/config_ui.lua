@@ -3,7 +3,7 @@
 
 local addonName, addon = ...
 
-local ConfigUI = {}
+local ConfigUI = { optionGroups = {} }
 
 local DEFAULT_FONT_NAME = "Friz Quadrata TT"
 
@@ -22,13 +22,16 @@ local function Settings()
 	return addon.SettingsManager
 end
 
--- Runs fn(window) for the live main window instance, if one has been created.
-local function WithMainWindow(fn)
-	local getWindow = addon.core and addon.core.GetMainWindow
-	local window = getWindow and getWindow(false)
-	if window and window.frame then
-		fn(window)
+-- Modules apply their own settings; the configuration does not call their UI.
+local function NotifyChanged(section, key)
+	if addon.events and addon.events.FireEvent then
+		addon.events:FireEvent("CONFIG_CHANGED", section, key)
 	end
+end
+
+local function Change(section, key, value)
+	Settings():SetSetting(section, key, value)
+	NotifyChanged(section, key)
 end
 
 -- ============================================================================
@@ -39,11 +42,13 @@ local function CreateConfigOptions()
 	local L = addon.L
 	local title = GetAddOnMetadata and GetAddOnMetadata(addonName, "Title") or addonName
 	
-	return {
+	local options = {
 		name = title,
 		handler = ConfigUI,
 		type = "group",
 		args = {
+			modules = addon.Modules and ConfigUI:CreateModuleOptions() or nil,
+			
 			general = {
 				order = 1,
 				name = L.CONFIG_GROUP_GENERAL,
@@ -72,58 +77,6 @@ local function CreateConfigOptions()
 						type = "toggle",
 						get = "GetDebugMode",
 						set = "SetDebugMode",
-					},
-				},
-			},
-			
-			window = {
-				order = 2,
-				name = L.CONFIG_GROUP_WINDOW,
-				type = "group",
-				args = {
-					windowWidth = {
-						order = 1,
-						name = L.CONFIG_WINDOW_WIDTH,
-						desc = L.CONFIG_DESC_WINDOW_WIDTH,
-						type = "range",
-						min = 300,
-						max = 1200,
-						step = 10,
-						get = "GetWindowWidth",
-						set = "SetWindowWidth",
-					},
-					windowHeight = {
-						order = 2,
-						name = L.CONFIG_WINDOW_HEIGHT,
-						desc = L.CONFIG_DESC_WINDOW_HEIGHT,
-						type = "range",
-						min = 400,
-						max = 1600,
-						step = 10,
-						get = "GetWindowHeight",
-						set = "SetWindowHeight",
-					},
-					borderWidth = {
-						order = 3,
-						name = L.CONFIG_BORDER_WIDTH,
-						desc = L.CONFIG_DESC_BORDER_WIDTH,
-						type = "range",
-						min = 1,
-						max = 10,
-						step = 1,
-						get = "GetBorderWidth",
-						set = "SetBorderWidth",
-					},
-					windowOpacity = {
-						order = 4,
-						name = L.CONFIG_WINDOW_OPACITY,
-						desc = L.CONFIG_DESC_WINDOW_OPACITY,
-						type = "range",
-						min = 0.1,
-						max = 1.0,
-						step = 0.1,
-						get = "GetWindowOpacity",
-						set = "SetWindowOpacity",
 					},
 				},
 			},
@@ -167,43 +120,6 @@ local function CreateConfigOptions()
 					},
 				},
 			},
-
-			broker = {
-				order = 4,
-				name = L.CONFIG_GROUP_BROKER,
-				type = "group",
-				args = {
-					fontName = {
-						order = 1, name = L.CONFIG_FONT, desc = L.CONFIG_DESC_BROKER_FONT,
-						type = "select",
-						values = function() return addon.FontManager:GetFontValues() end,
-						get = "GetBrokerFontName", set = "SetBrokerFontName",
-					},
-					fontSize = {
-						order = 2, name = L.CONFIG_FONT_SIZE, desc = L.CONFIG_DESC_BROKER_SIZE,
-						type = "range", min = 8, max = 24, step = 1,
-						get = "GetBrokerFontSize", set = "SetBrokerFontSize",
-					},
-					background = {
-						order = 3, name = L.CONFIG_BROKER_BACKGROUND,
-						desc = L.CONFIG_DESC_BROKER_BACKGROUND, type = "select",
-						values = function()
-							local values = { ["Blizzard Tooltip"] = L.CONFIG_BROKER_DEFAULT_BACKGROUND }
-							local media = GetLibrary("LibSharedMedia-3.0")
-							if media then
-								for _, name in ipairs(media:List("background")) do values[name] = name end
-							end
-							return values
-						end,
-						get = "GetBrokerBackground", set = "SetBrokerBackground",
-					},
-					backgroundColor = {
-						order = 4, name = L.CONFIG_BACKGROUND_COLOR,
-						desc = L.CONFIG_DESC_BROKER_COLOR, type = "color", hasAlpha = true,
-						get = "GetBrokerBackgroundColor", set = "SetBrokerBackgroundColor",
-					},
-				},
-			},
 			
 			profile = {
 				order = 5,
@@ -222,9 +138,75 @@ local function CreateConfigOptions()
 			},
 		},
 	}
+	
+	for key, build in pairs(ConfigUI.optionGroups) do
+		options.args[key] = build()
+	end
+	return options
 end
 
 ConfigUI.CreateOptions = CreateConfigOptions
+
+-- A module's own group of settings; "order" within the group places it in the dialog.
+-- get/set name methods of ConfigUI.
+function ConfigUI:RegisterOptions(key, build)
+	self.optionGroups[key] = build
+end
+
+-- ============================================================================
+-- Module Overview
+-- ============================================================================
+
+local MODULE_STATUS_STYLES = {
+	active = { "MODULE_STATUS_ACTIVE", "|cFF00FF00" },
+	inactive = { "MODULE_STATUS_INACTIVE", "|cFF808080" },
+	disabled = { "MODULE_STATUS_DISABLED", "|cFF808080" },
+	planned = { "MODULE_STATUS_PLANNED", "|cFF808080" },
+	unavailable = { "MODULE_STATUS_UNAVAILABLE", "|cFFFFD700" },
+	error = { "MODULE_STATUS_ERROR", "|cFFFF0000" },
+}
+
+function ConfigUI:GetModuleStatusText(id)
+	local L = addon.L
+	local status, reasonKey = addon.Modules:GetStatus(id)
+	local style = MODULE_STATUS_STYLES[status]
+	local text = L[style[1]]
+	if status == "unavailable" and reasonKey then
+		text = text .. ": " .. L[reasonKey]
+	end
+	return style[2] .. text .. "|r"
+end
+
+function ConfigUI:CreateModuleOptions()
+	local args = {}
+	for index, id in ipairs(addon.Modules:GetIds()) do
+		local module = addon.Modules:Get(id)
+		args[id] = {
+			order = index * 2 - 1,
+			name = function() return addon.L[module.nameKey] end,
+			desc = function() return addon.L[module.descriptionKey] end,
+			type = "toggle",
+			width = "full",
+			disabled = module.planned == true,
+			get = function() return not module.planned and addon.Modules:IsEnabled(id) end,
+			set = function(_, value) addon.Modules:SetEnabled(id, value) end,
+		}
+		args[id .. "Status"] = {
+			order = index * 2,
+			name = function() return ConfigUI:GetModuleStatusText(id) end,
+			type = "description",
+		}
+	end
+	-- Without the invite window and the broker this is the only way to the settings window
+	args.openSettings = {
+		order = 100,
+		name = function() return addon.L.SETTINGS_TITLE end,
+		type = "execute",
+		hidden = function() return not addon.UI:IsAvailable("core.settings") end,
+		func = function() addon.UI:Open("core.settings") end,
+	}
+	return { order = 1.5, name = addon.L.CONFIG_GROUP_MODULES, type = "group", args = args }
+end
 
 -- ============================================================================
 -- Configuration Getters
@@ -288,16 +270,11 @@ function ConfigUI:GetBrokerBackgroundColor()
 	return color.r, color.g, color.b, color.a
 end
 
-local function SetBrokerSetting(key, value)
-	Settings():SetSetting("broker", key, value)
-	if addon.GuildBroker then addon.GuildBroker:RefreshTooltip() end
-end
-
-function ConfigUI:SetBrokerFontName(_, value) SetBrokerSetting("fontName", value) end
-function ConfigUI:SetBrokerFontSize(_, value) SetBrokerSetting("fontSize", value) end
-function ConfigUI:SetBrokerBackground(_, value) SetBrokerSetting("background", value) end
+function ConfigUI:SetBrokerFontName(_, value) Change("broker", "fontName", value) end
+function ConfigUI:SetBrokerFontSize(_, value) Change("broker", "fontSize", value) end
+function ConfigUI:SetBrokerBackground(_, value) Change("broker", "background", value) end
 function ConfigUI:SetBrokerBackgroundColor(_, r, g, b, a)
-	SetBrokerSetting("backgroundColor", { r = r, g = g, b = b, a = a })
+	Change("broker", "backgroundColor", { r = r, g = g, b = b, a = a })
 end
 
 function ConfigUI:GetProfilePerChar()
@@ -313,21 +290,13 @@ end
 -- ============================================================================
 
 function ConfigUI:SetMinimapButton(info, value)
-	Settings():SetSetting("minimap", "show", value)
+	Change("minimap", "show", value)
 	addon.log.debug("Minimap button visibility: %s", tostring(value))
-	
-	if addon.MinimapButton and addon.MinimapButton.Refresh then
-		addon.MinimapButton.Refresh()
-	end
 end
 
 function ConfigUI:SetWindowLocked(info, value)
-	Settings():SetSetting("window", "locked", value)
+	Change("window", "locked", value)
 	addon.log.debug("Window locked: %s", tostring(value))
-	
-	WithMainWindow(function(window)
-		window.frame:SetMovable(not value)
-	end)
 end
 
 function ConfigUI:SetDebugMode(info, value)
@@ -336,53 +305,28 @@ function ConfigUI:SetDebugMode(info, value)
 end
 
 function ConfigUI:SetWindowWidth(info, value)
-	Settings():SetSetting("window", "width", value)
+	Change("window", "width", value)
 	addon.log.debug("Window width set to: %s", tostring(value))
-	
-	WithMainWindow(function(window)
-		window:SetSize(value, self:GetWindowHeight())
-	end)
 end
 
 function ConfigUI:SetWindowHeight(info, value)
-	Settings():SetSetting("window", "height", value)
+	Change("window", "height", value)
 	addon.log.debug("Window height set to: %s", tostring(value))
-	
-	WithMainWindow(function(window)
-		window:SetSize(self:GetWindowWidth(), value)
-	end)
 end
 
 function ConfigUI:SetBorderWidth(info, value)
-	Settings():SetSetting("window", "borderWidth", value)
+	Change("window", "borderWidth", value)
 	addon.log.debug("Border width set to: %s", tostring(value))
-	
-	WithMainWindow(function(window)
-		local backdrop = window.frame.GetBackdrop and window.frame:GetBackdrop()
-		if backdrop then
-			backdrop.edgeSize = value
-			window.frame:SetBackdrop(backdrop)
-			window.frame:SetBackdropColor(self:GetBackgroundColor())
-		end
-	end)
 end
 
 function ConfigUI:SetWindowOpacity(info, value)
-	Settings():SetSetting("window", "opacity", value)
+	Change("window", "opacity", value)
 	addon.log.debug("Window opacity set to: %s", tostring(value))
-	
-	WithMainWindow(function(window)
-		window.frame:SetAlpha(value)
-	end)
 end
 
 function ConfigUI:SetBackgroundColor(info, r, g, b, a)
-	Settings():SetSetting("appearance", "backgroundColor", { r = r, g = g, b = b, a = a })
+	Change("appearance", "backgroundColor", { r = r, g = g, b = b, a = a })
 	addon.log.debug("Background color set")
-	
-	WithMainWindow(function(window)
-		window.frame:SetBackdropColor(r, g, b, a)
-	end)
 end
 
 function ConfigUI:SetFontSize(info, value)
@@ -392,12 +336,7 @@ function ConfigUI:SetFontSize(info, value)
 	if addon.FontManager then
 		addon.FontManager:Apply()
 	end
-	
-	WithMainWindow(function(window)
-		if window.OnFontChanged then
-			window:OnFontChanged()
-		end
-	end)
+	NotifyChanged("appearance", "fontSize")
 end
 
 function ConfigUI:SetFontName(info, value)
@@ -413,24 +352,12 @@ function ConfigUI:SetFontName(info, value)
 	if addon.FontManager then
 		addon.FontManager:Apply()
 	end
+	NotifyChanged("appearance", "fontName")
 end
 
 function ConfigUI:SetProfilePerChar(info, value)
 	Settings():GetConfig().profilePerChar = value
 	addon.log.debug("Profile per character: %s", tostring(value))
-end
-
--- Applies the saved settings to a freshly created main window.
-function ConfigUI:ApplyToWindow(window)
-	if not window or not window.frame then
-		return false
-	end
-	
-	window:SetSize(self:GetWindowWidth(), self:GetWindowHeight())
-	window.frame:SetAlpha(self:GetWindowOpacity())
-	window.frame:SetMovable(not self:GetWindowLocked())
-	window.frame:SetBackdropColor(self:GetBackgroundColor())
-	return true
 end
 
 -- ============================================================================
@@ -523,6 +450,16 @@ function ConfigUI:Init()
 	end
 	
 	RegisterBlizzardPanel(AceConfig, AceConfigDialog)
+	
+	-- Keep an open dialog in step with the module states
+	if addon.events and addon.events.Register then
+		addon.events:Register("core.options", "MODULES_CHANGED", function()
+			local registry = GetLibrary("AceConfigRegistry-3.0")
+			if registry then
+				registry:NotifyChange(addonName)
+			end
+		end)
+	end
 	
 	addon.log.info("Configuration UI initialized")
 	return true

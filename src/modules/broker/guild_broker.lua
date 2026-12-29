@@ -25,10 +25,10 @@ end
 local function GetDiscordNames()
     local names = {}
     -- GetRows is sorted, so conflicting assignments resolve consistently. Prefer confirmed ones.
-    for _, row in ipairs(addon.CharacterDatabase:GetRows()) do
+    for _, row in ipairs(addon.CharacterData:GetRows()) do
         local key = row.char:lower()
-        if not names[key] or row.status == addon.CharacterDatabase.STATUS_CONFIRMED
-            and names[key].status ~= addon.CharacterDatabase.STATUS_CONFIRMED then
+        if not names[key] or row.status == addon.CharacterData.STATUS_CONFIRMED
+            and names[key].status ~= addon.CharacterData.STATUS_CONFIRMED then
             names[key] = { name = row.discordName, status = row.status }
         end
     end
@@ -43,7 +43,7 @@ function Broker:Collect()
     for i = 1, total or 0 do
         local name, rank, rankIndex, level, _, zone, note, _, isOnline, status, class = GetGuildRosterInfo(i)
         if name and isOnline then
-            name = addon.CharacterDatabase.NormalizeCharacterName(name) or name
+            name = addon.CharacterData.NormalizeCharacterName(name) or name
             local assignment = names[name:lower()]
             rows[#rows + 1] = {
                 name = name, rank = rank or "", rankIndex = rankIndex, level = level or 0,
@@ -99,12 +99,11 @@ local function NewText(parent)
 end
 
 local function OpenMainWindow(settings)
-    local window = addon.core.GetMainWindow(true)
-    if not window then
-        addon.log.error("Main window is unavailable")
-        return
+    if settings then
+        addon.UI:Open("core.settings")
+    else
+        addon.UI:Open("invite.window", "Show")
     end
-    if settings then window:OpenSettings() else window:Show() end
 end
 
 local function RowClick(_, button, name)
@@ -159,9 +158,7 @@ function Broker:CreateTooltip()
     icon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
     icon:SetSize(18, 18)
     icon:SetPoint("CENTER")
-    frame.settings:SetScript("OnClick", function()
-        if addon.GuildMemberAPI:new():IsPlayerGuildOfficer() then OpenMainWindow(true) end
-    end)
+    frame.settings:SetScript("OnClick", function() OpenMainWindow(true) end)
 
     for i, column in ipairs(columns) do
         local button = CreateFrame("Button", nil, frame)
@@ -295,8 +292,10 @@ function Broker:RefreshTooltip()
         contentHeight = contentHeight + rowHeight
     end
     for i = #self.rows + 1, #frame.rowWidgets do frame.rowWidgets[i]:Hide() end
-    local isOfficer = addon.GuildMemberAPI:new():IsPlayerGuildOfficer()
-    local buttonsWidth = buttonSize + (isOfficer and buttonSize + buttonGap or 0)
+    local canInvite = addon.UI:IsAvailable("invite.window")
+    local canConfigure = addon.UI:IsAvailable("core.settings")
+    local buttonsWidth = (canInvite and buttonSize or 0) + (canConfigure and buttonSize or 0)
+        + (canInvite and canConfigure and buttonGap or 0)
     frame.hint:SetWidth(math.max(1, tableWidth - buttonsWidth - gap))
     frame.hint:SetText(addon.L.BROKER_HINT)
     local hintHeight = frame.hint:GetStringHeight()
@@ -316,8 +315,15 @@ function Broker:RefreshTooltip()
     frame.plus:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT",
         -padding, padding + (footerHeight - buttonSize) / 2)
     frame.settings:ClearAllPoints()
-    frame.settings:SetPoint("RIGHT", frame.plus, "LEFT", -buttonGap, 0)
-    if isOfficer then frame.settings:Show() else frame.settings:Hide() end
+    if canInvite then
+        frame.settings:SetPoint("RIGHT", frame.plus, "LEFT", -buttonGap, 0)
+        frame.plus:Show()
+    else
+        frame.settings:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT",
+            -padding, padding + (footerHeight - buttonSize) / 2)
+        frame.plus:Hide()
+    end
+    if canConfigure then frame.settings:Show() else frame.settings:Hide() end
 end
 
 function Broker:Show(owner)
@@ -336,19 +342,24 @@ function Broker:Show(owner)
     RequestRoster()
 end
 
+-- Creates the data object once; calling it again after Disable() resumes the updates.
 function Broker:Init()
-    if self.object then return true end
-    local ldb = LibStub and LibStub:GetLibrary("LibDataBroker-1.1", true)
-    if not ldb then
-        addon.log.error("LibDataBroker-1.1 unavailable; guild broker disabled")
-        return false
+    if self.enabled and self.object then return true end
+    if not self.object then
+        local ldb = LibStub and LibStub:GetLibrary("LibDataBroker-1.1", true)
+        if not ldb then
+            addon.log.error("LibDataBroker-1.1 unavailable; guild broker disabled")
+            return false
+        end
+        self.object = ldb:NewDataObject(addonName .. "_Guild", {
+            type = "data source",
+            icon = addon.ASSET_PATH .. "minimap_icon.tga",
+            OnEnter = function(owner)
+                if Broker.enabled then Broker:Show(owner) end
+            end,
+        })
     end
-    self.object = ldb:NewDataObject(addonName .. "_Guild", {
-        type = "data source",
-        icon = addon.ASSET_PATH .. "minimap_icon.tga",
-        OnEnter = function(owner) Broker:Show(owner) end,
-    })
-    local events = CreateFrame("Frame")
+    local events = self.eventFrame or CreateFrame("Frame")
     for _, event in ipairs({ "GUILD_ROSTER_UPDATE", "GUILD_MOTD", "PLAYER_GUILD_UPDATE" }) do
         events:RegisterEvent(event)
     end
@@ -357,10 +368,22 @@ function Broker:Init()
         Broker:Update()
     end)
     self.eventFrame = events
-    addon.events:RegisterEvent("CHARACTER_DB_CHANGED", function() Broker:Update() end)
+    self.enabled = true
+    addon.events:Register("broker", "CHARACTER_DB_CHANGED", function() Broker:Update() end)
+    addon.events:Register("broker", "CONFIG_CHANGED", function(_, section)
+        if section == "broker" then Broker:RefreshTooltip() end
+    end)
     self:Update()
     RequestRoster()
     return true
+end
+
+-- LibDataBroker objects cannot be removed, so the display only shows that the broker is off.
+function Broker:Disable()
+    self.enabled = false
+    if self.eventFrame then self.eventFrame:UnregisterAllEvents() end
+    if self.frame then self.frame:Hide() end
+    if self.object then self.object.text = addon.L.BROKER_DISABLED end
 end
 
 addon.GuildBroker = Broker

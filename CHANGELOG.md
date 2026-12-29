@@ -6,6 +6,26 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [Unreleased]
+
+### Added
+- Die Versionsübersicht zeigt zusätzlich die je Charakter aktiven Module. Ältere Addon-Versionen erscheinen als „unbekannt“, inzwischen abgemeldete Charaktere als „(offline)“.
+- Module „Invite“, „Gildenmanagement“ und „Gilden-Broker“ lassen sich pro Charakter in den Optionen (`/sdit config`, Gruppe „Module“) ein- und ausschalten; die Übersicht zeigt den Zustand jedes Moduls.
+
+### Changed
+- Die Versionsabfrage fragt frühestens alle 10 Sekunden neu; dazwischen bleibt die Liste stehen und wird weiter ergänzt.
+- Gildenmanagement und die von der Rolle abhängigen Buttons folgen Rollenwechseln und verspätet geladenen Gildendaten sofort, ohne Reload.
+- Der Code der Module liegt jetzt in eigenen Ordnern (`src/modules/invite`, `guild`, `broker`).
+
+### Security
+- Zuordnungen importieren, bestätigen und manuell hinzufügen prüft die Berechtigung auch beim Ausführen, nicht nur bei der Sichtbarkeit.
+- Ankündigungen geänderter Zuordnungen werden nur noch von Offizieren und dem Gildenmeister angenommen (Rangrecht „Offizierschat“, sonst Rang direkt unter dem Gildenmeister). Die Weitergabe bestätigter Zuordnungen beim Nachholen bleibt für alle Mitglieder möglich.
+
+### Fixed
+- Die Synchronisation gilt erst als abgeschlossen, wenn alle Datenblöcke angekommen sind; fehlt einer, wird später erneut nachgefragt.
+
+---
+
 ## [1.5.0] - 2026-12-24 ✨ FEATURE RELEASE
 
 ### Added

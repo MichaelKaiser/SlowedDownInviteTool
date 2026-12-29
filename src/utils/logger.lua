@@ -167,16 +167,21 @@ end
 -- ============================================================================
 
 local globalLogger = Logger:new("SlowedDownInviteTool")
+globalLogger:SetLevel(LOG_LEVELS.DEBUG)
 
--- Use addon.log if available, otherwise create standalone
-if not addon.log then
-    addon.log = {
-        info = function(msg, ...) globalLogger:Info(msg, ...) end,
-        debug = function(msg, ...) globalLogger:Debug(msg, ...) end,
-        warn = function(msg, ...) globalLogger:Warn(msg, ...) end,
-        error = function(msg, ...) globalLogger:Error(msg, ...) end,
-    }
+-- In game only errors are shown; everything else needs debug mode (/sdit debug)
+local function Write(level, msg, ...)
+    if addon.DEBUG or level == LOG_LEVELS.ERROR then
+        globalLogger:Log(level, msg, ...)
+    end
 end
+
+addon.log = {
+    info = function(msg, ...) Write(LOG_LEVELS.INFO, msg, ...) end,
+    debug = function(msg, ...) Write(LOG_LEVELS.DEBUG, msg, ...) end,
+    warn = function(msg, ...) Write(LOG_LEVELS.WARN, msg, ...) end,
+    error = function(msg, ...) Write(LOG_LEVELS.ERROR, msg, ...) end,
+}
 
 -- ============================================================================
 -- Export Logger

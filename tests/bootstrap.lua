@@ -25,6 +25,7 @@ loadModule("src/locales/locale.lua")
 loadModule("src/locales/enUS.lua")
 loadModule("src/locales/deDE.lua")
 loadModule("src/utils/logger.lua")
+loadModule("src/core/storage.lua")
 
 -- Resolve "src.x.y" and "src/x/y" through the addon loader. require() itself caches results.
 table.insert(package.loaders, 2, function(name)

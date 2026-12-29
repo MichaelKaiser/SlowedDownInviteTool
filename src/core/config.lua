@@ -46,16 +46,7 @@ end
 local DataManager = {}
 
 local function EnsureData()
-    if not SDIT_Data then
-        SDIT_Data = {}
-    end
-    
-    SDIT_Data.eventName = SDIT_Data.eventName or ""
-    SDIT_Data.instance = SDIT_Data.instance or ""
-    SDIT_Data.members = SDIT_Data.members or {}
-    SDIT_Data.selectedMembers = SDIT_Data.selectedMembers or {}
-    
-    return SDIT_Data
+    return addon.Storage:EventData()
 end
 
 -- Initialize data storage

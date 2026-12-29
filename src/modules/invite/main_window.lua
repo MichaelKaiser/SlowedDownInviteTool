@@ -171,8 +171,7 @@ function MainWindow:CreateControlButtons()
         self:OpenSettings()
     end)
 
-    local guildAPI = addon.GuildMemberAPI and addon.GuildMemberAPI:new()
-    if not guildAPI or not guildAPI:IsPlayerGuildOfficer() then
+    if not addon.UI:IsAvailable("core.settings") then
         self.settingsButton:Hide()
     end
     
@@ -186,7 +185,6 @@ end
 function MainWindow:CreateFooter()
     local Styles = addon.Styles
     local padding = 8
-    local guildAPI = addon.GuildMemberAPI and addon.GuildMemberAPI:new()
     
     self.footerFrame = CreateFrame("Frame", self.name .. "_Footer", self.frame, "BackdropTemplate")
     self.footerFrame:SetSize(self.width - (self.borderWidth * 2), self.footerHeight)
@@ -217,7 +215,7 @@ function MainWindow:CreateFooter()
         self:OnGuildMeetingClick()
     end)
 
-    if not guildAPI or not guildAPI:IsPlayerGuildMaster() then
+    if not addon.Roles:Can("guild.meeting") then
         self.guildMeetingButton:Hide()
     end
     
@@ -247,11 +245,11 @@ function MainWindow:GetTableContainer()
 end
 
 function MainWindow:RegisterTableEventListeners()
-    if self.tableEventsRegistered or not addon.events then
+    if self.tableEventsRegistered or not addon.events or not addon.events.Register then
         return
     end
 
-    addon.events:RegisterEvent("GROUP_CHANGED", function()
+    addon.events:Register("invite.table", "GROUP_CHANGED", function()
         if self.tableContainer then
             self.tableContainer:RefreshMemberStatuses()
         end
@@ -268,9 +266,9 @@ function MainWindow:RegisterTableEventListeners()
         end
     end
 
-    addon.events:RegisterEvent("GUILD_ROSTER_CHANGED", refreshGuildStatuses)
-    addon.events:RegisterEvent("PLAYER_ZONE_CHANGED", refreshGuildStatuses)
-    addon.events:RegisterEvent("CHARACTER_DB_CHANGED", function()
+    addon.events:Register("invite.table", "GUILD_ROSTER_CHANGED", refreshGuildStatuses)
+    addon.events:Register("invite.table", "PLAYER_ZONE_CHANGED", refreshGuildStatuses)
+    addon.events:Register("invite.table", "CHARACTER_DB_CHANGED", function()
         if self.memberSelection then
             self.memberSelection:RefreshAutoSelections()
         end
@@ -310,8 +308,8 @@ end
 
 -- Stores the chosen characters next to the imported members so they survive a reload.
 function MainWindow:SaveSelections()
-    if SDIT_Data and self.memberSelection then
-        SDIT_Data.selectedMembers = self.memberSelection:SaveSelections()
+    if self.memberSelection then
+        addon.Storage:EventData().selectedMembers = self.memberSelection:SaveSelections()
     end
 end
 
@@ -323,7 +321,7 @@ function MainWindow:RestoreImportedData()
     end
     
     local manager = self:GetImportManager()
-    local savedSelections = SDIT_Data and SDIT_Data.selectedMembers
+    local savedSelections = addon.Storage:EventData().selectedMembers
     
     -- Suggestions must not replace (or be saved over) the characters the user picked before
     self.restoringSelections = true
@@ -555,16 +553,62 @@ function MainWindow:OpenCharacterList()
 end
 
 function MainWindow:OpenSettings()
-    if not self.settingsWindow then
-        self.settingsWindow = addon.SettingsWindow:new(self)
+    addon.UI:Open("core.settings")
+end
+
+-- Role changes may show or hide these buttons after the window was created.
+function MainWindow:SetAvailableActions(settings, guildMeeting)
+    local function setShown(button, shown)
+        if not button then
+            return
+        end
+        if shown then
+            button:Show()
+        else
+            button:Hide()
+        end
     end
-    self.settingsWindow:Show()
+    setShown(self.settingsButton, settings)
+    setShown(self.guildMeetingButton, guildMeeting)
+end
+
+-- Ends everything that runs on its own while the invite module is disabled; imported data stays.
+function MainWindow:Suspend()
+    local prompted = self.pendingRaidPrompt
+    -- Cleared first: the popup's cancel handler and a pending timer must not invite anybody
+    self.pendingRaidPrompt = nil
+    self.pendingRaidConversion = nil
+    if prompted and StaticPopup_Hide then
+        StaticPopup_Hide(RAID_CONFIRM_DIALOG)
+    end
+    if self.inviteSystem then
+        self.inviteSystem:ClearQueue()
+    end
+    if self.characterListWindow then
+        self.characterListWindow:Hide()
+    end
+    self:Hide()
+    if self.tableEventsRegistered then
+        addon.events:UnregisterAll("invite.table")
+        self.frame:SetScript("OnUpdate", nil)
+        self.tableEventsRegistered = false
+    end
+end
+
+function MainWindow:Resume()
+    if not self.tableContainer then
+        return
+    end
+    self:RegisterTableEventListeners()
+    -- Catch up on what changed in the meantime
+    if self.memberSelection then
+        self.memberSelection:RefreshAutoSelections()
+    end
+    self.tableContainer:RefreshMemberStatuses()
 end
 
 function MainWindow:OnGuildMeetingClick()
-    local memberSelection = self:GetMemberSelection()
-    local guildAPI = memberSelection.guildAPI
-    if not guildAPI:IsPlayerGuildMaster() then
+    if not addon.Roles:Can("guild.meeting") then
         addon.log.warn("Guild meeting list is only available to the guild master")
         return false
     end
@@ -574,7 +618,8 @@ function MainWindow:OnGuildMeetingClick()
         return false
     end
 
-    local members = guildAPI:GetGuildMembers(true)
+    local memberSelection = self:GetMemberSelection()
+    local members = memberSelection.guildAPI:GetGuildMembers(true)
     if #members == 0 then
         print("|cFFFFFF00" .. addon.L("GUILD_MEETING_EMPTY") .. "|r")
         return false

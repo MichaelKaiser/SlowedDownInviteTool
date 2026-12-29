@@ -25,15 +25,7 @@ local CharacterDatabase = {
 -- SDIT_CharacterDB is an account wide saved variable and only exists after the addon has loaded,
 -- so it is created on first use.
 local function GetStore()
-    if type(SDIT_CharacterDB) ~= "table" then
-        SDIT_CharacterDB = {}
-    end
-    local store = SDIT_CharacterDB
-    store.version = tonumber(store.version) or 0
-    if type(store.entries) ~= "table" then
-        store.entries = {}
-    end
-    return store
+    return addon.Storage:CharacterStore()
 end
 
 local function NotifyChanged()

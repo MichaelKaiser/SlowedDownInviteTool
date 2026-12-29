@@ -51,7 +51,7 @@ local function RunTests()
     -- Load CategoryRow
     print("▶ Loading CategoryRow component...\n")
     local catRowSuccess, catRowErr = pcall(function()
-        require("src.ui.category_row")
+        require("src.modules.invite.category_row")
     end)
     
     if not catRowSuccess then
@@ -62,7 +62,7 @@ local function RunTests()
     -- Load CharacterRow
     print("▶ Loading CharacterRow component...\n")
     local charRowSuccess, charRowErr = pcall(function()
-        require("src.ui.character_row")
+        require("src.modules.invite.character_row")
     end)
     
     if not charRowSuccess then
@@ -73,7 +73,7 @@ local function RunTests()
     -- Load TableContainer
     print("▶ Loading TableContainer component...\n")
     local tableContainerSuccess, tableContainerErr = pcall(function()
-        require("src.ui.table_container")
+        require("src.modules.invite.table_container")
     end)
     
     if not tableContainerSuccess then

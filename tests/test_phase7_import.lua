@@ -17,8 +17,8 @@ local addon = helpers.Load(
     "src.utils.validator",
     "src.ui.styles",
     "src.ui.text_input",
-    "src.ui.import_dialog",
-    "src.core.import_manager"
+    "src.modules.invite.import_dialog",
+    "src.modules.invite.import_manager"
 )
 
 local TextInputField = addon.TextInputField

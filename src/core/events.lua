@@ -15,28 +15,71 @@ local eventRegistry = {}
 
 local EventManager = {}
 
--- Register a custom addon event listener
-function EventManager:RegisterEvent(eventName, callback)
+local function Subscribe(eventName, callback, owner)
     if not eventRegistry[eventName] then
         eventRegistry[eventName] = {}
     end
     
-    table.insert(eventRegistry[eventName], callback)
+    table.insert(eventRegistry[eventName], { callback = callback, owner = owner })
     addon.log.debug("Event registered: %s", eventName)
+end
+
+-- Removes the first (or, with `all`, every) subscription of an event that matches.
+local function Unsubscribe(eventName, matches, all)
+    local subscriptions = eventRegistry[eventName]
+    if not subscriptions then
+        return
+    end
+    
+    local index = 1
+    while index <= #subscriptions do
+        if matches(subscriptions[index]) then
+            -- An event that is being fired right now must not reach a removed listener
+            table.remove(subscriptions, index).removed = true
+            addon.log.debug("Event unregistered: %s", eventName)
+            if not all then
+                return
+            end
+        else
+            index = index + 1
+        end
+    end
+end
+
+-- Register a custom addon event listener without an owner
+function EventManager:RegisterEvent(eventName, callback)
+    Subscribe(eventName, callback)
 end
 
 -- Unregister an event listener
 function EventManager:UnregisterEvent(eventName, callback)
-    if not eventRegistry[eventName] then
-        return
-    end
-    
-    for i, cb in ipairs(eventRegistry[eventName]) do
-        if cb == callback then
-            table.remove(eventRegistry[eventName], i)
-            addon.log.debug("Event unregistered: %s", eventName)
-            break
+    Unsubscribe(eventName, function(subscription) return subscription.callback == callback end)
+end
+
+-- Register a listener for an owner ("<module>" or "<module>.<part>"). An owner has one callback
+-- per event, so registering again replaces it instead of adding a second handler.
+function EventManager:Register(owner, eventName, callback)
+    for _, subscription in ipairs(eventRegistry[eventName] or {}) do
+        if subscription.owner == owner then
+            subscription.callback = callback
+            return
         end
+    end
+    Subscribe(eventName, callback, owner)
+end
+
+function EventManager:Unregister(owner, eventName)
+    Unsubscribe(eventName, function(subscription) return subscription.owner == owner end)
+end
+
+-- Removes every listener of an owner, including those of its parts.
+function EventManager:UnregisterAll(owner)
+    local partPrefix = owner .. "."
+    for eventName in pairs(eventRegistry) do
+        Unsubscribe(eventName, function(subscription)
+            local name = subscription.owner
+            return name ~= nil and (name == owner or name:sub(1, #partPrefix) == partPrefix)
+        end, true)
     end
 end
 
@@ -48,10 +91,17 @@ function EventManager:FireEvent(eventName, ...)
     
     addon.log.debug("Event fired: %s", eventName)
     
-    for _, callback in ipairs(eventRegistry[eventName]) do
-        local success, errorMsg = pcall(callback, eventName, ...)
-        if not success then
-            addon.log.error("Error in event handler for %s: %s", eventName, tostring(errorMsg))
+    -- Listeners may subscribe or unsubscribe while the event is delivered
+    local subscriptions = {}
+    for index, subscription in ipairs(eventRegistry[eventName]) do
+        subscriptions[index] = subscription
+    end
+    for _, subscription in ipairs(subscriptions) do
+        if not subscription.removed then
+            local success, errorMsg = pcall(subscription.callback, eventName, ...)
+            if not success then
+                addon.log.error("Error in event handler for %s: %s", eventName, tostring(errorMsg))
+            end
         end
     end
 end
@@ -77,6 +127,8 @@ local function CreateWoWEventFrame()
     SafeRegister("GROUP_ROSTER_UPDATE")
     SafeRegister("RAID_ROSTER_UPDATE")
     SafeRegister("GUILD_ROSTER_UPDATE")
+    SafeRegister("GUILD_RANKS_UPDATE")
+    SafeRegister("PLAYER_GUILD_UPDATE")
     SafeRegister("PLAYER_ENTERING_WORLD")
     SafeRegister("ZONE_CHANGED")
     SafeRegister("ZONE_CHANGED_INDOORS")
@@ -89,6 +141,8 @@ local function CreateWoWEventFrame()
             EventManager:FireEvent("GROUP_CHANGED", ...)
         elseif event == "GUILD_ROSTER_UPDATE" then
             EventManager:FireEvent("GUILD_ROSTER_CHANGED", ...)
+        elseif event == "GUILD_RANKS_UPDATE" or event == "PLAYER_GUILD_UPDATE" then
+            EventManager:FireEvent("GUILD_STATUS_CHANGED", ...)
         elseif event == "PLAYER_ENTERING_WORLD"
             or event == "ZONE_CHANGED"
             or event == "ZONE_CHANGED_INDOORS"
@@ -121,6 +175,13 @@ local CUSTOM_EVENTS = {
     "GROUP_CHANGED",            -- When party/raid composition changes
     "GUILD_ROSTER_CHANGED",     -- When guild roster updates
     "PLAYER_ZONE_CHANGED",      -- When player changes zone
+    "GUILD_STATUS_CHANGED",     -- When the own guild or the rank settings change
+    
+    -- Module Events
+    "ROLE_CHANGED",             -- When the own guild role changes
+    "MODULES_CHANGED",          -- After modules were started or stopped
+    "SETTINGS_TABS_CHANGED",    -- When a settings tab was registered or removed
+    "CONFIG_CHANGED",           -- (section, key) when a setting was changed
     
     -- Action Events
     "ACTION_INVITE_STARTED",    -- When bulk invite starts

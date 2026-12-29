@@ -12,19 +12,25 @@ require("src.ui.styles")
 require("src.ui.dropdown")
 require("src.ui.checkbox")
 require("src.ui.text_input")
+require("src.core.roles")
+require("src.core.ui_registry")
 require("src.core.character_database")
+require("src.core.comm")
 require("src.core.character_sync")
+require("src.core.character_data")
 require("src.core.version_communication")
-require("src.ui.manual_character_editor")
+require("src.modules.guild.manual_character_editor")
+require("src.modules.guild.settings_tabs")
 require("src.ui.settings_window")
+addon.GuildManagement.RegisterSettingsTabs()
 
 local ID1, ID2, ID3 = "231797826022146048", "331797826022146049", "431797826022146040"
-local roster, messages, inGuild, editor, window, requested
+local roster, messages, inGuild, editor, window, requested, officer
 
 local function Reset()
     if editor then editor:Hide() end
     _G.SDIT_CharacterDB = nil
-    inGuild, requested, messages = true, 0, {}
+    inGuild, officer, requested, messages = true, true, 0, {}
     roster = {
         { "Ada First-Realm", "Member", 2, 60, "Mage", "Zone", "", "", true, 0, "MAGE" },
         { "Bob Second-Realm", "Member", 2, 50, "Mage", "Zone", "", "", false, 0, "MAGE" },
@@ -35,7 +41,10 @@ local function Reset()
     _G.GetNumGuildMembers = function() return #roster end
     _G.GetGuildRosterInfo = function(index) return unpack(roster[index]) end
     _G.UnitName = function() return "Officer Name" end
-    _G.C_GuildInfo = { GuildRoster = function() requested = requested + 1 end }
+    _G.C_GuildInfo = {
+        GuildRoster = function() requested = requested + 1 end,
+        IsGuildOfficer = function() return officer end,
+    }
     _G.C_ChatInfo = {
         RegisterAddonMessagePrefix = function() return true end,
         SendAddonMessage = function(prefix, message, channel)
@@ -43,16 +52,16 @@ local function Reset()
             return true
         end,
     }
-    addon.CharacterSync.outbox, addon.CharacterSync.pumping = {}, false
+    addon.Comm.outbox, addon.Comm.pumping = {}, false
     addon.CharacterDatabase:ImportMappings({
         [ID1] = { discordName = "Micha", characters = { "Ada First" } },
     })
     addon.CharacterDatabase:AddUnconfirmed(ID2, "Anna", "Carla Third")
-    window = addon.SettingsWindow:new({})
+    window = addon.SettingsWindow:new()
     window.frame:Show()
     window:SelectTab("characters")
-    window.manualAddButton.scripts.OnClick()
-    editor = window.manualEditor
+    window.tabs.characters.controller.manualAddButton.scripts.OnClick()
+    editor = window.tabs.characters.controller.manualEditor
 end
 
 local function SelectCharacter(name)
@@ -64,8 +73,8 @@ framework.TestRunner:Describe("Manual character editor", function(it, suite)
 
     it("opens from Manage Chars and offers only unassigned guild members including offline characters", function()
         truth(editor.frame:IsShown())
-        equal(window.manualAddButton.points[1][1], "BOTTOMLEFT")
-        equal(window.applyButton.points[1][1], "BOTTOMRIGHT")
+        equal(window.tabs.characters.controller.manualAddButton.points[1][1], "BOTTOMLEFT")
+        equal(window.tabs.characters.controller.applyButton.points[1][1], "BOTTOMRIGHT")
         equal(requested, 1)
         local options = editor.characterDropdown:GetOptions()
         equal(#options, 2)
@@ -152,6 +161,17 @@ framework.TestRunner:Describe("Manual character editor", function(it, suite)
         falsity(editor:Apply())
         equal(editor.status.text, addon.L("MANUAL_INVALID_CHARACTER"))
         equal(#addon.CharacterDatabase:GetRows(), 3)
+    end)
+
+    it("refuses to add once the officer rank is lost", function()
+        SelectCharacter("Bob Second")
+        editor.nameInput:SetText("New Discord")
+        editor.idInput:SetText(ID3)
+        officer = false
+        falsity(editor:Apply())
+        equal(editor.status.text, addon.L("GUILD_FORBIDDEN"))
+        falsity(addon.CharacterDatabase:HasAssignment(ID3, "Bob Second"))
+        equal(#messages, 0)
     end)
 
     it("refreshes the available characters after an asynchronous roster update", function()

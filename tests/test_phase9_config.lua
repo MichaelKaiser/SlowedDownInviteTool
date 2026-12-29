@@ -29,10 +29,16 @@ end
 local addon = helpers.Load(
     "src.core.settings_manager",
     "src.core.config",
+    "src.core.events",
     "src.core.config_ui",
+    "src.core.ui_registry",
+    "src.core.modules",
     "src.core.slash_commands",
-    "src.ui.fonts"
+    "src.ui.fonts",
+    "src.modules.invite.window_access",
+    "src.modules.invite.module"
 )
+addon.Modules:Start()
 
 local Settings = addon.SettingsManager
 local ConfigUI = addon.ConfigUI
@@ -75,11 +81,13 @@ local function NewAceLibraries(withBlizzardOptions)
     return libs
 end
 
--- Visits every option of the options table as (key, option).
+-- Visits every setting of the options table as (key, option); the module overview is no setting.
 local function EachOption(options, fn)
-    for _, group in pairs(options.args) do
-        for key, option in pairs(group.args) do
-            fn(key, option)
+    for groupKey, group in pairs(options.args) do
+        if groupKey ~= "modules" then
+            for key, option in pairs(group.args) do
+                fn(key, option)
+            end
         end
     end
 end
@@ -540,7 +548,7 @@ TestRunner:Describe("Config getters and setters", function(it, suite)
         ConfigUI:SetWindowOpacity(nil, 0.8)
         ConfigUI:SetWindowLocked(nil, true)
         ConfigUI:SetBackgroundColor(nil, 1, 1, 1, 1)
-        AssertFalse(ConfigUI:ApplyToWindow(nil))
+        AssertFalse(addon.Invite:ApplyWindowSettings(nil))
     end)
 end)
 
@@ -589,7 +597,7 @@ TestRunner:Describe("Config applied to the main window", function(it, suite)
         ConfigUI:SetBackgroundColor(nil, 0.1, 0.2, 0.3, 0.4)
         
         local window = NewWindow()
-        AssertTrue(ConfigUI:ApplyToWindow(window))
+        AssertTrue(addon.Invite:ApplyWindowSettings(window))
         AssertEqual(window.frame:GetWidth(), 640)
         AssertEqual(window.frame:GetHeight(), 480)
         AssertEqual(window.frame:GetAlpha(), 0.7)

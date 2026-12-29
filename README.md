@@ -51,9 +51,11 @@ LibDataBroker-Unterstützung ist eine passende LDB-Brücke erforderlich.
 
 #### 📖 Dokumentation
 
-- **[INSTALLATION.md](doc/INSTALLATION.md)** - Detaillierte Installationsanleitung
-- **[USER_GUIDE.md](doc/USER_GUIDE.md)** - Vollständiges Benutzerhandbuch
-- **[FAQ.md](doc/FAQ.md)** - Häufig gestellte Fragen
+- **[Dokumentationsübersicht](doc/README.md)** - Alle Handbücher und Pläne
+- **[INSTALLATION.md](doc/guides/INSTALLATION.md)** - Detaillierte Installationsanleitung
+- **[USER_GUIDE.md](doc/guides/USER_GUIDE.md)** - Vollständiges Benutzerhandbuch
+- **[FAQ.md](doc/guides/FAQ.md)** - Häufig gestellte Fragen
+- **[Refactoring-Plan](doc/plans/refactoring/README.md)** | **[Loot-Plan](doc/plans/loot/README.md)** - Geplante Weiterentwicklung
 - **[CHANGELOG.md](CHANGELOG.md)** - Versionshistorie
 
 ---
@@ -104,9 +106,11 @@ displays without native LibDataBroker support require a compatible LDB bridge.
 
 #### 📖 Documentation
 
-- **[INSTALLATION.md](doc/INSTALLATION.md)** - Detailed installation guide
-- **[USER_GUIDE.md](doc/USER_GUIDE.md)** - Complete user handbook
-- **[FAQ.md](doc/FAQ.md)** - Frequently asked questions
+- **[Documentation index](doc/README.md)** - All guides and plans
+- **[INSTALLATION.md](doc/guides/INSTALLATION.md)** - Detailed installation guide
+- **[USER_GUIDE.md](doc/guides/USER_GUIDE.md)** - Complete user handbook
+- **[FAQ.md](doc/guides/FAQ.md)** - Frequently asked questions
+- **[Refactoring plan](doc/plans/refactoring/README.md)** | **[Loot plan](doc/plans/loot/README.md)** - Planned development
 - **[CHANGELOG.md](CHANGELOG.md)** - Version history
 
 ---

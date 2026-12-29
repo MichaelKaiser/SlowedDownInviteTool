@@ -10,37 +10,13 @@ local function GetMetadata(field, default)
 	return (getMetadata and getMetadata(addonName, field)) or default
 end
 
--- Returns the main window instance, creating it on first use when `create` is true.
-local function GetMainWindow(create)
-	if addon.mainWindow then
-		return addon.mainWindow
+-- Opens the window of the invite module; `action` is "Toggle" (default) or "Show".
+local function OpenInviteWindow(action)
+	if not addon.UI:IsAvailable("invite.window") then
+		print("|cFFFFD700" .. addon.L.MODULE_INVITE_INACTIVE .. "|r")
+		return false
 	end
-	
-	if not create or not addon.MainWindow or not addon.MainWindow.new then
-		return nil
-	end
-	
-	local window = addon.MainWindow:new()
-	window:Initialize()
-	addon.mainWindow = window
-	
-	if addon.ConfigUI and addon.ConfigUI.ApplyToWindow then
-		addon.ConfigUI:ApplyToWindow(window)
-	end
-	
-	-- Bring back the group imported before the last reload; a broken save must not block the window
-	if window.RestoreImportedData then
-		local restored, restoreError = pcall(window.RestoreImportedData, window)
-		if not restored then
-			addon.log.error("Could not restore the saved import: %s", tostring(restoreError))
-		end
-	end
-	
-	-- Frames are shown on creation, so hide the window again; the caller decides about showing it.
-	-- Otherwise the first Toggle would close the window that was just created.
-	window:Hide()
-	
-	return window
+	return addon.UI:Open("invite.window", action)
 end
 
 local function RegisterSlashCommands()
@@ -67,19 +43,6 @@ local function PrintHelp()
 	print("|cFF00FF00/sdit help|r - " .. L.SLASH_HELP_CMD)
 end
 
-local function WithMainWindow(action)
-	local window = GetMainWindow(true)
-	
-	if not window or not window.frame then
-		print("|cFFFF0000" .. addon.L.SLASH_WINDOW_UNAVAILABLE .. "|r")
-		addon.log.error("Main window not available")
-		return false
-	end
-	
-	window[action](window)
-	return true
-end
-
 local function ProcessCommand(msg, editBox)
 	local L = addon.L
 	msg = (msg or ""):match("^%s*(.-)%s*$"):lower()
@@ -87,27 +50,25 @@ local function ProcessCommand(msg, editBox)
 	local cmd = msg:match("^(%S*)")
 	
 	if cmd == "" or cmd == "toggle" then
-		WithMainWindow("Toggle")
+		OpenInviteWindow("Toggle")
 		
 	elseif cmd == "help" then
 		PrintHelp()
 		
 	elseif cmd == "config" or cmd == "cfg" or cmd == "settings" then
-		if addon.ConfigUI and addon.ConfigUI.OpenConfig then
-			addon.ConfigUI:OpenConfig()
+		if addon.UI:IsAvailable("core.options") then
+			addon.UI:Open("core.options")
 		else
 			print("|cFFFFD700" .. L.SLASH_CONFIG_UNAVAILABLE .. "|r")
 			addon.log.info("Configuration UI not available")
 		end
 		
 	elseif cmd == "show" or cmd == "open" then
-		WithMainWindow("Show")
+		OpenInviteWindow("Show")
 		
 	elseif cmd == "hide" or cmd == "close" then
-		local window = GetMainWindow(false)
-		if window and window.frame then
-			window:Hide()
-		end
+		-- Without the invite module there is no window to hide
+		addon.UI:Open("invite.window", "Hide")
 		
 	elseif cmd == "status" then
 		addon.core.PrintStatus()
@@ -129,11 +90,9 @@ local function ProcessCommand(msg, editBox)
 end
 
 addon.core.ProcessCommand = ProcessCommand
-addon.core.GetMainWindow = GetMainWindow
+addon.core.OpenInviteWindow = OpenInviteWindow
 addon.core.RegisterSlashCommands = RegisterSlashCommands
 
--- main.lua (loaded after this file) registers its own /sdit handler, so the
--- command router calls RegisterSlashCommands again once all files are loaded.
 RegisterSlashCommands()
 
 addon.log.debug("Slash commands module loaded (/sdit, /sdi)")

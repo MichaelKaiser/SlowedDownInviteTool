@@ -277,7 +277,7 @@ end
 -- Preselects the character the database assigns to the member's Discord ID, if that character
 -- is among the options (online and not yet taken). Confirmed assignments are preferred.
 function MemberSelectionManager:TryAutoSelect(memberData, options)
-    local database = addon.CharacterDatabase
+    local database = addon.CharacterData
     local discordId = memberData and memberData.discord and memberData.discord.id
     local dropdown = memberData and self.dropdownComponents[memberData]
     
@@ -302,7 +302,7 @@ end
 -- Looks again for suggestions of all members without a selection, e.g. after the guild roster
 -- or the database changed.
 function MemberSelectionManager:RefreshAutoSelections()
-    local database = addon.CharacterDatabase
+    local database = addon.CharacterData
     if not database or self.suspendAutoSelect then
         return 0
     end

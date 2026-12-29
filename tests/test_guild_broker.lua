@@ -39,7 +39,8 @@ _G.CreateFrame = function(...)
 end
 
 local addon = helpers.Load("src.core.events", "src.core.settings_manager", "src.core.config_ui",
-    "src.core.character_database", "src.utils.guild_api", "src.ui.fonts", "src.ui.styles", "src.ui.guild_broker")
+    "src.core.character_database", "src.utils.guild_api", "src.core.roles", "src.core.ui_registry",
+    "src.ui.fonts", "src.ui.styles", "src.core.character_data", "src.modules.broker.guild_broker")
 local broker = addon.GuildBroker
 local roster, inGuild, officer, requested, whispered, invited, opened, settingsOpened
 
@@ -65,9 +66,8 @@ local function Reset()
     _G.C_PartyInfo = { InviteUnit = function(name) invited = name end }
     _G.GuildInfo = function() error("GuildInfo must not be called") end
     _G.RAID_CLASS_COLORS = { MAGE = { r = .1, g = .2, b = .3 }, WARRIOR = { r = .4, g = .5, b = .6 } }
-    addon.core.GetMainWindow = function()
-        return { Show = function() opened = true end, OpenSettings = function() settingsOpened = true end }
-    end
+    addon.UI:Register("invite", "invite.window", { open = function() opened = true end })
+    addon.UI.entries["core.settings"].open = function() settingsOpened = true end
     helpers.InstallLibStub({ ["LibDataBroker-1.1"] = {
         NewDataObject = function(_, _, object) return object end,
     } })

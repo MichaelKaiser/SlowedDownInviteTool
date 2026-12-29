@@ -221,7 +221,7 @@ end
 -- Members that signed up with their Discord identity only get a character picked by the inviter.
 -- That Discord ID / character combination is shared as unconfirmed assignment.
 function InviteSystem:_ShareCharacterAssignments(invites, results)
-    if not addon.CharacterSync or not results or not results.success then
+    if not addon.CharacterData or not results or not results.success then
         return 0
     end
     
@@ -238,7 +238,7 @@ function InviteSystem:_ShareCharacterAssignments(invites, results)
         -- Without a pick the invite falls back to the Discord name, which is no character
         local isPicked = member and self.memberSelection:GetMemberSelection(member) == invite.characterName
         if invited[invite.characterName] and discord and not hasCharacter and isPicked
-            and addon.CharacterSync:ShareAssignment(discord.id, discord.name, invite.characterName) then
+            and addon.CharacterData:Suggest(discord.id, discord.name, invite.characterName) then
             shared = shared + 1
         end
     end

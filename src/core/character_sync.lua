@@ -6,23 +6,20 @@
 --   DBV:<target>:<version>             answer: "my database is at <version>"
 --   DBR:<provider>:<from>              the requester asks <provider> for all changes after <from>
 --   DBD:<target>:<i>/<n>:<version>:<records>   chunk i of n of the changes, ending at <version>
---   DBU:<version>                      an officer changed the database; peers that are behind catch up
+--   DBU:<version>                      an officer changed the database; peers that are behind catch up.
+--                                      Only accepted from officers and the guild master.
 --   DBA:<version>:<record>             unconfirmed assignment found while inviting
 
 local addonName, addon = ...
 
-local PREFIX = "SDIT"
+local PREFIX = addon.Comm.PREFIX
 local MAX_MESSAGE_LENGTH = 240
 -- How long a new player collects answers before asking the best one for the changes
 local OFFER_WINDOW = 2
 -- Delay before the login query; the guild data is not available right after the login
 local LOGIN_DELAY = 10
--- Addon messages are throttled by the client, so bulk data is sent with a gap
-local SEND_INTERVAL = 0.15
 
 local CharacterSync = {
-    outbox = {},
-    pumping = false,
     offers = nil,
     expectedProvider = nil,
 }
@@ -101,28 +98,6 @@ local function DecodeRecord(text)
     }
 end
 
-local function RegisterPrefix()
-    local register = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or _G.RegisterAddonMessagePrefix
-    if not register then
-        return true
-    end
-    local ok, result = pcall(register, PREFIX)
-    return ok and result ~= false
-end
-
-local function SendAddonMessage(message)
-    local send = C_ChatInfo and C_ChatInfo.SendAddonMessage or _G.SendAddonMessage
-    if not send then
-        return false
-    end
-    local ok, result = pcall(send, PREFIX, message, "GUILD")
-    if not ok or result == false then
-        addon.log.warn("Could not send character database message: %s", tostring(result))
-        return false
-    end
-    return true
-end
-
 local function GetDatabase()
     return addon.CharacterDatabase
 end
@@ -132,25 +107,7 @@ end
 -- ============================================================================
 
 function CharacterSync:Send(message)
-    self.outbox[#self.outbox + 1] = message
-    return self:_Pump()
-end
-
-function CharacterSync:_Pump()
-    if self.pumping then
-        return
-    end
-    self.pumping = true
-    while #self.outbox > 0 do
-        SendAddonMessage(table.remove(self.outbox, 1))
-        if #self.outbox > 0 and _G.C_Timer and _G.C_Timer.After then
-            return After(SEND_INTERVAL, function()
-                self.pumping = false
-                self:_Pump()
-            end)
-        end
-    end
-    self.pumping = false
+    return addon.Comm:Send(message)
 end
 
 -- Splits the records into messages of an acceptable size.
@@ -196,7 +153,7 @@ function CharacterSync:RequestSync()
     if not IsInGuild or not IsInGuild() then
         return false, "not_in_guild"
     end
-    if not RegisterPrefix() then
+    if not addon.Comm:RegisterPrefix() then
         return false, "unavailable"
     end
 
@@ -207,6 +164,7 @@ end
 
 function CharacterSync:_RequestDelta(provider)
     self.expectedProvider = provider
+    self.received = nil
     self:Send(string.format("DBR:%s:%d", Escape(provider), GetDatabase():GetVersion()))
 end
 
@@ -257,7 +215,7 @@ function CharacterSync:HandleMessage(prefix, message, channel, sender)
 
     local fields = Split(message:sub(5), ":")
     local handler = self["_Handle" .. messageType]
-    return handler(self, senderName, playerName, fields) == true
+    return handler(self, senderName, playerName, fields, sender) == true
 end
 
 function CharacterSync:_HandleDBQ(sender, _, fields)
@@ -322,16 +280,30 @@ function CharacterSync:_HandleDBD(sender, playerName, fields)
 
     local database = GetDatabase()
     database:ApplyRecords(records)
-    if tonumber(index) == tonumber(total) then
+
+    -- The version only counts as reached once no chunk is missing; otherwise it is asked for again
+    local received = self.received
+    if not received or received.version ~= version or received.total ~= tonumber(total) then
+        received = { version = version, total = tonumber(total), count = 0, chunks = {} }
+        self.received = received
+    end
+    index = tonumber(index)
+    if index >= 1 and index <= received.total and not received.chunks[index] then
+        received.chunks[index] = true
+        received.count = received.count + 1
+    end
+    if received.count == received.total then
         database:SetVersionAtLeast(version)
         self.expectedProvider = nil
+        self.received = nil
     end
     return true
 end
 
-function CharacterSync:_HandleDBU(sender, _, fields)
+function CharacterSync:_HandleDBU(sender, _, fields, fullSender)
     local version = tonumber(fields[1])
-    if not version or version <= GetDatabase():GetVersion() then
+    if not version or version <= GetDatabase():GetVersion()
+        or not addon.Roles:CanSender(fullSender, "guild.manage") then
         return false
     end
     self:_RequestDelta(sender)
@@ -359,64 +331,38 @@ function CharacterSync:_HandleDBA(sender, _, fields)
 end
 
 -- ============================================================================
--- Officer actions
+-- Publishing
 -- ============================================================================
 
--- If the database changed, tells everybody about the new database version.
-function CharacterSync:_Publish(databaseChanged)
-    if databaseChanged and IsInGuild and IsInGuild() then
+-- Announces a locally changed database to the guild (see CharacterData).
+function CharacterSync:Publish()
+    if IsInGuild and IsInGuild() then
         self:AnnounceUpdate()
     end
-end
-
--- Imports the JSON string with the Discord ID assignments; all imported assignments are confirmed.
--- Returns the import result (see CharacterDatabase:ImportMappings),
--- or nil and an error code: "empty", "invalid_json" (with the parser message) or "invalid_format".
-function CharacterSync:ImportMappings(text)
-    if type(text) ~= "string" or not text:match("%S") then
-        return nil, "empty"
-    end
-
-    local data, parseError = addon.JSON:Decode(text)
-    if data == nil then
-        return nil, "invalid_json", parseError
-    end
-
-    local result, reason = GetDatabase():ImportMappings(data)
-    if not result then
-        return nil, reason
-    end
-
-    self:_Publish(result.added + result.updated > 0)
-    return result
-end
-
--- Writes the status changes ({ id, char, status } entries) into the database and publishes them.
-function CharacterSync:ApplyStatusChanges(changes)
-    local changed = GetDatabase():SetStatuses(changes)
-    self:_Publish(changed > 0)
-    return { changed = changed }
 end
 
 -- ============================================================================
 -- Events
 -- ============================================================================
 
+-- The synchronization belongs to the core: it keeps running while modules are disabled
+local function ReceiveMessage(sender, message)
+    CharacterSync:HandleMessage(PREFIX, message, "GUILD", sender)
+end
+
+for _, messageType in ipairs({ "DBQ", "DBV", "DBR", "DBD", "DBU", "DBA" }) do
+    addon.Comm:Register("core.sync", messageType, ReceiveMessage)
+end
+
 if CreateFrame then
     local frame = CreateFrame("Frame")
-    frame:RegisterEvent("CHAT_MSG_ADDON")
     frame:RegisterEvent("PLAYER_LOGIN")
-    frame:SetScript("OnEvent", function(_, event, prefix, message, channel, sender)
-        if event == "PLAYER_LOGIN" then
-            After(LOGIN_DELAY, function()
-                CharacterSync:RequestSync()
-            end)
-        else
-            CharacterSync:HandleMessage(prefix, message, channel, sender)
-        end
+    frame:SetScript("OnEvent", function()
+        After(LOGIN_DELAY, function()
+            CharacterSync:RequestSync()
+        end)
     end)
     CharacterSync.eventFrame = frame
-    RegisterPrefix()
 end
 
 CharacterSync.PREFIX = PREFIX

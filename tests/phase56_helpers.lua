@@ -88,7 +88,7 @@ local function RosterInfo(index)
     if not m then
         return nil
     end
-    return m.name .. "-TestRealm", "Member", 1, m.level or 60, m.class or "Warrior", m.zone or "Orgrimmar",
+    return m.name .. "-TestRealm", "Member", m.rankIndex or 1, m.level or 60, m.class or "Warrior", m.zone or "Orgrimmar",
         "", "", m.online and true or false, 0, m.classFile or "WARRIOR", 0, 0, false
 end
 
@@ -170,8 +170,8 @@ _G.C_PartyInfo = {
 require("src.ui.styles")
 require("src.utils.guild_api")
 require("src.utils.party_group_api")
-require("src.core.member_selection")
-require("src.core.invite_system")
+require("src.modules.invite.member_selection")
+require("src.modules.invite.invite_system")
 require("src.ui.dropdown")
 require("src.ui.checkbox")
 require("src.ui.feedback_display")

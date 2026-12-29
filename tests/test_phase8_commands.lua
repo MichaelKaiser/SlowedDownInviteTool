@@ -21,9 +21,16 @@ local addon = helpers.Load(
     "src.core.events",
     "src.core.addon",
     "src.core.config_ui",
+    "src.core.roles",
+    "src.core.comm",
+    "src.core.ui_registry",
+    "src.core.modules",
     "src.core.slash_commands",
-    "src.ui.minimap_button"
+    "src.ui.minimap_button",
+    "src.modules.invite.window_access",
+    "src.modules.invite.module"
 )
+addon.Modules:Start()
 
 local framesBeforeRouter = #helpers.createdFrames
 helpers.Load("src.core.command_router")
@@ -188,7 +195,7 @@ TestRunner:Describe("Slash commands", function(it, suite)
     end)
     
     it("applies the saved settings to a new window", function()
-        local spy = Spy(ConfigUI, "ApplyToWindow")
+        local spy = Spy(addon.Invite, "ApplyWindowSettings")
         Run("show")
         spy.restore()
         
@@ -382,7 +389,7 @@ TestRunner:Describe("Command router", function(it, suite)
         AssertTrue(routerFrame:IsEventRegistered("ADDON_LOADED"))
     end)
     
-    it("re-registers /sdit after all files are loaded (main.lua overrides it)", function()
+    it("re-registers /sdit after all files are loaded", function()
         SlashCmdList["SDIT"] = function() end
         SLASH_SDIT2 = "/sloweddowninvitetool"
         local initSpy = Spy(addon.MinimapButton, "Init")

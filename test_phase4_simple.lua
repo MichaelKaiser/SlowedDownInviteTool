@@ -147,17 +147,17 @@ styleModule("SlowedDownInviteTool", addon)
 
 -- Load category row
 print("Loading category_row...")
-local catRowModule = loadfile("src/ui/category_row.lua")
+local catRowModule = loadfile("src/modules/invite/category_row.lua")
 catRowModule("SlowedDownInviteTool", addon)
 
 -- Load character row
 print("Loading character_row...")
-local charRowModule = loadfile("src/ui/character_row.lua")
+local charRowModule = loadfile("src/modules/invite/character_row.lua")
 charRowModule("SlowedDownInviteTool", addon)
 
 -- Load table container
 print("Loading table_container...")
-local tableContainerModule = loadfile("src/ui/table_container.lua")
+local tableContainerModule = loadfile("src/modules/invite/table_container.lua")
 tableContainerModule("SlowedDownInviteTool", addon)
 
 print("\n" .. string.rep("=", 70))
