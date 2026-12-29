@@ -114,6 +114,10 @@ TestRunner:Describe("Modules - states", function(it, suite)
         Fire("GUILD_ROSTER_UPDATE")
         AssertEqual(Status(addon, "guild"), "unavailable")
         AssertEqual(addon.Modules:IsEnabled("guild"), true)
+
+        officer = true
+        Fire("GUILD_ROSTER_UPDATE")
+        AssertEqual(Status(addon, "guild"), "active")
     end)
 
     it("keeps an explicit deactivation across reloads and role changes", function()

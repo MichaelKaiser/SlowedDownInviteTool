@@ -238,15 +238,23 @@ git push origin v1.1.0
 
 ## 📊 Checkliste vor Release
 
-Vor `git push origin v1.1.0`:
+Ein Major Release darf erst nach der Client-Abnahme aus
+`doc/plans/refactoring/PHASE_07.md` getaggt werden. Vor dem Tag:
 
 - [ ] Feature-Branch gepusht & PR gemergt
 - [ ] `git pull origin main` - Local ist aktuell
-- [ ] CHANGELOG.md aktualisiert mit neuen Features
+- [ ] Lua-5.1-Tests, Syntaxprüfung, TOC-/Paketprüfung und CI erfolgreich
+- [ ] WoW-Forever-Client-Abnahme einschließlich Upgrade und Rückfall erfolgreich
+- [ ] CHANGELOG.md aktualisiert
 - [ ] SlowedDownInviteTool.toc Version-Nummern aktuell
-- [ ] Lokale Tests laufen: `lua5.1 tests/*.lua`
-- [ ] README.md auf aktuellem Stand
+- [ ] README.md, deutsches und englisches Benutzerhandbuch sowie Upgrade-Hinweise aktuell
 - [ ] Tag-Name folgt Semantic Versioning (v X.Y.Z)
+
+Lua-Tests unter Windows wie im Projekt-CI mit Docker ausführen:
+
+```powershell
+docker run --rm -v "${PWD}:/w" -w /w nickblah/lua:5.1 sh -c 'set -e; for f in tests/test_*.lua; do lua "$f"; done'
+```
 
 ---
 
