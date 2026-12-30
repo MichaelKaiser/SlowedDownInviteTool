@@ -26,6 +26,7 @@ local addon = helpers.Load(
     "src.core.comm",
     "src.core.ui_registry",
     "src.core.modules",
+    "src.core.module_access",
     "src.core.slash_commands",
     "src.ui.minimap_button",
     "src.modules.invite.window_access",

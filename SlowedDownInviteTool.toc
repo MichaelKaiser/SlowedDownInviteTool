@@ -39,6 +39,7 @@ src/core/roles.lua
 src/core/comm.lua
 src/core/ui_registry.lua
 src/core/modules.lua
+src/core/module_access.lua
 src/core/version_communication.lua
 src/core/character_database.lua
 src/core/character_sync.lua
@@ -63,6 +64,7 @@ src/ui/checkbox.lua
 src/ui/feedback_display.lua
 src/ui/text_input.lua
 src/ui/minimap_button.lua
+src/ui/module_offer_dialog.lua
 
 # Modules (the module.lua order is the start order and the order of the module overview)
 src/modules/invite/member_selection.lua

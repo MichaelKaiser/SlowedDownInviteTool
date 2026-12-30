@@ -23,6 +23,7 @@ end
 --     nameKey, descriptionKey,
 --     shortNameKey = for narrow places like the version overview (defaults to nameKey),
 --     planned = true for modules that are not implemented yet,
+--     needsRight = true when isAvailable depends on the player's rights (see module_access.lua),
 --     dependencies = { id, ... },
 --     isAvailable = function() -> boolean, reasonKey,
 --     onEnable = function(), onDisable = function(),

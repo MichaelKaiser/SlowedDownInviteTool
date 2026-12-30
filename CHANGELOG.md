@@ -6,15 +6,19 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
-## [Unveröffentlicht]
+## [2.1.0] - 2026-12-30 ✨ FEATURE RELEASE
 
 ### Added
 - Im Reiter „Manage Discordnamen“ lässt sich jede Zuordnung nach einer Rückfrage löschen
   (Recht „Zuordnungen verwalten“). Teilt ein Twink die gelöschte Discord-ID mit seinem Main,
   wird er auch vom Main gelöst. Die Löschung wird synchronisiert; ältere Addon-Versionen
   ignorieren sie.
+- Gewinnt ein Spieler Zugriff auf ein Modul (Update, Tags, Tag-Rechte oder Gildenrang),
+  fragt ein Dialog mit vorausgewählten Checkboxen, welche Module aktiviert werden sollen.
 
 ### Changed
+- Module, für die das Recht fehlt (Gildenmanagement, Main/Twinks, Tag-Management), werden
+  abgeschaltet und starten bei neuem Recht nicht mehr von selbst.
 - Discord-Zuordnungen und Main/Twinks pflegen sich gegenseitig: Beim Zuordnen eines Twinks
   wird die Discord-ID auf Main und Twinks übernommen. Bekommt ein Charakter eine bereits
   bekannte Discord-ID (Import, manuelles Zufügen, Bestätigen, Einladen), wird er automatisch

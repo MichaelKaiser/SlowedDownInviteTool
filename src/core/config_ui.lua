@@ -169,6 +169,13 @@ local MODULE_STATUS_STYLES = {
 function ConfigUI:GetModuleStatusText(id)
 	local L = addon.L
 	local status, reasonKey = addon.Modules:GetStatus(id)
+	-- A module switched off for lack of a right still names the reason
+	if status == "disabled" then
+		local available, unavailableKey = addon.Modules:GetAvailability(id)
+		if not available then
+			status, reasonKey = "unavailable", unavailableKey
+		end
+	end
 	local style = MODULE_STATUS_STYLES[status]
 	local text = L[style[1]]
 	if status == "unavailable" and reasonKey then

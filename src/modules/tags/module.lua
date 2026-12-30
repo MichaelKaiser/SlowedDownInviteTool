@@ -12,6 +12,7 @@ addon.Modules:Register("tags", {
     nameKey = "MODULE_TAGS",
     shortNameKey = "MODULE_TAGS_SHORT",
     descriptionKey = "MODULE_TAGS_DESC",
+    needsRight = true,
     isAvailable = function()
         if addon.Roles:Can("tags.manage") then
             return true

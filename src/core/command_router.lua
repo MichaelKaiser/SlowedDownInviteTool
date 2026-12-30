@@ -17,6 +17,7 @@ local function InitializeCommands()
 	-- Roles first: they decide which modules are available
 	addon.Roles:Start()
 	addon.Modules:Start()
+	addon.ModuleAccess:Start()
 	
 	addon.log.debug("Command Router initialized")
 end

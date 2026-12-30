@@ -179,6 +179,13 @@ local function Logout(name)
     nodes[name].online = false
 end
 
+-- A client that learns of its rights after the login is asked to activate the modules
+local function AcceptModules(addon)
+    local dialog = addon.ModuleAccess.dialog
+    Assert(dialog and dialog:IsShown(), "no module offer")
+    dialog.activateButton:Click()
+end
+
 local function Reset()
     ranks = { Boss = 0, Olga = 1, Timmy = 3, Mia = 3 }
     skills, nodes, current, wire, timers, now = {}, {}, nil, {}, {}, 100
@@ -353,6 +360,7 @@ TestRunner:Describe("Manage Main/Twinks", function(it, suite)
         Assert(boss.TagData:SetCharacterTags("Nils", { twink = true }))
         Run()
         local olga = Login("Olga")
+        AcceptModules(olga)
         Assert(olga.UI:Open("core.settings"))
         olga.settingsWindow.tabs.alts.button:Click()
         return boss, olga, olga.settingsWindow.tabs.alts.controller
@@ -575,6 +583,7 @@ TestRunner:Describe("Tags - settings tabs", function(it, suite)    suite.beforeE
         Assert(boss.TagData:SetCharacterTags("Timmy", { [alts] = true }))
         Run()
         local timmy = Login("Timmy")
+        AcceptModules(timmy)
         Assert(timmy.UI:Open("core.settings"))
         AssertEqual(table.concat(timmy.settingsWindow.order, ","), "invite,alts")
 
@@ -832,6 +841,105 @@ TestRunner:Describe("Discord accounts and mains/twinks", function(it, suite)
         ranks.Nils = 3
         boss = Login("Boss")
         AssertEqual(boss.TagData:GetMain("Nils"), nil)
+    end)
+end)
+
+TestRunner:Describe("Module offers", function(it, suite)
+    suite.beforeEach = Reset
+
+    -- The guild master tags a character; the right "guild.alts" or "guild.tags" comes with it
+    local function Grant(boss, name, rights)
+        UseNode("Boss")
+        local tags = {}
+        for index, right in ipairs(rights) do
+            tags[Save(boss, "Grant" .. index, { right })] = true
+        end
+        Assert(boss.TagData:SetCharacterTags(name, tags))
+        Run()
+    end
+
+    local function Offered(addon)
+        local dialog = addon.ModuleAccess.dialog
+        if not dialog or not dialog:IsShown() then
+            return ""
+        end
+        return table.concat(dialog.ids, ",")
+    end
+
+    it("asks instead of starting modules when a right arrives, all preselected", function()
+        local timmy = Login("Timmy")
+        AssertEqual(timmy.Modules:IsEnabled("alts"), false)
+        AssertEqual(timmy.Modules:IsEnabled("guild"), false)
+        AssertEqual(Offered(timmy), "")
+
+        local boss = Login("Boss")
+        Grant(boss, "Timmy", { "guild.alts", "guild.tags" })
+
+        UseNode("Timmy")
+        AssertEqual(timmy.Modules:IsActive("alts"), false)
+        AssertEqual(Offered(timmy), "guild,alts")
+        local dialog = timmy.ModuleAccess.dialog
+        AssertEqual(dialog.rows[1].checkbox:IsChecked(), true)
+        AssertEqual(dialog.rows[2].checkbox:IsChecked(), true)
+
+        dialog.activateButton:Click()
+        AssertEqual(dialog:IsShown(), false)
+        AssertEqual(timmy.Modules:IsActive("guild"), true)
+        AssertEqual(timmy.Modules:IsActive("alts"), true)
+    end)
+
+    it("activates only the checked modules and does not ask again", function()
+        Login("Timmy")
+        Logout("Timmy")
+        local boss = Login("Boss")
+        Grant(boss, "Timmy", { "guild.alts", "guild.tags" })
+
+        -- Received at the login, as after an update
+        local timmy = Login("Timmy")
+        AssertEqual(Offered(timmy), "guild,alts")
+        timmy.ModuleAccess.dialog.rows[1].checkbox.frame:Click()
+        timmy.ModuleAccess.dialog.activateButton:Click()
+        AssertEqual(timmy.Modules:IsActive("guild"), false)
+        AssertEqual(timmy.Modules:IsActive("alts"), true)
+
+        timmy = Login("Timmy")
+        AssertEqual(Offered(timmy), "")
+        AssertEqual(timmy.Modules:IsActive("guild"), false)
+        AssertEqual(timmy.Modules:IsActive("alts"), true)
+    end)
+
+    it("repeats an unanswered offer and asks again after a right was lost and regained", function()
+        local boss = Login("Boss")
+        Login("Timmy")
+        Grant(boss, "Timmy", { "guild.alts" })
+        local timmy = Login("Timmy")
+        AssertEqual(Offered(timmy), "alts", "offer lost without an answer")
+        timmy.ModuleAccess.dialog.declineButton:Click()
+        AssertEqual(timmy.Modules:IsActive("alts"), false)
+
+        UseNode("Boss")
+        Assert(boss.TagData:SetCharacterTags("Timmy", {}))
+        Run()
+        UseNode("Timmy")
+        AssertEqual(Offered(timmy), "")
+        UseNode("Boss")
+        Assert(boss.TagData:SetCharacterTags("Timmy", { [TagId(boss, "Grant1")] = true }))
+        Run()
+        UseNode("Timmy")
+        AssertEqual(Offered(timmy), "alts")
+
+        -- Switched on in the options instead
+        timmy.Modules:SetEnabled("alts", true)
+        AssertEqual(Offered(timmy), "")
+        AssertEqual(timmy.Modules:IsActive("alts"), true)
+    end)
+
+    it("does not ask players who had the access all along", function()
+        local olga, boss = Login("Olga"), Login("Boss")
+        AssertEqual(Offered(olga), "")
+        AssertEqual(olga.Modules:IsActive("guild"), true)
+        AssertEqual(Offered(boss), "")
+        AssertEqual(boss.Modules:IsActive("tags"), true)
     end)
 end)
 

@@ -14,6 +14,7 @@ addon.Modules:Register("guild", {
     nameKey = "MODULE_GUILD",
     shortNameKey = "MODULE_GUILD_SHORT",
     descriptionKey = "MODULE_GUILD_DESC",
+    needsRight = true,
     isAvailable = function()
         if addon.Roles:CanAny(RIGHTS) then
             return true

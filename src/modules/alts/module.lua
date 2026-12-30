@@ -11,6 +11,7 @@ addon.Modules:Register("alts", {
     nameKey = "MODULE_ALTS",
     shortNameKey = "MODULE_ALTS_SHORT",
     descriptionKey = "MODULE_ALTS_DESC",
+    needsRight = true,
     isAvailable = function()
         if addon.Roles:Can("guild.alts") then
             return true
