@@ -9,6 +9,8 @@ local CHARACTER_HEADER_INSET = 8
 local DISCORD_COLUMN_WIDTH = 200
 local CHARACTER_COLUMN_WIDTH = 170
 local CHECKBOX_SIZE = 16
+local DELETE_BUTTON_WIDTH = 64
+local DELETE_DIALOG = "SDIT_CONFIRM_DELETE_ASSIGNMENT"
 
 -- ============================================================================
 -- Mapping import
@@ -124,7 +126,8 @@ function CharacterTab:new(window, panel, title)
     self.characterHeader:SetBackdropColor(headerColor.r, headerColor.g, headerColor.b, headerColor.a)
     CreateCharacterCells(self.characterHeader, addon.L("COLUMN_DISCORD"), addon.L("COLUMN_CHARACTER"))
     local confirmed = self.characterHeader:CreateFontString(nil, "ARTWORK", "SDIT_FontNormal")
-    confirmed:SetPoint("RIGHT", self.characterHeader, "RIGHT", -CHARACTER_HEADER_INSET, 0)
+    confirmed:SetPoint("RIGHT", self.characterHeader, "RIGHT",
+        -CHARACTER_HEADER_INSET - DELETE_BUTTON_WIDTH - 6, 0)
     confirmed:SetText(addon.L("COLUMN_CONFIRMED"))
     addon.Styles.ApplyTextStyle(confirmed, "normal")
 
@@ -185,9 +188,16 @@ function CharacterTab:GetCharacterRow(index)
     row = { frame = frame }
     row.discord, row.character = CreateCharacterCells(frame, "", "")
 
+    row.delete = addon.Styles.CreateFlatButton(
+        frame, nil, DELETE_BUTTON_WIDTH, rowHeight - 4, addon.L("BUTTON_DELETE"), "danger")
+    row.delete:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
+    row.delete:SetScript("OnClick", function()
+        self:OnDeleteClick(row.assignment)
+    end)
+
     row.checkbox = addon.Checkbox:new(frame, 0, 0, CHECKBOX_SIZE)
     row.checkbox.frame:ClearAllPoints()
-    row.checkbox.frame:SetPoint("RIGHT", frame, "RIGHT", -12, 0)
+    row.checkbox.frame:SetPoint("RIGHT", row.delete, "LEFT", -12, 0)
     row.checkbox:SetCheckColor(
         addon.Styles.Colors.Selected.r, addon.Styles.Colors.Selected.g, addon.Styles.Colors.Selected.b)
     row.checkbox.onStateChanged = function(state)
@@ -255,6 +265,39 @@ function CharacterTab:OnApplyClick()
     self:RenderCharacters()
 
     self.window:SetStatus(self.characterStatus, L("MANAGE_CHARS_APPLIED"):format(changed), "success")
+    return true
+end
+
+-- Asks before an assignment is deleted
+function CharacterTab:OnDeleteClick(assignment)
+    if not StaticPopupDialogs or not StaticPopup_Show then
+        self.window:SetStatus(self.characterStatus, addon.L("MANAGE_CHARS_DELETE_UNAVAILABLE"), "error")
+        return
+    end
+    StaticPopupDialogs[DELETE_DIALOG] = {
+        text = addon.L("MANAGE_CHARS_DELETE_CONFIRM"),
+        button1 = YES,
+        button2 = NO,
+        OnAccept = function(_, data) data.tab:Delete(data.assignment) end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
+    -- "|" starts an escape sequence in the dialog text
+    StaticPopup_Show(DELETE_DIALOG, addon.GuildMemberAPI.ColorName(assignment.char),
+        (assignment.discordName:gsub("|", "||")), { tab = self, assignment = assignment })
+end
+
+function CharacterTab:Delete(assignment)
+    local removed, reason = addon.CharacterData:Remove(assignment.id, assignment.char)
+    if not removed then
+        local key = reason == "forbidden" and "GUILD_FORBIDDEN" or "MANAGE_CHARS_DELETE_FAILED"
+        self.window:SetStatus(self.characterStatus, addon.L(key), "error")
+        return false
+    end
+    self.pendingStatuses[GetAssignmentKey(assignment)] = nil
+    self:RenderCharacters()
+    self.window:SetStatus(self.characterStatus, addon.L("MANAGE_CHARS_DELETED"), "success")
     return true
 end
 

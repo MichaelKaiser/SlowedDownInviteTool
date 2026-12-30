@@ -25,8 +25,9 @@ FUNKTIONEN
 • Teilnehmer auswählen und gesammelt einladen
 • Passenden Gildencharakter für Anmeldungen ohne Charaktername auswählen
 • Vor größeren Einladungen fragen, ob die Gruppe in einen Schlachtzug umgewandelt werden soll
-• Gilden-Broker mit Online-Übersicht, Main der Twinks, Flüstern und Einladen
-• Discord-zu-Charakter-Zuordnungen je Gilde synchronisieren
+• Gilden-Broker mit Online-Übersicht, Main und Discord-Namen der Twinks, Flüstern und Einladen
+• Discord-zu-Charakter-Zuordnungen je Gilde synchronisieren und bei Bedarf löschen
+• Discord-Zuordnungen und Main/Twinks ergänzen sich automatisch, mit Hinweis bei Widersprüchen
 • Tag-basierte Rechte: Der Gildenmeister definiert Tags, ihre Rechte und automatische Gildenränge
 • Charakteren Tags zuweisen, synchron bei allen Addon-Nutzern der Gilde
 • Berufe und Skillhöhen der Mitglieder beim Login erfassen und anzeigen
@@ -52,8 +53,9 @@ FEATURES
 • Select participants and invite them in batches
 • Choose a guild character for signups without a character name
 • Prompt before converting a group to a raid for larger invite lists
-• Guild broker with an online roster, the main of each twink, whisper and invite actions
-• Synchronize Discord-to-character assignments per guild
+• Guild broker with an online roster, mains and Discord names of twinks, whisper and invite actions
+• Synchronize Discord-to-character assignments per guild and delete them when needed
+• Discord assignments and mains/twinks complete each other automatically, with a notice on contradictions
 • Tag-based rights: the guild master defines tags, their rights and automatic guild ranks
 • Assign tags to characters, synchronized between all addon users of the guild
 • Collect and show the professions and skill levels of members at login

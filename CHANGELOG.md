@@ -6,6 +6,34 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [Unveröffentlicht]
+
+### Added
+- Im Reiter „Manage Discordnamen“ lässt sich jede Zuordnung nach einer Rückfrage löschen
+  (Recht „Zuordnungen verwalten“). Teilt ein Twink die gelöschte Discord-ID mit seinem Main,
+  wird er auch vom Main gelöst. Die Löschung wird synchronisiert; ältere Addon-Versionen
+  ignorieren sie.
+
+### Changed
+- Discord-Zuordnungen und Main/Twinks pflegen sich gegenseitig: Beim Zuordnen eines Twinks
+  wird die Discord-ID auf Main und Twinks übernommen. Bekommt ein Charakter eine bereits
+  bekannte Discord-ID (Import, manuelles Zufügen, Bestätigen, Einladen), wird er automatisch
+  Twink des Mains; ohne Main wird der zuerst zugeordnete Charakter zum Main. Das Recht der
+  auslösenden Aktion genügt; beim Einladen ist „Zuordnungen verwalten“ oder „Main/Twinks
+  verwalten“ nötig.
+- „Lösen“ im Reiter Main/Twinks löscht beim Twink auch die Discord-ID, die er mit dem Main
+  teilt.
+- Bei mehreren Mains oder unterschiedlichen Discord-IDs eines Spielers wird nichts geändert,
+  sondern im Chat darauf hingewiesen.
+
+### Fixed
+- Der Gilden-Broker zeigt bei einem zugeordneten Twink ohne eigene Discord-Zuordnung
+  den Discord-Namen seines Mains oder eines anderen zugeordneten Twinks an.
+- Vorhandene Daten werden einmal je Gilde geprüft und korrigiert, kurz nach dem Login des
+  Gildenmeisters mit der neuen Version.
+
+---
+
 ## [2.0.0] - 2026-12-29 ✨ MAJOR RELEASE
 
 ### Added

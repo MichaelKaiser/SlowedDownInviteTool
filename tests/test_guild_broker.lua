@@ -207,6 +207,46 @@ framework.TestRunner:Describe("Guild broker", function(it, suite)
         equal(broker.rows[2].main, "", "a former main is not shown")
     end)
 
+    it("resolves a twink's missing Discord name through its main and other assigned twinks", function()
+        roster[#roster + 1] = { "Other", "Member", 2, 40, "Mage", "Elsewhere", "", "", false, 0, "MAGE" }
+        addon.TagDatabase:SetCharacterTags("Offline", { main = true })
+        addon.TagDatabase:SetCharacterTags("Zoe Last", { twink = true })
+        addon.TagDatabase:SetCharacterTags("Other", { twink = true })
+        addon.TagDatabase:SetMain("Zoe Last", "Offline")
+        addon.TagDatabase:SetMain("Other", "Offline")
+        addon.CharacterDatabase:ImportMappings({
+            ["22345678901234567"] = { discordName = "Other Discord", characters = { "Other" } },
+        })
+        broker:Update()
+        equal(broker.rows[2].discord, "Other Discord")
+        addon.TagDatabase:SetCharacterTags("Other", {})
+        equal(broker.rows[2].discord, "")
+        addon.TagDatabase:SetCharacterTags("Other", { twink = true })
+        equal(broker.rows[2].discord, "Other Discord")
+
+        addon.CharacterDatabase:ImportMappings({
+            ["32345678901234567"] = { discordName = "Main Discord", characters = { "Offline" } },
+        })
+        equal(broker.rows[2].discord, "Main Discord")
+        addon.CharacterDatabase:ImportMappings({
+            ["42345678901234567"] = { discordName = "Own Discord", characters = { "Zoe Last" } },
+        })
+        equal(broker.rows[2].discord, "Own Discord")
+        addon.TagDatabase:SetCharacterTags("Offline", {})
+        equal(broker.rows[2].main, "")
+    end)
+
+    it("does not resolve Discord through an invalid main or a character without the twink tag", function()
+        addon.TagDatabase:SetCharacterTags("Zoe Last", { twink = true })
+        addon.TagDatabase:SetMain("Zoe Last", "Ada First")
+        broker:Update()
+        equal(broker.rows[2].discord, "")
+        addon.TagDatabase:SetCharacterTags("Ada First", { main = true })
+        equal(broker.rows[2].discord, "Ada Discord")
+        addon.TagDatabase:SetCharacterTags("Zoe Last", {})
+        equal(broker.rows[2].discord, "")
+    end)
+
     it("adds a translucent yellow hover highlight to data rows but not headers", function()
         broker.object.OnEnter(CreateFrame("Frame"))
         local frame = broker.frame

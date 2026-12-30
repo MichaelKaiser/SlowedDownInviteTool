@@ -88,11 +88,15 @@ function TagSync:_SendAll()
     self:_SendRecords(Database():GetRecords(), Database():GetDigest())
 end
 
--- Shares one locally changed record.
-function TagSync:Publish(record)
-    if IsInGuild and IsInGuild() then
-        self:_SendRecords({ record }, "-")
+-- Shares locally changed records.
+function TagSync:PublishRecords(records)
+    if #records > 0 and IsInGuild and IsInGuild() then
+        self:_SendRecords(records, "-")
     end
+end
+
+function TagSync:Publish(record)
+    self:PublishRecords({ record })
 end
 
 function TagSync:RequestSync()

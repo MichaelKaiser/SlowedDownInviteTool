@@ -413,6 +413,13 @@ function TagDatabase:GetMain(characterName)
     return link and link.main ~= "" and link.main or nil
 end
 
+-- true once the main of a character was removed; such a character is not assigned again by itself.
+function TagDatabase:IsUnassigned(characterName)
+    local name = CharacterName(characterName)
+    local link = name and Store().links[name:lower()]
+    return link ~= nil and link.main == ""
+end
+
 -- Names of the twinks assigned to a main, sorted.
 function TagDatabase:GetTwinks(mainName)
     local main = CharacterName(mainName)

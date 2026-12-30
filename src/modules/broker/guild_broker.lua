@@ -36,9 +36,9 @@ local function GetDiscordNames()
     return names
 end
 
--- Fills in the main of every assigned twink; mains and other characters stay empty.
+-- Fills in the main and, when needed, the Discord name of every assigned twink.
 -- ranks: rank index of every guild member by lower case name, offline mains included
-local function SetMains(rows, ranks)
+local function SetMains(rows, ranks, names)
     local tags = addon.TagData:GetTags()
     for _, row in ipairs(rows) do
         local main = addon.TagData:GetMain(row.name)
@@ -46,6 +46,19 @@ local function SetMains(rows, ranks)
         if mainRank and addon.TagData:GetAltRole(row.name, row.rankIndex, tags) == "twink"
             and addon.TagData:GetAltRole(main, mainRank, tags) == "main" then
             row.main = main
+            if row.discord == "" then
+                local assignment = names[main:lower()]
+                if not assignment then
+                    for _, twink in ipairs(addon.TagData:GetTwinks(main)) do
+                        local rank = ranks[twink:lower()]
+                        if rank and addon.TagData:GetAltRole(twink, rank, tags) == "twink" then
+                            assignment = names[twink:lower()]
+                            if assignment then break end
+                        end
+                    end
+                end
+                row.discord = assignment and assignment.name or ""
+            end
         end
     end
 end
@@ -70,7 +83,7 @@ function Broker:Collect()
             }
         end
     end
-    SetMains(rows, ranks)
+    SetMains(rows, ranks, names)
     return rows, total or 0, online or #rows
 end
 

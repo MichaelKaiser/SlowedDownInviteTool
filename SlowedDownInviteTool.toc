@@ -46,6 +46,7 @@ src/core/character_data.lua
 src/core/tag_database.lua
 src/core/tag_sync.lua
 src/core/tag_data.lua
+src/core/account_links.lua
 src/core/professions.lua
 src/core/raid_manager.lua
 src/core/slash_commands.lua

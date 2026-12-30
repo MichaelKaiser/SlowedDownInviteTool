@@ -610,4 +610,229 @@ TestRunner:Describe("Tags - settings tabs", function(it, suite)    suite.beforeE
     end)
 end)
 
+TestRunner:Describe("Discord accounts and mains/twinks", function(it, suite)
+    suite.beforeEach = Reset
+
+    local ANNA, BERT = "231797826022146048", "331797826022146049"
+
+    local function Import(addon, id, discordName, ...)
+        Assert(addon.CharacterData:Import({ [id] = { discordName = discordName, characters = { ... } } }))
+    end
+
+    local function Ids(addon, name)
+        local ids = {}
+        for _, row in ipairs(addon.CharacterData:GetRows()) do
+            if row.char == name then
+                ids[#ids + 1] = row.id .. ":" .. row.status
+            end
+        end
+        return table.concat(ids, ",")
+    end
+
+    local function Printed(callback)
+        return table.concat((helpers.CapturePrint(callback)), "\n")
+    end
+
+    it("makes the first character of a new Discord ID the main and the others its twinks", function()
+        local boss, mia = Login("Boss"), Login("Mia")
+        UseNode("Boss")
+        Import(boss, ANNA, "Anna", "Timmy", "Mia")
+        Run()
+
+        UseNode("Mia")
+        AssertEqual(mia.TagData:GetAltRole("Timmy"), "main")
+        AssertEqual(mia.TagData:GetAltRole("Mia"), "twink")
+        AssertEqual(mia.TagData:GetMain("Mia"), "Timmy")
+    end)
+
+    it("assigns a character with a known Discord ID to the tagged main", function()
+        local boss = Login("Boss")
+        Assert(boss.TagData:SetCharacterTags("Olga", { main = true }))
+        Import(boss, ANNA, "Anna", "Olga")
+        Import(boss, ANNA, "Anna", "Mia")
+
+        AssertEqual(boss.TagData:GetMain("Mia"), "Olga")
+        AssertEqual(boss.TagData:GetAltRole("Mia"), "twink")
+    end)
+
+    it("shares the Discord ID along a main/twink assignment, also from a manager of alts only", function()
+        ranks.Timmy, ranks.Nils = 3, 3
+        local boss = Login("Boss")
+        local alts = Save(boss, "Alts", { "guild.alts" })
+        Assert(boss.TagData:SetCharacterTags("Olga", { [alts] = true }))
+        Assert(boss.TagData:SetCharacterTags("Timmy", { main = true }))
+        Assert(boss.TagData:SetCharacterTags("Mia", { twink = true }))
+        Assert(boss.TagData:SetCharacterTags("Nils", { twink = true }))
+        Import(boss, ANNA, "Anna", "Mia")
+        Run()
+        local mia = Login("Mia")
+        ranks.Olga = 3
+        local olga = Login("Olga")
+        AssertEqual(olga.Roles:Can("guild.manage"), false)
+
+        Assert(olga.TagData:AssignTwink("Mia", "Timmy"))
+        Assert(olga.TagData:AssignTwink("Nils", "Timmy"))
+        Run()
+
+        UseNode("Mia")
+        AssertEqual(Ids(mia, "Timmy"), ANNA .. ":confirmed")
+        AssertEqual(Ids(mia, "Nils"), ANNA .. ":confirmed")
+    end)
+
+    it("changes nothing and warns when two mains get the same Discord ID", function()
+        local boss = Login("Boss")
+        Assert(boss.TagData:SetCharacterTags("Timmy", { main = true }))
+        Assert(boss.TagData:SetCharacterTags("Mia", { main = true }))
+        Import(boss, ANNA, "Anna | A", "Timmy")
+
+        local output = Printed(function() Import(boss, ANNA, "Anna | A", "Mia", "Olga") end)
+
+        Assert(output:find("Several mains", 1, true) or output:find("Mehrere Mains", 1, true), output)
+        Assert(output:find("Anna || A", 1, true), output)
+        AssertEqual(boss.TagData:GetMain("Olga"), nil)
+        AssertEqual(boss.TagData:GetAltRole("Olga"), nil)
+    end)
+
+    it("changes nothing and warns when a main and its twink have different Discord IDs", function()
+        local boss = Login("Boss")
+        Assert(boss.TagData:SetCharacterTags("Timmy", { main = true }))
+        Assert(boss.TagData:SetCharacterTags("Mia", { twink = true }))
+        Import(boss, ANNA, "Anna", "Timmy")
+        Import(boss, BERT, "Bert", "Mia")
+
+        local output = Printed(function() Assert(boss.TagData:AssignTwink("Mia", "Timmy")) end)
+
+        Assert(output:find("Anna", 1, true) and output:find("Bert", 1, true), output)
+        AssertEqual(Ids(boss, "Timmy"), ANNA .. ":confirmed")
+        AssertEqual(Ids(boss, "Mia"), BERT .. ":confirmed")
+    end)
+
+    it("keeps a removed assignment until the character is assigned again", function()
+        local boss = Login("Boss")
+        Import(boss, ANNA, "Anna", "Timmy", "Mia")
+        Assert(boss.TagData:AssignTwink("Mia", nil))
+
+        Import(boss, ANNA, "Anna", "Olga")
+        AssertEqual(boss.TagData:GetMain("Olga"), "Timmy")
+        AssertEqual(boss.TagData:GetMain("Mia"), nil)
+    end)
+
+    it("lets an invite suggestion change tags only with a management right", function()
+        local boss = Login("Boss")
+        Import(boss, ANNA, "Anna", "Olga")
+        Run()
+        local timmy = Login("Timmy")
+        Assert(timmy.CharacterData:Suggest(ANNA, "Anna", "Mia"))
+        AssertEqual(timmy.TagData:GetMain("Mia"), nil)
+        AssertEqual(timmy.TagData:GetAltRole("Olga"), nil)
+        Run()
+
+        local olga = Login("Olga")
+        Assert(olga.CharacterData:Suggest(ANNA, "Anna", "Timmy"))
+        AssertEqual(olga.TagData:GetMain("Timmy"), "Olga")
+        AssertEqual(olga.TagData:GetMain("Mia"), "Olga")
+    end)
+
+    it("deletes assignments and keeps them deleted against older data and the automation", function()
+        local boss, mia = Login("Boss"), Login("Mia")
+        UseNode("Boss")
+        Import(boss, ANNA, "Anna", "Timmy", "Mia")
+        Run()
+        local old = boss.CharacterDatabase:GetRecordsSince(0)
+
+        Assert(boss.CharacterData:Remove(ANNA, "Mia"))
+        AssertEqual(boss.TagData:GetMain("Mia"), nil)
+        Import(boss, ANNA, "Anna", "Olga")
+        Run()
+
+        UseNode("Mia")
+        AssertEqual(Ids(mia, "Mia"), "")
+        AssertEqual(mia.TagData:GetMain("Mia"), nil)
+        mia.CharacterDatabase:ApplyRecords(old)
+        AssertEqual(Ids(mia, "Mia"), "")
+    end)
+
+    it("frees a twink for another main when it is removed from the wrong one", function()
+        local boss = Login("Boss")
+        Assert(boss.TagData:SetCharacterTags("Timmy", { main = true }))
+        Assert(boss.TagData:SetCharacterTags("Olga", { main = true }))
+        Assert(boss.TagData:SetCharacterTags("Mia", { twink = true }))
+        Import(boss, ANNA, "Anna", "Timmy")
+        Import(boss, BERT, "Bert", "Olga")
+
+        Assert(boss.TagData:AssignTwink("Mia", "Timmy"))
+        Assert(boss.TagData:AssignTwink("Mia", nil))
+        AssertEqual(Ids(boss, "Mia"), "")
+        AssertEqual(Ids(boss, "Timmy"), ANNA .. ":confirmed")
+
+        Assert(boss.TagData:AssignTwink("Mia", "Olga"))
+        AssertEqual(Ids(boss, "Mia"), BERT .. ":confirmed")
+        AssertEqual(boss.TagData:GetMain("Mia"), "Olga")
+    end)
+
+    it("applies the main's Discord ID once the contradicting one of its twink is deleted", function()
+        local boss = Login("Boss")
+        Assert(boss.TagData:SetCharacterTags("Timmy", { main = true }))
+        Assert(boss.TagData:SetCharacterTags("Mia", { twink = true }))
+        Import(boss, ANNA, "Anna", "Timmy")
+        Import(boss, BERT, "Bert", "Mia")
+        Assert(boss.TagData:AssignTwink("Mia", "Timmy"))
+
+        Assert(boss.CharacterData:Remove(BERT, "Mia"))
+        AssertEqual(boss.TagData:GetMain("Mia"), "Timmy")
+        AssertEqual(Ids(boss, "Mia"), ANNA .. ":confirmed")
+    end)
+
+    it("deletes from the management tab after a confirmation and only with the right", function()
+        local boss = Login("Boss")
+        Import(boss, ANNA, "Anna", "Timmy")
+        Run()
+        local timmy = Login("Timmy")
+        AssertEqual(select(2, timmy.CharacterData:Remove(ANNA, "Timmy")), "forbidden")
+
+        boss = Login("Boss")
+        local popup
+        _G.StaticPopupDialogs = {}
+        _G.StaticPopup_Show = function(name, _, _, data) popup = { StaticPopupDialogs[name], data } end
+        Assert(boss.UI:Open("core.settings"))
+        boss.settingsWindow.tabs.characters.button:Click()
+        local tab = boss.settingsWindow.tabs.characters.controller
+        tab.characterRows[1].delete:Click()
+        AssertEqual(#boss.CharacterData:GetRows(), 1, "deleted without confirmation")
+        popup[1].OnAccept(nil, popup[2])
+        _G.StaticPopupDialogs, _G.StaticPopup_Show = nil, nil
+
+        AssertEqual(#boss.CharacterData:GetRows(), 0)
+        AssertEqual(tab.characterRows[1].frame:IsShown(), false)
+    end)
+
+    it("corrects older data once, by the guild master and after the login", function()
+        local boss = Login("Boss")
+        boss.TagDatabase:SetAltRole("Timmy", "main")
+        boss.TagDatabase:SetAltRole("Mia", "twink")
+        boss.TagDatabase:SetMain("Mia", "Timmy")
+        boss.CharacterDatabase:ImportMappings({ [ANNA] = { discordName = "Anna", characters = { "Mia" } } })
+        boss.CharacterDatabase:ImportMappings({ [BERT] = { discordName = "Bert", characters = { "Olga", "Boss" } } })
+        AssertEqual(Ids(boss, "Timmy"), "")
+
+        local olga = Login("Olga")
+        AssertEqual(olga.Storage:IsCorrected("accountLinks"), false)
+
+        local output = Printed(function() Login("Boss") end)
+        UseNode("Boss")
+        boss = nodes.Boss.addon
+        Assert(output:find("%d Discord") or output:find("data correction", 1, true)
+            or output:find("Datenkorrektur", 1, true), output)
+        AssertEqual(boss.Storage:IsCorrected("accountLinks"), true)
+        AssertEqual(Ids(boss, "Timmy"), ANNA .. ":confirmed")
+        AssertEqual(boss.TagData:GetMain("Olga"), "Boss")
+
+        -- A later login leaves the data alone
+        boss.CharacterDatabase:ImportMappings({ [BERT] = { discordName = "Bert", characters = { "Nils" } } })
+        ranks.Nils = 3
+        boss = Login("Boss")
+        AssertEqual(boss.TagData:GetMain("Nils"), nil)
+    end)
+end)
+
 TestRunner:Run()

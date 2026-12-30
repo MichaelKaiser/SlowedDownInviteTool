@@ -7,7 +7,8 @@
 --   DBR:<provider>:<from>              the requester asks <provider> for all changes after <from>
 --   DBD:<target>:<i>/<n>:<version>:<records>   chunk i of n of the changes, ending at <version>
 --   DBU:<version>                      the database was changed; peers that are behind catch up.
---                                      Only accepted from senders with the right "guild.manage".
+--                                      Only accepted from senders with the right "guild.manage" or
+--                                      "guild.alts" (see account_links.lua).
 --   DBA:<version>:<record>             unconfirmed assignment found while inviting
 
 local addonName, addon = ...
@@ -51,26 +52,30 @@ end
 
 local Escape, Unescape, Split = addon.Comm.Escape, addon.Comm.Unescape, addon.Comm.Split
 
+-- Releases without deletions ignore records with "D"
+local STATUS_CODES = { confirmed = "C", unconfirmed = "U", deleted = "D" }
+local CODE_STATUS = { C = "confirmed", U = "unconfirmed", D = "deleted" }
+
 local function EncodeRecord(record)
     return table.concat({
         Escape(record.id),
         Escape(record.name),
         Escape(record.char),
-        record.status == "confirmed" and "C" or "U",
+        STATUS_CODES[record.status],
         tostring(record.rev),
     }, ",")
 end
 
 local function DecodeRecord(text)
     local fields = Split(text, ",")
-    if #fields ~= 5 or (fields[4] ~= "C" and fields[4] ~= "U") then
+    if #fields ~= 5 or not CODE_STATUS[fields[4]] then
         return nil
     end
     return {
         id = Unescape(fields[1]),
         name = Unescape(fields[2]),
         char = Unescape(fields[3]),
-        status = fields[4] == "C" and "confirmed" or "unconfirmed",
+        status = CODE_STATUS[fields[4]],
         rev = tonumber(fields[5]),
     }
 end
@@ -283,7 +288,8 @@ end
 function CharacterSync:_HandleDBU(sender, _, fields, fullSender)
     local version = tonumber(fields[1])
     if not version or version <= GetDatabase():GetVersion()
-        or not addon.Roles:CanSender(fullSender, "guild.manage") then
+        or not (addon.Roles:CanSender(fullSender, "guild.manage")
+            or addon.Roles:CanSender(fullSender, "guild.alts")) then
         return false
     end
     self:_RequestDelta(sender)

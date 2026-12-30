@@ -21,7 +21,7 @@ end
 
 -- Layout of SDIT_CharacterDB:
 --   schema = 2
---   guilds = { ["<guild>-<realm>"] = { version, entries } }
+--   guilds = { ["<guild>-<realm>"] = { version, entries, deleted } }
 --   adoptedBy = key of the guild that took over the data of releases before schema 2
 --   version, entries = that data; never changed, so an older release finds it after a rollback
 local CHARACTER_DB_SCHEMA = 2
@@ -67,7 +67,7 @@ function Storage:CharacterStore()
     end
     local key = self:GuildKey()
     if not key then
-        return { version = 0, entries = {} }
+        return { version = 0, entries = {}, deleted = {} }
     end
 
     local database = SDIT_CharacterDB
@@ -90,6 +90,9 @@ function Storage:CharacterStore()
     store.version = tonumber(store.version) or 0
     if type(store.entries) ~= "table" then
         store.entries = {}
+    end
+    if type(store.deleted) ~= "table" then
+        store.deleted = {}
     end
     return store
 end
@@ -119,6 +122,18 @@ function Storage:TagStore()
     store.chars = type(store.chars) == "table" and store.chars or {}
     store.links = type(store.links) == "table" and store.links or {}
     return store
+end
+
+-- One time data corrections that ran for the current guild; local, never shared.
+function Storage:IsCorrected(name)
+    local corrections = self:TagStore().corrections
+    return type(corrections) == "table" and corrections[name] == true
+end
+
+function Storage:SetCorrected(name)
+    local store = self:TagStore()
+    store.corrections = type(store.corrections) == "table" and store.corrections or {}
+    store.corrections[name] = true
 end
 
 -- Reported professions of guild members, by character; only Professions works on this table.

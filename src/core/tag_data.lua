@@ -22,6 +22,13 @@ local function CanManageAlts()
     return addon.Roles:Can("guild.alts")
 end
 
+-- Completes the Discord assignments of a main and its twinks, see account_links.lua
+local function LinkAccounts(characterName)
+    if addon.AccountLinks then
+        addon.AccountLinks:Reconcile({ characterName })
+    end
+end
+
 function TagData:GetAltRole(characterName, rankIndex, tags)
     return Database():GetAltRole(characterName, rankIndex, tags)
 end
@@ -30,12 +37,22 @@ function TagData:GetMain(characterName)
     return Database():GetMain(characterName)
 end
 
--- main = nil removes the assignment
+function TagData:GetTwinks(mainName)
+    return Database():GetTwinks(mainName)
+end
+
+-- main = nil removes the assignment, together with the Discord accounts shared with the main
 function TagData:AssignTwink(twinkName, mainName)
     if not CanManageAlts() then
         return false, "forbidden"
     end
+    local formerMain = Database():GetMain(twinkName)
     local record, reason = Share(Database():SetMain(twinkName, mainName))
+    if record and mainName then
+        LinkAccounts(twinkName)
+    elseif record and formerMain and addon.AccountLinks then
+        addon.AccountLinks:Unassigned(twinkName, formerMain)
+    end
     return record ~= nil, reason
 end
 
@@ -59,6 +76,7 @@ function TagData:MakeMain(characterName)
             end
         end
     end
+    LinkAccounts(characterName)
     return true
 end
 
