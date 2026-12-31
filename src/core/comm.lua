@@ -6,6 +6,9 @@ local addonName, addon = ...
 local PREFIX = "SDIT"
 -- Addon messages are throttled by the client, so queued messages are sent with a gap
 local SEND_INTERVAL = 0.15
+local RETRY_INTERVAL = 1
+-- Enum.SendAddonMessageResult values that pass by themselves: throttles and the encounter lockdown
+local RETRY_RESULTS = { [3] = true, [8] = true, [11] = true }
 
 local Comm = {
     PREFIX = PREFIX,
@@ -46,7 +49,11 @@ local function SendNow(message)
         return false
     end
     local ok, result = pcall(send, PREFIX, message, "GUILD")
-    if not ok or result == false then
+    if ok and RETRY_RESULTS[result] then
+        return false, true
+    end
+    -- Newer clients answer with a result code, 0 being success
+    if not ok or result == false or (type(result) == "number" and result ~= 0) then
         addon.log.error("Could not send addon channel message: %s", tostring(result))
         return false
     end
@@ -106,13 +113,24 @@ end
 function Comm:_Pump()
     self.pumping = true
     local sent = true
+    local canWait = _G.C_Timer and _G.C_Timer.After
+    local function Resume(delay)
+        _G.C_Timer.After(delay, function()
+            self.pumping = false
+            self:_Pump()
+        end)
+    end
     while #self.outbox > 0 do
-        sent = SendNow(table.remove(self.outbox, 1))
-        if #self.outbox > 0 and _G.C_Timer and _G.C_Timer.After then
-            _G.C_Timer.After(SEND_INTERVAL, function()
-                self.pumping = false
-                self:_Pump()
-            end)
+        local message = table.remove(self.outbox, 1)
+        local success, retry = SendNow(message)
+        if retry and canWait then
+            table.insert(self.outbox, 1, message)
+            Resume(RETRY_INTERVAL)
+            return true
+        end
+        sent = success
+        if #self.outbox > 0 and canWait then
+            Resume(SEND_INTERVAL)
             return sent
         end
     end

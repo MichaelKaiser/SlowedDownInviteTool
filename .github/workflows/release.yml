@@ -86,6 +86,7 @@ jobs:
         cp -r libs build/SlowedDownInviteTool/
         mkdir -p build/SlowedDownInviteTool/assets
         cp assets/*.tga build/SlowedDownInviteTool/assets/
+        cp -r assets/fonts build/SlowedDownInviteTool/assets/
         
         # Create the zip file
         cd build
@@ -103,7 +104,7 @@ jobs:
         
         # The package must contain everything the TOC and the code load at runtime
         contents=$(unzip -Z1 "build/SlowedDownTools-$VERSION.zip")
-        for required in $(grep -v '^#' SlowedDownInviteTool.toc | tr -d '\r' | grep .) SlowedDownInviteTool.toc libs/LibStub/LibStub.lua assets/addon_icon.tga assets/minimap_icon.tga assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga; do
+        for required in $(grep -v '^#' SlowedDownInviteTool.toc | tr -d '\r' | grep .) SlowedDownInviteTool.toc libs/LibStub/LibStub.lua assets/addon_icon.tga assets/minimap_icon.tga assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga assets/fonts/OldStandard-Regular.ttf assets/fonts/OldStandard-Bold.ttf assets/fonts/OldStandard-Italic.ttf assets/fonts/UnifrakturMaguntia-Book.ttf; do
           echo "$contents" | grep -qxF "SlowedDownInviteTool/$required" || { echo "ERROR: $required missing in package"; exit 1; }
         done
         echo "✅ Package contents verified"

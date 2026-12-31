@@ -33,6 +33,7 @@ local function PrintHelp()
 	print("|cFF00FF00/sdtools config|r - " .. L.SLASH_CONFIG)
 	print("|cFF00FF00/sdtools show|r - " .. L.SLASH_SHOW)
 	print("|cFF00FF00/sdtools hide|r - " .. L.SLASH_HIDE)
+	print("|cFF00FF00/sdtools daily|r - " .. L.SLASH_DAILY)
 	print("|cFF00FF00/sdtools status|r - " .. L.SLASH_STATUS)
 	print("|cFF00FF00/sdtools version|r - " .. L.SLASH_VERSION)
 	print("|cFF00FF00/sdtools debug|r - " .. L.SLASH_DEBUG)
@@ -64,6 +65,11 @@ local function ProcessCommand(msg, editBox)
 		
 	elseif cmd == "hide" or cmd == "close" then
 		OpenWindow("Hide")
+		
+	elseif cmd == "daily" then
+		if not addon.UI:Open("news.daily") then
+			print("|cFFFFD700" .. L.SLASH_DAILY_UNAVAILABLE .. "|r")
+		end
 		
 	elseif cmd == "status" then
 		addon.core.PrintStatus()

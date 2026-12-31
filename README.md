@@ -50,7 +50,8 @@ der Gildenrang. Der Gildenmeister hat immer alle Rechte und pflegt im Reiter
 „Tag-Management“ Name, Beschreibung, Rechte und die Gildenränge, die ein Tag
 automatisch erhalten (folgt jeder Beförderung und Degradierung). Verfügbare
 Rechte: „Gildentreffen einladen“, „Zuordnungen verwalten“, „Tags zuweisen“,
-„Berufe empfangen“, „Main/Twinks verwalten“ und „Versionen sehen“ (Reiter
+„Berufe empfangen“, „Main/Twinks verwalten“, „Artikel schreiben“, „Artikel
+löschen“ und „Versionen sehen“ (Reiter
 „Versionen“). Nur der Gildenmeister importiert Zuordnungen. Im Reiter
 „Char-Tags“ vergibt man Tags an Charaktere. Zum Start gibt es den Tag
 „Offizier“ für den Offiziersrang mit „Zuordnungen verwalten“, „Berufe
@@ -66,6 +67,16 @@ ohne Main mit einem Dropdown der Mains, danach alle ohne einen der beiden Tags.
 Twinks dem neuen Main zu und ändert auf Wunsch die Gildenränge beider
 Charaktere (mit den eigenen Gildenrechten, nicht im Kampf). Die Tags „Main“ und
 „Twink“ lassen sich nicht umbenennen oder löschen.
+
+**Gildenartikel:** Der Reiter „Artikel“ listet alle Artikel, die neuesten oben;
+ungelesene sind mit `*` markiert. Mit dem Recht „Artikel schreiben“ lassen sich
+Artikel in Markdown (Überschriften, Listen, Zitate, Tabellen, fett, kursiv)
+verfassen, als lokalen Entwurf speichern oder veröffentlichen; mit „Artikel
+löschen“ entfernt man sie. Optional: Verfallsdatum (danach überall gelöscht),
+Lese-Tags und Teaser. Teaser-Artikel erscheinen nach dem Login in der „Slowed
+Down Daily“ (`/sdtools daily`), bis sie gelesen sind. Lese-Tags blenden Artikel
+nur aus: Jeder Client erhält und speichert alle Artikel. Grenzen: 80 Zeichen
+Überschrift, 4000 Zeichen Text, 50 Artikel.
 
 **Berufe:** Beim Einloggen meldet jeder Charakter seine Berufe und Skillhöhen
 über den Addon-Kanal. Wer das Recht „Berufe empfangen“ hat, speichert sie und
@@ -136,7 +147,8 @@ the guild rank. The guild master always has all rights and maintains name,
 description, rights and automatically tagged guild ranks (following every
 promotion and demotion) on the “Tag management” tab. Rights: “Guild meeting
 invites”, “Manage assignments”, “Assign tags”, “Receive professions”, “Manage
-mains/twinks” and “See versions” (“Versions” tab). Only the guild master imports
+mains/twinks”, “Write articles”, “Delete articles” and “See versions”
+(“Versions” tab). Only the guild master imports
 assignments. Tags are given to characters on the “Char tags” tab. Until the
 guild master changes it, an “Officer” tag for the officer rank grants “Manage
 assignments”, “Receive professions” and “See versions”. Tags are synchronized
@@ -150,6 +162,15 @@ with a dropdown of the mains, then everybody without either tag. “Remove”
 deletes an assignment; “Make main” swaps the tags, moves the twinks to the new
 main and optionally changes both guild ranks (with your own guild permissions,
 not in combat). The tags “Main” and “Twink” cannot be renamed or deleted.
+
+**Guild articles:** The “Articles” tab lists all articles, newest first; unread
+ones are marked with `*`. With “Write articles” you write them in Markdown
+(headings, lists, quotes, tables, bold, italic), save local drafts or publish;
+with “Delete articles” you remove them. Optional: expiry date (then deleted
+everywhere), read tags and a teaser. Teased articles appear after login in the
+“Slowed Down Daily” (`/sdtools daily`) until read. Read tags only hide articles:
+every client receives and stores all of them. Limits: 80 characters headline,
+4000 characters text, 50 articles.
 
 **Professions:** At login every character reports its professions and skill
 levels over the addon channel. Players with “Receive professions” store them,
@@ -319,6 +340,7 @@ The addon accepts JSON exports from WoWGroupPlanner in the following format:
 |---------|-------------|
 | `/sdtools` | Opens the main addon window |
 | `/sdtools config` | Opens the configuration menu |
+| `/sdtools daily` | Opens the “Slowed Down Daily” |
 
 ## 📊 System Requirements
 

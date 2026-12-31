@@ -214,7 +214,7 @@ TestRunner:Describe("Modules - side effects", function(it, suite)
         AssertEqual(settings.tabs.characters.button:IsShown(), true)
         addon.Modules:SetEnabled("guild", false)
         addon.Modules:SetEnabled("guild", true)
-        AssertEqual(#addon.UI.settingsTabs, 6, "tabs registered twice or lost")
+        AssertEqual(#addon.UI.settingsTabs, 7, "tabs registered twice or lost")
     end)
 
     it("reopens the tab the player used last, also after a reload", function()
@@ -345,6 +345,7 @@ TestRunner:Describe("Modules - version overview", function(it, suite)
         local addon = Boot()
         -- The database sync after login is delayed by a timer as well
         RunTimers()
+        addon.Modules:SetEnabled("news", false)
         sent = {}
         addon.Modules:SetEnabled("broker", false)
 

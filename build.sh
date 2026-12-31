@@ -73,7 +73,8 @@ fi
 cp -r libs "build/SlowedDownInviteTool/"
 mkdir -p build/SlowedDownInviteTool/assets
 cp assets/*.tga build/SlowedDownInviteTool/assets/
-print_success "Copied: libs/ and assets/*.tga"
+cp -r assets/fonts build/SlowedDownInviteTool/assets/
+print_success "Copied: libs/, assets/*.tga and assets/fonts/"
 
 # Optional: Copy tests
 if [ "$INCLUDE_TESTS" = "true" ] && [ -d "tests" ]; then
@@ -101,7 +102,9 @@ print_header "Validating Structure"
 # Everything the TOC lists must be in the package, plus the files the code and the libraries load
 required_files="$(grep -v '^#' SlowedDownInviteTool.toc | tr -d '\r' | grep .)
 SlowedDownInviteTool.toc libs/LibStub/LibStub.lua assets/addon_icon.tga assets/minimap_icon.tga
-assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga"
+assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga
+assets/fonts/OldStandard-Regular.ttf assets/fonts/OldStandard-Bold.ttf
+assets/fonts/OldStandard-Italic.ttf assets/fonts/UnifrakturMaguntia-Book.ttf"
 for file in $required_files; do
     if [ ! -e "build/SlowedDownInviteTool/$file" ]; then
         print_error "Missing required file: $file"

@@ -11,7 +11,9 @@ Bundled third-party libraries, loaded through `embeds.xml` (listed in the TOC be
 | LibDataBroker-1.1 | Data objects for the minimap button and guild broker | [WoWAddonMirrors/LibDBIcon-1.0](https://github.com/WoWAddonMirrors/LibDBIcon-1.0) (`e918234`) |
 | LibDBIcon-1.0 | Minimap button | [WoWAddonMirrors/LibDBIcon-1.0](https://github.com/WoWAddonMirrors/LibDBIcon-1.0) (`e918234`) |
 | LibSharedMedia-3.0 | Font selection (all fonts registered by other addons) | [WoWAddonMirrors/LibSharedMedia-3.0](https://github.com/WoWAddonMirrors/LibSharedMedia-3.0) (`c27337f`, MINOR 8020003) |
+| LibDeflate | Compression of guild articles | [SafeteeWoW/LibDeflate](https://github.com/SafeteeWoW/LibDeflate) (`1.0.2-release`) |
 
 The Ace3 libraries are licensed under the BSD license, see `LICENSE-Ace3.txt`.
 LibSharedMedia-3.0 is licensed under the LGPL v2.1, see `LICENSE-LibSharedMedia.txt`.
+LibDeflate is licensed under the zlib license, see `LibDeflate/LICENSE.txt`.
 Only the runtime files were copied; do not modify them, update by replacing the folders.

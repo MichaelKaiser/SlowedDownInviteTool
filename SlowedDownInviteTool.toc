@@ -6,7 +6,7 @@
 ## Notes-deDE: Gruppen-, Raid- und Gildenwerkzeuge
 # Folder, TOC and saved variable names keep the former name so that existing data still loads.
 ## SavedVariablesPerCharacter: SDIT_Config, SDIT_Data, SDIT_WindowState
-## SavedVariables: SDIT_CharacterDB, SDIT_TagDB, SDIT_ProfessionDB
+## SavedVariables: SDIT_CharacterDB, SDIT_TagDB, SDIT_ProfessionDB, SDIT_ArticleDB
 ## IconTexture: Interface\AddOns\SlowedDownInviteTool\assets\addon_icon.tga
 
 # External Libraries
@@ -27,6 +27,7 @@ src/utils/schemas.lua
 src/utils/guild_api.lua
 src/utils/party_group_api.lua
 src/utils/localization_helper.lua
+src/utils/markdown.lua
 
 src/core/addon.lua
 src/core/events.lua
@@ -49,6 +50,9 @@ src/core/tag_sync.lua
 src/core/tag_data.lua
 src/core/account_links.lua
 src/core/professions.lua
+src/core/article_database.lua
+src/core/article_sync.lua
+src/core/article_data.lua
 src/core/raid_manager.lua
 src/core/slash_commands.lua
 src/core/command_router.lua
@@ -65,6 +69,7 @@ src/ui/feedback_display.lua
 src/ui/text_input.lua
 src/ui/minimap_button.lua
 src/ui/module_offer_dialog.lua
+src/ui/markdown_view.lua
 
 # Modules (the module.lua order is the start order and the order of the module overview)
 src/modules/invite/member_selection.lua
@@ -94,6 +99,11 @@ src/modules/tags/module.lua
 
 src/modules/broker/guild_broker.lua
 src/modules/broker/module.lua
+
+src/modules/news/article_form.lua
+src/modules/news/articles_tab.lua
+src/modules/news/daily_window.lua
+src/modules/news/module.lua
 
 src/modules/planned.lua
 
