@@ -226,7 +226,7 @@ TestRunner:Describe("Tags - rights", function(it, suite)
 
         local timmy = Login("Timmy")
         Assert(timmy.UI:Open("core.settings"))
-        AssertEqual(table.concat(timmy.settingsWindow.order, ","), "invite")
+        AssertEqual(table.concat(timmy.settingsWindow.order, ","), "invite,news")
 
         local boss = Login("Boss")
         for _, right in ipairs({ "guild.manage", "guild.meeting", "guild.tags", "tags.manage" }) do
@@ -585,13 +585,13 @@ TestRunner:Describe("Tags - settings tabs", function(it, suite)    suite.beforeE
         local timmy = Login("Timmy")
         AcceptModules(timmy)
         Assert(timmy.UI:Open("core.settings"))
-        AssertEqual(table.concat(timmy.settingsWindow.order, ","), "invite,alts")
+        AssertEqual(table.concat(timmy.settingsWindow.order, ","), "invite,news,alts")
 
         UseNode("Boss")
         Save(boss, "Watcher", { "guild.versions" }, { 3 })
         Run()
         UseNode("Timmy")
-        AssertEqual(table.concat(timmy.settingsWindow.order, ","), "invite,versions,alts")
+        AssertEqual(table.concat(timmy.settingsWindow.order, ","), "invite,versions,news,alts")
     end)
 
     it("fits a tag with every right and the longest texts into one message", function()

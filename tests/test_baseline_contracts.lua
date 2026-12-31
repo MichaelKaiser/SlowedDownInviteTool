@@ -187,7 +187,7 @@ TestRunner:Describe("Baseline - interfaces", function(it)
             "SDIT GUILD VERSION_REQUEST",
             "SDIT GUILD VERSION:" .. addon.VERSION,
             -- Phase 4: the active modules follow as a message of their own
-            "SDIT GUILD MODULES:1:invite",
+            "SDIT GUILD MODULES:1:invite,news",
         }, "\n"))
     end)
 end)

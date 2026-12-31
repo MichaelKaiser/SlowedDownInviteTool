@@ -9,10 +9,10 @@ local LIST_WIDTH = 130
 local FORM_X = 175
 local INPUT_X = FORM_X + 90
 local ROW_HEIGHT = 22
-local CHECK_ROW_HEIGHT = 18
+local CHECK_ROW_HEIGHT = 16
 local RANK_COLUMN_WIDTH = 175
 local RIGHTS_Y = -108
-local RANKS_Y = -238
+local RANKS_Y = -262
 
 local ERRORS = {
     forbidden = "GUILD_FORBIDDEN",

@@ -32,13 +32,16 @@ FUNKTIONEN
 • Charakteren Tags zuweisen, synchron bei allen Addon-Nutzern der Gilde
 • Berufe und Skillhöhen der Mitglieder beim Login erfassen und anzeigen
 • Twinks ihrem Main zuordnen und den Main samt Gildenrang wechseln
-• Invite-, Gildenmanagement-, Main/Twink-, Tag- und Broker-Module pro Charakter aktivieren oder deaktivieren
+• Gildenartikel mit Markdown und Tabellen, Entwürfen, Verfallsdatum und Lese-Tags
+• „Slowed Down Daily“: Zeitungsseite mit neuen Artikeln nach dem Login
+• Invite-, Gildenmanagement-, Main/Twink-, Tag-, Artikel- und Broker-Module pro Charakter aktivieren oder deaktivieren
 • Bei neu erhaltenen Rechten fragt das Addon, welche Module aktiviert werden sollen
 • Benutzeroberfläche auf Deutsch und Englisch
 
 SCHNELLSTART
 /sdtools öffnet das Hauptfenster.
 /sdtools config öffnet die Einstellungen.
+/sdtools daily öffnet die „Slowed Down Daily“.
 Der Gilden-Broker benötigt eine LibDataBroker-kompatible Anzeige.
 
 ENGLISH
@@ -61,12 +64,15 @@ FEATURES
 • Assign tags to characters, synchronized between all addon users of the guild
 • Collect and show the professions and skill levels of members at login
 • Assign twinks to their mains and switch the main, including the guild ranks
-• Enable or disable the Invite, Guild Management, Main/Twink, Tag and Broker modules per character
+• Guild articles with Markdown and tables, drafts, expiry dates and read tags
+• “Slowed Down Daily”: a newspaper page with new articles after login
+• Enable or disable the Invite, Guild Management, Main/Twink, Tag, Article and Broker modules per character
 • When you gain new rights, the addon asks which modules to activate
 • User interface in English and German
 
 QUICK START
 /sdtools opens the main window.
 /sdtools config opens the settings.
+/sdtools daily opens the “Slowed Down Daily”.
 The guild broker requires a LibDataBroker-compatible display.
 ```

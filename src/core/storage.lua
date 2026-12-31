@@ -148,5 +148,21 @@ function Storage:ProfessionStore()
     return GuildTable(SDIT_ProfessionDB, key)
 end
 
+-- Articles, read states and local drafts of the current guild; only ArticleDatabase works on it.
+function Storage:ArticleStore()
+    local key = self:GuildKey()
+    local store = {}
+    if key then
+        if type(SDIT_ArticleDB) ~= "table" then
+            SDIT_ArticleDB = {}
+        end
+        store = GuildTable(SDIT_ArticleDB, key)
+    end
+    store.articles = type(store.articles) == "table" and store.articles or {}
+    store.read = type(store.read) == "table" and store.read or {}
+    store.drafts = type(store.drafts) == "table" and store.drafts or {}
+    return store
+end
+
 addon.Storage = Storage
 addon.core.Storage = Storage

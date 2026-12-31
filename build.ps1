@@ -80,7 +80,8 @@ if (Test-Path "src") {
 Copy-Item -Recurse -Path "libs" -Destination "build/SlowedDownInviteTool/"
 New-Item -ItemType Directory -Path "build/SlowedDownInviteTool/assets" -Force | Out-Null
 Copy-Item -Path "assets/*.tga" -Destination "build/SlowedDownInviteTool/assets/"
-Write-Success "Copied: libs/ and assets/*.tga"
+Copy-Item -Recurse -Path "assets/fonts" -Destination "build/SlowedDownInviteTool/assets/"
+Write-Success "Copied: libs/, assets/*.tga and assets/fonts/"
 
 # Optional: Copy tests
 if ($IncludeTests -and (Test-Path "tests")) {
@@ -114,7 +115,11 @@ $requiredFiles = @(Get-Content "SlowedDownInviteTool.toc" | Where-Object { $_ -m
     "assets/minimap_icon.tga",
     "assets/role_tank.tga",
     "assets/role_heal.tga",
-    "assets/role_dps.tga"
+    "assets/role_dps.tga",
+    "assets/fonts/OldStandard-Regular.ttf",
+    "assets/fonts/OldStandard-Bold.ttf",
+    "assets/fonts/OldStandard-Italic.ttf",
+    "assets/fonts/UnifrakturMaguntia-Book.ttf"
 )
 
 foreach ($file in $requiredFiles) {

@@ -10,6 +10,9 @@ local RIGHTS = {
     { id = "guild.tags", module = "guild", labelKey = "RIGHT_GUILD_TAGS" },
     { id = "guild.professions", module = "guild", labelKey = "RIGHT_GUILD_PROFESSIONS" },
     { id = "guild.alts", module = "alts", labelKey = "RIGHT_GUILD_ALTS" },
+    -- No further dots: tag records leave out "guild." and add it again (see tag_database.lua)
+    { id = "guild.articles", module = "news", labelKey = "RIGHT_GUILD_ARTICLES" },
+    { id = "guild.articledelete", module = "news", labelKey = "RIGHT_GUILD_ARTICLE_DELETE" },
     -- Without a module: the right belongs to the window itself
     { id = "guild.versions", labelKey = "RIGHT_GUILD_VERSIONS" },
 }

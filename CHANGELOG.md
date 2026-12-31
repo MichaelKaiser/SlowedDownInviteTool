@@ -6,6 +6,25 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
+## [Unveröffentlicht]
+
+### Added
+- Modul „Gildenartikel“ mit Reiter „Artikel“: Überschriften (neueste zuerst), Darstellung mit
+  Markdown (inklusive Tabellen), Gelesen-Markierung, lokale Entwürfe und Vorschau.
+- Rechte „Artikel schreiben“ und „Artikel löschen“, vergeben über Tags.
+- Optional je Artikel: Verfallsdatum (wird auf allen Clients automatisch gelöscht),
+  Lese-Tags und Teaser.
+- „Slowed Down Daily“: Zeitungsseite mit den ungelesenen Teaser-Artikeln nach dem Login
+  (`/sdtools daily`).
+- Artikel werden komprimiert gespeichert und über den Gildenkanal synchronisiert.
+  Lese-Tags blenden Artikel nur aus; jeder Client erhält alle Artikel.
+
+### Fixed
+- Vom Client gedrosselte oder während eines Bosskampfs gesperrte Addon-Nachrichten werden
+  erneut gesendet, statt verloren zu gehen.
+
+---
+
 ## [2.1.0] - 2026-12-30 ✨ FEATURE RELEASE
 
 ### Added

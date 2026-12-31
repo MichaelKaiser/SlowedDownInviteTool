@@ -166,6 +166,8 @@ local CUSTOM_EVENTS = {
     "CHARACTER_DB_CHANGED",     -- When the character assignment database changes
     "TAGS_CHANGED",             -- When tag definitions or character tags change
     "PROFESSIONS_CHANGED",      -- When a profession report was stored
+    "ARTICLES_CHANGED",         -- When a guild article or a draft changed
+    "ARTICLES_READ",            -- When an article was marked as read
     
     -- UI Events
     "UI_WINDOW_OPENED",         -- When main window opens
