@@ -78,6 +78,23 @@ Down Daily“ (`/sdtools daily`), bis sie gelesen sind. Lese-Tags blenden Artike
 nur aus: Jeder Client erhält und speichert alle Artikel. Grenzen: 80 Zeichen
 Überschrift, 4000 Zeichen Text, 50 Artikel.
 
+**Artikel-Alerts:** Mit „Alert auslösen“ erhält ein Artikel ein Symbol, einen
+kurzen Alert-Text (bis 100 Zeichen) und optional Datum und Uhrzeit. Ohne
+Zeitpunkt erscheint der Alert, sobald der Artikel ankommt (nicht beim Autor),
+sonst zum Zeitpunkt (auch beim Autor als Erinnerung); wer dann ausgeloggt ist,
+bekommt ihn beim nächsten Login. Jeder Account erhält ihn einmal, nur wenn er
+den Artikel sehen darf. Ändern sich Symbol, Text oder Zeitpunkt, wird er neu
+ausgelöst. Mit dem Artikel (gelöscht oder verfallen) verschwindet auch der
+wartende Alert.
+
+**Alerting:** Hinweise erscheinen als kleines Popup oben in der Mitte mit
+Symbol (Achtung, Stopp, Frage, Info), Text und „OK“. Es wird immer nur einer
+angezeigt; der Kreis oben rechts nennt die Zahl der weiteren. Erst „OK“
+entfernt einen Alert, unbestätigte bleiben je Charakter auch nach Logout oder
+Reload erhalten. Im Kampf wartet das Popup bis zum Kampfende, es lässt sich
+verschieben. Das Modul steht allen offen; `/sdtools alert` zeigt
+Beispiel-Alerts.
+
 **Berufe:** Beim Einloggen meldet jeder Charakter seine Berufe und Skillhöhen
 über den Addon-Kanal. Wer das Recht „Berufe empfangen“ hat, speichert sie und
 sieht sie im Reiter „Berufe“; beim eigenen Login werden sie von allen
@@ -171,6 +188,21 @@ everywhere), read tags and a teaser. Teased articles appear after login in the
 “Slowed Down Daily” (`/sdtools daily`) until read. Read tags only hide articles:
 every client receives and stores all of them. Limits: 80 characters headline,
 4000 characters text, 50 articles.
+
+**Article alerts:** With “Raise alert” an article gets a symbol, a short alert
+text (up to 100 characters) and optionally a date and time. Without a time the
+alert appears as soon as the article arrives (not for its author), otherwise at
+that time (also for the author, as a reminder); who is logged out then gets it
+at the next login. Every account gets it once, and only if it may see the
+article. A changed symbol, text or time raises it again. A waiting alert
+disappears with its article (deleted or expired).
+
+**Alerting:** Notices appear as a small popup at the top centre with a symbol
+(warning, stop, question, info), a text and “OK”. Only one is shown at a time;
+the circle at the top right counts the others. Only “OK” removes an alert;
+unconfirmed ones are kept per character across logout and reload. In combat the
+popup waits until the fight ends, and it can be moved. The module is open to
+everybody; `/sdtools alert` shows sample alerts.
 
 **Professions:** At login every character reports its professions and skill
 levels over the addon channel. Players with “Receive professions” store them,
@@ -341,6 +373,7 @@ The addon accepts JSON exports from WoWGroupPlanner in the following format:
 | `/sdtools` | Opens the main addon window |
 | `/sdtools config` | Opens the configuration menu |
 | `/sdtools daily` | Opens the “Slowed Down Daily” |
+| `/sdtools alert` | Shows sample alerts |
 
 ## 📊 System Requirements
 
@@ -601,4 +634,4 @@ Dieses Addon wird wie vorliegend zur Verfügung gestellt. Weitere Informationen 
 
 ---
 
-**Version**: 1.0.0 | **Last Updated**: 2024
+**Version**: 2.2.0 | **Last Updated**: 2026-12-31

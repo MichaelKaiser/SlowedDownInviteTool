@@ -148,7 +148,18 @@ function Storage:ProfessionStore()
     return GuildTable(SDIT_ProfessionDB, key)
 end
 
--- Articles, read states and local drafts of the current guild; only ArticleDatabase works on it.
+-- Waiting alerts of the character; only Alerts works on this table.
+function Storage:AlertStore()
+    if type(SDIT_Alerts) ~= "table" then
+        SDIT_Alerts = {}
+    end
+    SDIT_Alerts.queue = type(SDIT_Alerts.queue) == "table" and SDIT_Alerts.queue or {}
+    SDIT_Alerts.nextId = tonumber(SDIT_Alerts.nextId) or 1
+    return SDIT_Alerts
+end
+
+-- Articles, read states, raised alerts and local drafts of the current guild; only
+-- ArticleDatabase works on it.
 function Storage:ArticleStore()
     local key = self:GuildKey()
     local store = {}
@@ -160,6 +171,7 @@ function Storage:ArticleStore()
     end
     store.articles = type(store.articles) == "table" and store.articles or {}
     store.read = type(store.read) == "table" and store.read or {}
+    store.alerted = type(store.alerted) == "table" and store.alerted or {}
     store.drafts = type(store.drafts) == "table" and store.drafts or {}
     return store
 end

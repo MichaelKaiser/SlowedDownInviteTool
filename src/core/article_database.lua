@@ -2,7 +2,7 @@
 -- Guild articles, per guild. Every article is stored as one compressed, printable string together
 -- with the time of its last change (rev); the same string is sent to other players (see
 -- article_sync.lua). A deleted or expired article leaves a tombstone, so it does not return.
--- Read states and drafts stay on this computer.
+-- Read states, raised alerts and drafts stay on this computer.
 --
 -- Record: { rev = <time>, data = <string> } or { rev = <time>, deleted = true }
 
@@ -11,15 +11,19 @@ local addonName, addon = ...
 local MAX_ARTICLES = 50
 local MAX_TITLE_LENGTH = 80
 local MAX_BODY_LENGTH = 4000
+local MAX_ALERT_LENGTH = 100
 local MAX_BLOB_LENGTH = 24000
 local MAX_CLOCK_SKEW = 600
 local SEPARATOR = "\31"
 local FORMAT = "1"
+-- An article with an alert has three fields more
+local FIELDS, ALERT_FIELDS = 12, 15
 
 local ArticleDatabase = {
     MAX_ARTICLES = MAX_ARTICLES,
     MAX_TITLE_LENGTH = MAX_TITLE_LENGTH,
     MAX_BODY_LENGTH = MAX_BODY_LENGTH,
+    MAX_ALERT_LENGTH = MAX_ALERT_LENGTH,
 }
 
 -- Decoded articles by their stored string, so lists do not decompress again and again
@@ -76,18 +80,23 @@ local function CopyArticle(article)
 end
 
 -- article = { id, author, created, rev, editor, notice, expires (or nil), tags = set, teaser,
---             title, body }
+--             title, body, alertIcon (nil without an alert), alertText, alertAt (nil: at once) }
 local function Encode(article)
     local tags = {}
     for tag in pairs(article.tags) do
         tags[#tags + 1] = tag
     end
     table.sort(tags)
-    local raw = table.concat({
+    local fields = {
         FORMAT, article.id, article.author, tostring(article.created), tostring(article.rev),
         article.editor or "", tostring(article.notice), tostring(article.expires or 0),
         table.concat(tags, "+"), article.teaser and "1" or "0", article.title, article.body,
-    }, SEPARATOR)
+    }
+    if article.alertIcon then
+        fields[13], fields[14] = article.alertIcon, article.alertText
+        fields[15] = tostring(article.alertAt or 0)
+    end
+    local raw = table.concat(fields, SEPARATOR)
     local lib = Deflate()
     return lib:EncodeForPrint(lib:CompressDeflate(raw, { level = 9 }))
 end
@@ -103,7 +112,12 @@ local function Parse(blob)
         return nil
     end
     local fields = addon.Comm.Split(raw, SEPARATOR)
-    if #fields ~= 12 or fields[1] ~= FORMAT then
+    if (#fields ~= FIELDS and #fields ~= ALERT_FIELDS) or fields[1] ~= FORMAT then
+        return nil
+    end
+    local alertIcon, alertText, alertAt = fields[13], fields[14], tonumber(fields[15])
+    if alertIcon and (not addon.Alerts:IsIcon(alertIcon) or alertText == ""
+        or ArticleDatabase.Length(alertText) > MAX_ALERT_LENGTH or not alertAt) then
         return nil
     end
     local created, rev = tonumber(fields[4]), tonumber(fields[5])
@@ -125,7 +139,8 @@ local function Parse(blob)
         id = fields[2], author = fields[3], created = created, rev = rev,
         editor = fields[6] ~= "" and fields[6] or nil, notice = notice,
         expires = expires > 0 and expires or nil, tags = tags, teaser = fields[10] == "1",
-        title = title, body = body,
+        title = title, body = body, alertIcon = alertIcon, alertText = alertText,
+        alertAt = alertAt and alertAt > 0 and alertAt or nil,
     }
 end
 
@@ -275,8 +290,17 @@ function ArticleDatabase:GetLatestStamp()
 end
 
 -- ============================================================================
--- Local state: read articles (account wide) and drafts (per character)
+-- Local state: read articles and raised alerts (account wide) and drafts (per character)
 -- ============================================================================
+
+-- Names the alert of an article that this account was last shown, or nil
+function ArticleDatabase:GetAlerted(id)
+    return Store().alerted[id]
+end
+
+function ArticleDatabase:SetAlerted(id, key)
+    Store().alerted[id] = key
+end
 
 function ArticleDatabase:GetReadStamp(id)
     return Store().read[id] or 0

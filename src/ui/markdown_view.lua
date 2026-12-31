@@ -40,6 +40,11 @@ function MarkdownView:SetShown(shown)
     self.scroll:SetShown(shown)
 end
 
+function MarkdownView:SetHeight(height)
+    self.height = height
+    self.scroll:SetHeight(height)
+end
+
 function MarkdownView:_Acquire(pool, create)
     local index = pool.used + 1
     pool.used = index

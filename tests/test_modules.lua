@@ -73,7 +73,7 @@ end
 
 local function Reset()
     _G.SDIT_Config, _G.SDIT_Data, _G.SDIT_WindowState, _G.SDIT_CharacterDB = nil, nil, nil, nil
-    _G.SDIT_TagDB, _G.SDIT_ProfessionDB = nil, nil
+    _G.SDIT_TagDB, _G.SDIT_ProfessionDB, _G.SDIT_Alerts = nil, nil, nil
     inGuild, guildKnown, officer, dataObjects = true, true, false, 0
     helpers.InstallLibStub({ ["LibDataBroker-1.1"] = {
         NewDataObject = function(_, _, object)
@@ -346,6 +346,7 @@ TestRunner:Describe("Modules - version overview", function(it, suite)
         -- The database sync after login is delayed by a timer as well
         RunTimers()
         addon.Modules:SetEnabled("news", false)
+        addon.Modules:SetEnabled("alerts", false)
         sent = {}
         addon.Modules:SetEnabled("broker", false)
 
@@ -438,6 +439,81 @@ TestRunner:Describe("Modules - version overview", function(it, suite)
         -- An answer proves the player is back, even before the roster knows it
         Receive(addon, "VERSION:2.0.0", "Neu")
         AssertEqual(rows[2].name.text, "Neu")
+    end)
+end)
+
+TestRunner:Describe("Alerting", function(it, suite)
+    local sounds, previousPlaySound
+
+    suite.beforeEach = function()
+        Reset()
+        sounds, previousPlaySound = 0, _G.PlaySound
+        _G.PlaySound = function() sounds = sounds + 1 end
+    end
+    suite.afterEach = function()
+        _G.PlaySound = previousPlaySound
+    end
+
+    it("shows one alert after the other until OK removes it, also after a reload", function()
+        local addon = Boot()
+        local popup = addon.AlertPopup
+        AssertEqual(popup:IsShown(), false)
+
+        addon.Alerts:Push("stop", "first")
+        addon.Alerts:Push("question", "second")
+        addon.Alerts:Push("info", "third")
+        AssertEqual(popup.text.text, "first")
+        Assert(popup.icon.texture:match("alert_stop%.tga$"))
+        AssertEqual(popup.count.text, "2")
+        AssertEqual(sounds, 1, "alerts raised together sound once")
+
+        popup.okButton:Click()
+        AssertEqual(popup.text.text, "second")
+        AssertEqual(popup.count.text, "1")
+
+        addon = Boot()
+        popup = addon.AlertPopup
+        AssertEqual(popup.text.text, "second")
+        popup.okButton:Click()
+        AssertEqual(popup.badge:IsShown(), false, "no badge for the last alert")
+        popup.okButton:Click()
+        AssertEqual(popup:IsShown(), false)
+        AssertEqual(addon.Alerts:Count(), 0)
+    end)
+
+    it("rejects unknown symbols and empty texts and raises a keyed alert only once", function()
+        local addon = Boot()
+        AssertEqual(addon.Alerts:Push("skull", "text"), nil)
+        AssertEqual(addon.Alerts:Push("info", "  "), nil)
+        local id = addon.Alerts:Push("info", "due", "notes:1")
+        AssertEqual(addon.Alerts:Push("info", "due", "notes:1"), id)
+        AssertEqual(addon.Alerts:Count(), 1)
+    end)
+
+    it("waits while the player is in combat", function()
+        local addon, Fire = Boot()
+        Fire("PLAYER_REGEN_DISABLED")
+        addon.Alerts:Push("warning", "later")
+        AssertEqual(addon.AlertPopup:IsShown(), false)
+        AssertEqual(sounds, 0)
+
+        Fire("PLAYER_REGEN_ENABLED")
+        AssertEqual(addon.AlertPopup:IsShown(), true)
+        AssertEqual(sounds, 1)
+    end)
+
+    it("keeps alerts waiting while the module is switched off", function()
+        local addon = Boot()
+        addon.Modules:SetEnabled("alerts", false)
+        local lines = helpers.CapturePrint(addon.core.ProcessCommand, "alert")
+        Assert(helpers.Joined(lines):find(addon.L.SLASH_ALERT_UNAVAILABLE, 1, true))
+        addon.Alerts:Push("info", "kept")
+        AssertEqual(addon.AlertPopup:IsShown(), false)
+
+        addon.Modules:SetEnabled("alerts", true)
+        AssertEqual(addon.AlertPopup.text.text, "kept")
+        addon.core.ProcessCommand("alert")
+        AssertEqual(addon.Alerts:Count(), 5, "one sample per symbol")
     end)
 end)
 

@@ -168,6 +168,7 @@ local CUSTOM_EVENTS = {
     "PROFESSIONS_CHANGED",      -- When a profession report was stored
     "ARTICLES_CHANGED",         -- When a guild article or a draft changed
     "ARTICLES_READ",            -- When an article was marked as read
+    "ALERTS_CHANGED",           -- When an alert was raised or confirmed
     
     -- UI Events
     "UI_WINDOW_OPENED",         -- When main window opens
