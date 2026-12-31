@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Set up Lua 5.1
       run: |
@@ -78,7 +78,7 @@ jobs:
     needs: test
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Set up Lua
       run: |
@@ -102,7 +102,7 @@ jobs:
     needs: [ test, lint ]
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Create Addon Package
       run: |
@@ -148,7 +148,7 @@ jobs:
         echo "✅ Package contents verified"
     
     - name: Upload Build Artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: SlowedDownTools-build
         path: build/SlowedDownTools.zip

@@ -16,7 +16,7 @@ jobs:
       tag_name: ${{ github.ref_name }}
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Extract Version from Tag
       id: extract
@@ -40,7 +40,7 @@ jobs:
     needs: prepare
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Validate Addon Structure
       run: |
@@ -113,7 +113,7 @@ jobs:
         echo "PACKAGE_NAME=SlowedDownTools-$VERSION.zip" >> $GITHUB_ENV
     
     - name: Upload Build Artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: addon-release
         path: build/SlowedDownTools-${{ needs.prepare.outputs.version }}.zip
@@ -126,16 +126,16 @@ jobs:
       contents: write
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Download Build Artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: addon-release
         path: ./release
     
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v3
       with:
         tag_name: ${{ needs.prepare.outputs.tag_name }}
         name: "Slowed Down Tools ${{ needs.prepare.outputs.version }}"
@@ -173,10 +173,10 @@ jobs:
     needs: [ prepare, build ]
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Download Build Artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: addon-release
         path: ./release
