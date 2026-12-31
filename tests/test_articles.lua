@@ -37,7 +37,7 @@ _G.CreateFrame = function(...)
 end
 
 local SAVED = { "SDIT_Config", "SDIT_Data", "SDIT_WindowState", "SDIT_CharacterDB", "SDIT_TagDB",
-    "SDIT_ProfessionDB", "SDIT_ArticleDB" }
+    "SDIT_ProfessionDB", "SDIT_ArticleDB", "SDIT_Alerts" }
 local ranks, nodes, current, wire, timers, now, inCombat, results
 
 local function UseNode(name)
@@ -111,10 +111,23 @@ _G.C_ChatInfo = {
     end,
 }
 
--- Delivers messages and fires timers until the guild is quiet.
+-- Delivers messages and fires timers until the guild is quiet. Timers far ahead, like alerts
+-- with a time, wait until the clock was set forward.
+local TIMER_HORIZON = 1000
+
+local function NextTimer()
+    local nextIndex
+    for index, timer in ipairs(timers) do
+        if timer.at <= now + TIMER_HORIZON and (not nextIndex or timer.at < timers[nextIndex].at) then
+            nextIndex = index
+        end
+    end
+    return nextIndex
+end
+
 local function Run()
     local steps = 0
-    while #wire > 0 or #timers > 0 do
+    while #wire > 0 or NextTimer() do
         steps = steps + 1
         Assert(steps < 3000, "message loop")
         if #wire > 0 then
@@ -126,13 +139,7 @@ local function Run()
                 end
             end
         else
-            local nextIndex = 1
-            for index, timer in ipairs(timers) do
-                if timer.at < timers[nextIndex].at then
-                    nextIndex = index
-                end
-            end
-            local timer = table.remove(timers, nextIndex)
+            local timer = table.remove(timers, NextTimer())
             now = math.max(now, timer.at)
             if nodes[timer.owner] and nodes[timer.owner].online then
                 UseNode(timer.owner)
@@ -493,6 +500,170 @@ TestRunner:Describe("Articles - user interface", function(it, suite)
         AssertEqual(mia.NewsUI.Daily:IsShown(), false)
         SlashCmdList.SDIT("daily")
         AssertEqual(mia.NewsUI.Daily:IsShown(), true)
+    end)
+end)
+
+-- "symbol:text" of the waiting alerts of a character
+local function Waiting(name, addon)
+    UseNode(name)
+    local alerts = {}
+    for _, alert in ipairs(addon.Alerts:GetAll()) do
+        alerts[#alerts + 1] = alert.icon .. ":" .. alert.text
+    end
+    return table.concat(alerts, ",")
+end
+
+local function AlertIn(seconds)
+    local at = GetServerTime() + seconds
+    return { alertDate = os.date("%Y-%m-%d", at), alertTime = os.date("%H:%M", at) }
+end
+
+local function Article(fields, alert)
+    local input = { title = "News", body = "x", alert = true, alertIcon = "warning", alertText = "Look" }
+    for _, source in ipairs({ fields or {}, alert or {} }) do
+        for key, value in pairs(source) do
+            input[key] = value
+        end
+    end
+    return input
+end
+
+TestRunner:Describe("Articles - alerts", function(it, suite)
+    suite.beforeEach = Reset
+
+    it("alerts readers at once and only once, but not the author", function()
+        local boss, mia = Login("Boss"), Login("Mia")
+        UseNode("Boss")
+        Publish(boss, Article({ alertText = "Raid | tonight" }))
+        AssertEqual(Waiting("Boss", boss), "")
+        AssertEqual(Waiting("Mia", mia), "warning:Raid || tonight")
+
+        mia.Alerts:Remove(mia.Alerts:GetCurrent().id)
+        mia = Login("Mia")
+        AssertEqual(Waiting("Mia", mia), "")
+
+        -- A second character of the same account stays quiet
+        nodes.Olga = { saved = { SDIT_ArticleDB = nodes.Mia.saved.SDIT_ArticleDB } }
+        local olga = Login("Olga")
+        AssertEqual(olga.ArticleData:IsUnread(olga.ArticleData:GetList()[1].id), true)
+        AssertEqual(Waiting("Olga", olga), "")
+    end)
+
+    it("raises an alert with a time when it is due, or at the next login", function()
+        local boss, mia, timmy = Login("Boss"), Login("Mia"), Login("Timmy")
+        UseNode("Boss")
+        Publish(boss, Article({ alertIcon = "stop" }, AlertIn(3600)))
+        AssertEqual(Waiting("Mia", mia), "")
+        AssertEqual(Waiting("Boss", boss), "")
+
+        Logout("Timmy")
+        now = now + 3700
+        Run()
+        AssertEqual(Waiting("Mia", mia), "stop:Look")
+        AssertEqual(Waiting("Boss", boss), "stop:Look", "the author is reminded as well")
+
+        timmy = Login("Timmy")
+        AssertEqual(Waiting("Timmy", timmy), "stop:Look")
+    end)
+
+    it("follows changes of the alert and drops it with its article", function()
+        local boss, mia = Login("Boss"), Login("Mia")
+        UseNode("Boss")
+        local id = Publish(boss, Article())
+        now = now + 10
+        Publish(boss, Article({ id = id, body = "typo fixed" }))
+        AssertEqual(Waiting("Mia", mia), "warning:Look")
+
+        UseNode("Boss")
+        now = now + 10
+        Publish(boss, Article({ id = id, alertIcon = "info", alertText = "Moved" }))
+        AssertEqual(Waiting("Mia", mia), "info:Moved")
+
+        UseNode("Boss")
+        Assert(boss.ArticleData:Delete(id))
+        Run()
+        AssertEqual(Waiting("Mia", mia), "")
+
+        -- Expired before the next login: no alert
+        Logout("Mia")
+        UseNode("Boss")
+        Publish(boss, Article({ expires = os.date("%Y-%m-%d", GetServerTime()) }))
+        now = now + 2 * 86400
+        mia = Login("Mia")
+        AssertEqual(Waiting("Mia", mia), "")
+    end)
+
+    it("alerts only those who may see the article", function()
+        local boss, mia = Login("Boss"), Login("Mia")
+        UseNode("Boss")
+        local secret = Tag(boss, "Secret", {}, {})
+        UseNode("Boss")
+        Publish(boss, Article({ tags = { [secret] = true } }))
+        AssertEqual(Waiting("Mia", mia), "")
+
+        UseNode("Boss")
+        Assert(boss.TagData:SetCharacterTags("Mia", { [secret] = true }))
+        Run()
+        AssertEqual(Waiting("Mia", mia), "warning:Look")
+    end)
+
+    it("checks the alert before publishing", function()
+        local boss = Login("Boss")
+        UseNode("Boss")
+        local function Reason(fields, alert)
+            return select(2, boss.ArticleData:Publish(Article(fields, alert)))
+        end
+        AssertEqual(Reason({ alertText = " " }), "invalid_alert_text")
+        AssertEqual(Reason({ alertText = string.rep("a", 101) }), "invalid_alert_text")
+        AssertEqual(Reason({ alertTime = "20:00" }), "invalid_alert_time")
+        AssertEqual(Reason({ alertDate = "2999-01-01", alertTime = "24:00" }), "invalid_alert_time")
+        AssertEqual(Reason({}, AlertIn(-3600)), "alert_past")
+        AssertEqual(Reason({ expires = os.date("%Y-%m-%d", GetServerTime()) }, AlertIn(3 * 86400)),
+            "alert_after_expiry")
+
+        -- A passed time stays valid while the article is edited
+        local times = AlertIn(3600)
+        local id = Publish(boss, Article({}, times))
+        now = now + 7200
+        Publish(boss, Article({ id = id, body = "later" }, times))
+    end)
+
+    it("edits the alert in the form and keeps it in drafts", function()
+        local boss = Login("Boss")
+        UseNode("Boss")
+        Assert(boss.UI:Open("core.settings", "Show", "news"))
+        local tab = boss.settingsWindow.tabs.news.controller
+        tab.newButton:Click()
+        local form = tab.form
+        AssertEqual(form.alertRows:IsShown(), false)
+        local fullHeight = form.bodyBox:GetHeight()
+
+        form.alert.checkbox.frame:Click()
+        AssertEqual(form.alertRows:IsShown(), true)
+        Assert(form.bodyBox:GetHeight() < fullHeight)
+        form.titleInput:SetText("Raid")
+        form.bodyInput:SetText("x")
+        form.iconButtons.question:Click()
+        form.alertTextInput:SetText("Ready?")
+        local times = AlertIn(3600)
+        form.alertDateInput:SetText(times.alertDate)
+        form.alertTimeInput:SetText(times.alertTime)
+        form.saveButton:Click()
+
+        tab.newButton:Click()
+        AssertEqual(form.alertTextInput:GetText(), "")
+        tab.list.rows[1].frame:Click()
+        AssertEqual(form.alertTextInput:GetText(), "Ready?")
+        AssertEqual(form.alertIcon, "question")
+
+        form.publishButton:Click()
+        AssertEqual(tab.mode, "view")
+        tab.editButton:Click()
+        AssertEqual(form.alert.checkbox:IsChecked(), true)
+        AssertEqual(form.alertIcon, "question")
+        AssertEqual(form.alertDateInput:GetText(), times.alertDate)
+        AssertEqual(form.alertTimeInput:GetText(), times.alertTime)
+        AssertEqual(form:IsDirty(), false)
     end)
 end)
 

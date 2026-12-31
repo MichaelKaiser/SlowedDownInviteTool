@@ -1,4 +1,5 @@
-# Converts the source PNGs in assets/ into game-ready 64x64 TGA textures (WoW only loads BLP/TGA).
+# Converts the source PNGs in assets/ into game-ready TGA textures (WoW only loads BLP/TGA) and
+# draws the symbols of the alert popup.
 # Usage: pwsh tools/convert-assets.ps1
 
 $ErrorActionPreference = 'Stop'
@@ -118,23 +119,28 @@ function Convert-Icon($sourcePath, $cropX, $cropY, $cropSize, $outPath, $toleran
         }
 
         # Premultiplied destination avoids a coloured halo around the transparent edge when scaling down.
-        $small = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppPArgb)
-        $g = [System.Drawing.Graphics]::FromImage($small)
-        $g.InterpolationMode = 'HighQualityBicubic'
-        $g.CompositingMode = 'SourceCopy'
-        $g.PixelOffsetMode = 'HighQuality'
-        $g.DrawImage($crop, 0, 0, $size, $size)
-        $g.Dispose()
-
-        $out = Get-Pixels $small
-        [AssetTools]::Unpremultiply($out)
-        [AssetTools]::WriteTga($outPath, $out, $size, $size)
-        $crop.Dispose(); $small.Dispose()
-        Write-Host "Wrote $outPath"
+        Save-Tga $crop $outPath $size
+        $crop.Dispose()
     }
     finally {
         $source.Dispose()
     }
+}
+
+function Save-Tga($bitmap, $outPath, $size) {
+    $small = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppPArgb)
+    $g = [System.Drawing.Graphics]::FromImage($small)
+    $g.InterpolationMode = 'HighQualityBicubic'
+    $g.CompositingMode = 'SourceCopy'
+    $g.PixelOffsetMode = 'HighQuality'
+    $g.DrawImage($bitmap, 0, 0, $size, $size)
+    $g.Dispose()
+
+    $out = Get-Pixels $small
+    [AssetTools]::Unpremultiply($out)
+    [AssetTools]::WriteTga($outPath, $out, $size, $size)
+    $small.Dispose()
+    Write-Host "Wrote $outPath"
 }
 
 $assets = (Resolve-Path (Join-Path $PSScriptRoot '..\assets')).Path
@@ -149,3 +155,84 @@ $roleY = 332
 Convert-Icon "$assets\role_icons.png" 31 $roleY $roleSize "$assets\role_tank.tga" 40
 Convert-Icon "$assets\role_icons.png" 357 $roleY $roleSize "$assets\role_heal.tga" 40
 Convert-Icon "$assets\role_icons.png" 681 $roleY $roleSize "$assets\role_dps.tga" 40
+
+# The alert symbols have no source image: they are drawn on a 256x256 canvas and scaled down.
+function Get-Color($hex) { [System.Drawing.ColorTranslator]::FromHtml($hex) }
+
+function Get-Points($coordinates) {
+    $points = for ($i = 0; $i -lt $coordinates.Count; $i += 2) {
+        New-Object System.Drawing.PointF $coordinates[$i], $coordinates[$i + 1]
+    }
+    return ,[System.Drawing.PointF[]]$points
+}
+
+function Add-Polygon($g, $coordinates, $fill, $border, $borderWidth) {
+    $points = Get-Points $coordinates
+    $g.FillPolygon((New-Object System.Drawing.SolidBrush (Get-Color $fill)), $points)
+    $pen = New-Object System.Drawing.Pen (Get-Color $border), $borderWidth
+    $pen.LineJoin = 'Round'
+    $g.DrawPolygon($pen, $points)
+}
+
+function Add-Circle($g, $x, $y, $radius, $fill) {
+    $brush = New-Object System.Drawing.SolidBrush (Get-Color $fill)
+    $g.FillEllipse($brush, $x - $radius, $y - $radius, 2 * $radius, 2 * $radius)
+}
+
+# Centred on the glyph outlines, not on the line box of the font
+function Add-Text($g, $text, $emSize, $x, $y, $fill) {
+    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $family = New-Object System.Drawing.FontFamily 'Arial'
+    $path.AddString($text, $family, [int][System.Drawing.FontStyle]::Bold, $emSize,
+        (New-Object System.Drawing.PointF 0, 0), [System.Drawing.StringFormat]::GenericTypographic)
+    $bounds = $path.GetBounds()
+    $move = New-Object System.Drawing.Drawing2D.Matrix
+    $move.Translate($x - $bounds.X - $bounds.Width / 2, $y - $bounds.Y - $bounds.Height / 2)
+    $path.Transform($move)
+    $g.FillPath((New-Object System.Drawing.SolidBrush (Get-Color $fill)), $path)
+}
+
+function New-Symbol($outPath, [scriptblock]$draw, $size = 64) {
+    $canvas = New-Object System.Drawing.Bitmap 256, 256, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($canvas)
+    $g.SmoothingMode = 'AntiAlias'
+    & $draw $g
+    $g.Dispose()
+    Save-Tga $canvas $outPath $size
+    $canvas.Dispose()
+}
+
+New-Symbol "$assets\alert_warning.tga" {
+    param($g)
+    Add-Polygon $g @(128, 20, 244, 224, 12, 224) '#FFCC00' '#3A2A00' 16
+    Add-Polygon $g @(110, 84, 146, 84, 138, 162, 118, 162) '#1A1200' '#1A1200' 6
+    Add-Circle $g 128 192 18 '#1A1200'
+}
+
+New-Symbol "$assets\alert_stop.tga" {
+    param($g)
+    Add-Polygon $g @(78, 6, 178, 6, 250, 78, 250, 178, 178, 250, 78, 250, 6, 178, 6, 78) '#C81414' '#7A0A0A' 4
+    Add-Polygon $g @(84, 22, 172, 22, 234, 84, 234, 172, 172, 234, 84, 234, 22, 172, 22, 84) '#C81414' '#FFFFFF' 10
+    Add-Text $g 'STOP' 80 128 128 '#FFFFFF'
+}
+
+New-Symbol "$assets\alert_question.tga" {
+    param($g)
+    Add-Circle $g 128 128 122 '#FFFFFF'
+    Add-Circle $g 128 128 110 '#2E6FD0'
+    Add-Text $g '?' 196 128 128 '#FFFFFF'
+}
+
+# A banner with swallow-tailed ends
+New-Symbol "$assets\alert_info.tga" {
+    param($g)
+    Add-Polygon $g @(5, 56, 251, 56, 232, 128, 251, 200, 5, 200, 24, 128) '#1F7A8C' '#FFFFFF' 10
+    Add-Text $g 'Info' 86 128 128 '#FFFFFF'
+}
+
+# Circle behind the number of waiting alerts
+New-Symbol "$assets\alert_badge.tga" {
+    param($g)
+    Add-Circle $g 128 128 124 '#FFFFFF'
+    Add-Circle $g 128 128 104 '#D62828'
+} 32

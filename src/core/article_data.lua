@@ -173,6 +173,64 @@ function ArticleData:ParseDate(text)
     return stamp
 end
 
+-- "HH:MM" on the day of a date -> time; nil when both are empty; false when unreadable or when
+-- only one of them is given
+function ArticleData:ParseAlertTime(dateText, timeText)
+    local day = self:ParseDate(dateText)
+    timeText = tostring(timeText or ""):match("^%s*(.-)%s*$")
+    if day == nil and timeText == "" then
+        return nil
+    end
+    local hour, minute = timeText:match("^(%d%d?):(%d%d)$")
+    hour, minute = tonumber(hour), tonumber(minute)
+    if not day or not hour or hour > 23 or minute > 59 then
+        return false
+    end
+    local parts = date("*t", day)
+    parts.hour, parts.min, parts.sec, parts.isdst = hour, minute, 0, nil
+    return (_G.time or os.time)(parts)
+end
+
+-- ============================================================================
+-- Alerts
+-- ============================================================================
+
+-- Names one alert of an article: another symbol, text or time makes it a new one
+function ArticleData:AlertKey(article)
+    return table.concat({ "article", article.id, article.alertIcon, article.alertAt or 0, article.alertText }, ":")
+end
+
+-- All articles with an alert, hidden ones included, in the order their alerts are due
+function ArticleData:GetAlertArticles()
+    Database():Purge()
+    local list = {}
+    for _, article in ipairs(Database():GetAll()) do
+        if article.alertIcon then
+            list[#list + 1] = article
+        end
+    end
+    table.sort(list, function(a, b)
+        local dueA, dueB = a.alertAt or a.rev, b.alertAt or b.rev
+        if dueA ~= dueB then
+            return dueA < dueB
+        end
+        return a.id < b.id
+    end)
+    return list
+end
+
+function ArticleData:IsOwnArticle(article)
+    return IsOwn(article.author)
+end
+
+function ArticleData:IsAlerted(article)
+    return Database():GetAlerted(article.id) == self:AlertKey(article)
+end
+
+function ArticleData:MarkAlerted(article)
+    Database():SetAlerted(article.id, self:AlertKey(article))
+end
+
 -- ============================================================================
 -- Changes
 -- ============================================================================
@@ -193,12 +251,14 @@ function ArticleData:GetDraft(id)
     return {
         id = draft.id, title = draft.title, body = draft.body, expires = draft.expires,
         tags = CopySet(draft.tags), teaser = draft.teaser, markUnread = draft.markUnread,
-        base = draft.base, created = draft.created,
+        base = draft.base, created = draft.created, alert = draft.alert, alertIcon = draft.alertIcon,
+        alertText = draft.alertText, alertDate = draft.alertDate, alertTime = draft.alertTime,
     }
 end
 
 -- input = { id (nil for a new article), title, body, expires (text), tags = set, teaser,
---           markUnread, base (rev of the article the changes started from) }
+--           markUnread, base (rev of the article the changes started from), alert, alertIcon,
+--           alertText, alertDate (text), alertTime (text) }
 -- Returns true and the id, or false and a reason.
 function ArticleData:SaveDraft(input)
     if not self:CanWrite() then
@@ -217,6 +277,11 @@ function ArticleData:SaveDraft(input)
         markUnread = input.markUnread == true,
         base = input.base,
         created = former and former.created or Now(),
+        alert = input.alert == true,
+        alertIcon = input.alertIcon,
+        alertText = database.Clean(input.alertText),
+        alertDate = database.Clean(input.alertDate),
+        alertTime = database.Clean(input.alertTime),
     })
     return true, id
 end
@@ -242,6 +307,26 @@ local function Validate(title, body, expires)
     return nil
 end
 
+-- The alert of an input: nil without one, { icon, text, at (nil: at once) }, or false and a reason
+local function ReadAlert(input)
+    if not input.alert then
+        return nil
+    end
+    local database = Database()
+    local text = database.Clean(input.alertText)
+    if not addon.Alerts:IsIcon(input.alertIcon) then
+        return false, "invalid_alert_icon"
+    end
+    if text == "" or database.Length(text) > database.MAX_ALERT_LENGTH then
+        return false, "invalid_alert_text"
+    end
+    local at = ArticleData:ParseAlertTime(input.alertDate, input.alertTime)
+    if at == false then
+        return false, "invalid_alert_time"
+    end
+    return { icon = input.alertIcon, text = text, at = at }
+end
+
 -- Returns true and the id of the published article, or false and a reason.
 function ArticleData:Publish(input)
     if not self:CanWrite() then
@@ -257,6 +342,13 @@ function ArticleData:Publish(input)
     if reason then
         return false, reason
     end
+    local alert, alertReason = ReadAlert(input)
+    if alert == false then
+        return false, alertReason
+    end
+    if alert and alert.at and expires and alert.at > expires then
+        return false, "alert_after_expiry"
+    end
 
     local record = input.id and database:GetRecord(input.id)
     local existing = record and database:Get(input.id)
@@ -265,6 +357,10 @@ function ArticleData:Publish(input)
     end
     if not existing and #database:GetAll() >= database.MAX_ARTICLES then
         return false, "too_many"
+    end
+    -- A time that passed stays valid as long as the article is edited without changing it
+    if alert and alert.at and alert.at < Now() and not (existing and existing.alertAt == alert.at) then
+        return false, "alert_past"
     end
 
     -- A deleted article is not brought back under its id
@@ -276,7 +372,7 @@ function ArticleData:Publish(input)
     local own = OwnName()
     -- Read before stored: the own article must never count as unread
     database:SetReadStamp(id, rev)
-    database:Put({
+    local article = {
         id = id,
         author = existing and existing.author or own,
         created = existing and existing.created or rev,
@@ -288,7 +384,15 @@ function ArticleData:Publish(input)
         teaser = input.teaser == true,
         title = title,
         body = body,
-    })
+        alertIcon = alert and alert.icon,
+        alertText = alert and alert.text,
+        alertAt = alert and alert.at,
+    }
+    -- Nobody is alerted at once about an own publication; marked before storing, which raises alerts
+    if alert and not alert.at then
+        self:MarkAlerted(article)
+    end
+    database:Put(article)
     if input.id then
         database:RemoveDraft(own, input.id)
     end

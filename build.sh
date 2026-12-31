@@ -103,6 +103,8 @@ print_header "Validating Structure"
 required_files="$(grep -v '^#' SlowedDownInviteTool.toc | tr -d '\r' | grep .)
 SlowedDownInviteTool.toc libs/LibStub/LibStub.lua assets/addon_icon.tga assets/minimap_icon.tga
 assets/role_tank.tga assets/role_heal.tga assets/role_dps.tga
+assets/alert_warning.tga assets/alert_stop.tga assets/alert_question.tga
+assets/alert_info.tga assets/alert_badge.tga
 assets/fonts/OldStandard-Regular.ttf assets/fonts/OldStandard-Bold.ttf
 assets/fonts/OldStandard-Italic.ttf assets/fonts/UnifrakturMaguntia-Book.ttf"
 for file in $required_files; do

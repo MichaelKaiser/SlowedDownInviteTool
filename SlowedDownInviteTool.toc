@@ -5,7 +5,7 @@
 ## Notes: Group, raid and guild tools
 ## Notes-deDE: Gruppen-, Raid- und Gildenwerkzeuge
 # Folder, TOC and saved variable names keep the former name so that existing data still loads.
-## SavedVariablesPerCharacter: SDIT_Config, SDIT_Data, SDIT_WindowState
+## SavedVariablesPerCharacter: SDIT_Config, SDIT_Data, SDIT_WindowState, SDIT_Alerts
 ## SavedVariables: SDIT_CharacterDB, SDIT_TagDB, SDIT_ProfessionDB, SDIT_ArticleDB
 ## IconTexture: Interface\AddOns\SlowedDownInviteTool\assets\addon_icon.tga
 
@@ -53,6 +53,7 @@ src/core/professions.lua
 src/core/article_database.lua
 src/core/article_sync.lua
 src/core/article_data.lua
+src/core/alerts.lua
 src/core/raid_manager.lua
 src/core/slash_commands.lua
 src/core/command_router.lua
@@ -103,7 +104,11 @@ src/modules/broker/module.lua
 src/modules/news/article_form.lua
 src/modules/news/articles_tab.lua
 src/modules/news/daily_window.lua
+src/modules/news/article_alerts.lua
 src/modules/news/module.lua
+
+src/modules/alerts/alert_popup.lua
+src/modules/alerts/module.lua
 
 src/modules/planned.lua
 

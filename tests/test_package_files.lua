@@ -155,7 +155,8 @@ TestRunner:Describe("Package - assets", function(it)
     end)
 
     it("ships game-ready TGA textures", function()
-        local textures = { "minimap_icon", "addon_icon", "role_tank", "role_heal", "role_dps" }
+        local textures = { "minimap_icon", "addon_icon", "role_tank", "role_heal", "role_dps",
+            "alert_warning", "alert_stop", "alert_question", "alert_info", "alert_badge" }
         for _, name in ipairs(textures) do
             local tga = readTga("assets/" .. name .. ".tga")
             AssertEqual(tga.imageType, 2, name .. " must be an uncompressed true-color TGA")

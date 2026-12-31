@@ -36,8 +36,10 @@ addon.Modules:Register("news", {
             end,
         })
         addon.NewsUI.Daily:Start()
+        addon.NewsUI.Alerts:Start()
     end,
     onDisable = function()
         addon.NewsUI.Daily:Stop()
+        addon.NewsUI.Alerts:Stop()
     end,
 })

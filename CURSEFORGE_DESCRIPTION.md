@@ -33,8 +33,10 @@ FUNKTIONEN
 • Berufe und Skillhöhen der Mitglieder beim Login erfassen und anzeigen
 • Twinks ihrem Main zuordnen und den Main samt Gildenrang wechseln
 • Gildenartikel mit Markdown und Tabellen, Entwürfen, Verfallsdatum und Lese-Tags
+• Optionaler Alert je Artikel, sofort oder zu Datum und Uhrzeit (auch beim nächsten Login)
 • „Slowed Down Daily“: Zeitungsseite mit neuen Artikeln nach dem Login
-• Invite-, Gildenmanagement-, Main/Twink-, Tag-, Artikel- und Broker-Module pro Charakter aktivieren oder deaktivieren
+• Alerting: Hinweise als kleines Popup mit Symbol, die bis zum Klick auf „OK“ gespeichert bleiben
+• Invite-, Gildenmanagement-, Main/Twink-, Tag-, Artikel-, Broker- und Alerting-Module pro Charakter aktivieren oder deaktivieren
 • Bei neu erhaltenen Rechten fragt das Addon, welche Module aktiviert werden sollen
 • Benutzeroberfläche auf Deutsch und Englisch
 
@@ -65,8 +67,10 @@ FEATURES
 • Collect and show the professions and skill levels of members at login
 • Assign twinks to their mains and switch the main, including the guild ranks
 • Guild articles with Markdown and tables, drafts, expiry dates and read tags
+• Optional alert per article, at once or at a date and time (also at the next login)
 • “Slowed Down Daily”: a newspaper page with new articles after login
-• Enable or disable the Invite, Guild Management, Main/Twink, Tag, Article and Broker modules per character
+• Alerting: notices as a small popup with a symbol, kept until you click “OK”
+• Enable or disable the Invite, Guild Management, Main/Twink, Tag, Article, Broker and Alerting modules per character
 • When you gain new rights, the addon asks which modules to activate
 • User interface in English and German
 

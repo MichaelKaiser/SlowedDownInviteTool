@@ -88,6 +88,7 @@ end
 function Frame:GetBackdrop() return self.backdrop end
 function Frame:SetBackdropColor(r, g, b, a) self.backdropColor = { r, g, b, a } end
 function Frame:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
+function Frame:SetTexture(path) self.texture = path end
 function Frame:SetScrollChild(child) self.scrollChild = child end
 function Frame:CreateFontString(name) return NewFrame("FontString", name, self) end
 

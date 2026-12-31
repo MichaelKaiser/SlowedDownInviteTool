@@ -17,6 +17,11 @@ local ERRORS = {
     invalid_date = "ARTICLE_INVALID_DATE",
     expired = "ARTICLE_EXPIRED_DATE",
     too_many = "ARTICLE_TOO_MANY",
+    invalid_alert_icon = "ARTICLE_SAVE_FAILED",
+    invalid_alert_text = "ARTICLE_INVALID_ALERT_TEXT",
+    invalid_alert_time = "ARTICLE_INVALID_ALERT_TIME",
+    alert_past = "ARTICLE_ALERT_PAST",
+    alert_after_expiry = "ARTICLE_ALERT_AFTER_EXPIRY",
 }
 
 local ArticlesTab = {}
@@ -267,6 +272,11 @@ function ArticlesTab:Edit()
         expires = article.expires and Data():FormatDate(article.expires) or "",
         tags = article.tags,
         teaser = article.teaser,
+        alert = article.alertIcon ~= nil,
+        alertIcon = article.alertIcon,
+        alertText = article.alertText,
+        alertDate = article.alertAt and Data():FormatDate(article.alertAt) or "",
+        alertTime = article.alertAt and date("%H:%M", article.alertAt) or "",
     })
 end
 

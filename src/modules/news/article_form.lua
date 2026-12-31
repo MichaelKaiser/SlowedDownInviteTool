@@ -1,5 +1,6 @@
 -- SlowedDownInviteTool - Article Form
--- Edits one article: headline, expiry date, teaser flag, read tags and the Markdown body.
+-- Edits one article: headline, expiry date, teaser flag, read tags, an optional alert and the
+-- Markdown body.
 
 local addonName, addon = ...
 
@@ -8,6 +9,13 @@ ArticleForm.__index = ArticleForm
 
 local TAG_ROW_HEIGHT = 20
 local MAX_TAG_ROWS = 8
+-- Where the body starts, with and without the rows of the alert
+local BODY_TOP = 146
+local ALERT_ROWS_HEIGHT = 56
+-- Room for the controls below the body
+local BODY_BOTTOM = 74
+local ICON_SIZE = 22
+local DEFAULT_ICON = "info"
 
 addon.NewsUI = addon.NewsUI or {}
 
@@ -62,12 +70,14 @@ function ArticleForm:new(window, parent, width, height, callbacks)
     self.tagsButton.label:SetWidth(width - 12)
     self.tagsButton.label:SetWordWrap(false)
 
-    CreateLabel(frame, addon.L("ARTICLE_BODY"), 0, -104)
+    self:CreateAlertFields(window, width)
+
+    self.bodyLabel = CreateLabel(frame, addon.L("ARTICLE_BODY"), 0, -BODY_TOP + 18)
     self.previewButton = addon.Styles.CreateFlatButton(frame, nil, 90, 22, addon.L("ARTICLE_PREVIEW"))
-    self.previewButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -96)
     self.previewButton:SetScript("OnClick", function() self:SetPreview(not self.previewing) end)
 
-    self:CreateBody(width, height - 122 - 74)
+    self:CreateBody(width)
+    self:Layout()
 
     self.markUnread = CreateCheck(frame, 0, -(height - 68), addon.L("ARTICLE_MARK_UNREAD"))
 
@@ -89,14 +99,93 @@ function ArticleForm:new(window, parent, width, height, callbacks)
     return self
 end
 
-function ArticleForm:CreateBody(width, height)
+function ArticleForm:CreateAlertFields(window, width)
+    local frame = self.frame
+    self.alert = CreateCheck(frame, 0, -100, addon.L("ARTICLE_ALERT"))
+    self.alert.checkbox.onStateChanged = function() self:Layout() end
+
+    local rows = CreateFrame("Frame", nil, frame)
+    rows:SetSize(width, ALERT_ROWS_HEIGHT)
+    rows:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -122)
+    self.alertRows = rows
+
+    self.iconButtons = {}
+    for index, icon in ipairs(addon.Alerts.ICONS) do
+        local button = CreateFrame("Button", nil, frame, "BackdropTemplate")
+        button:SetSize(ICON_SIZE, ICON_SIZE)
+        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 150 + (index - 1) * (ICON_SIZE + 6), -97)
+        button:SetBackdrop(addon.Styles.Backdrops.Minimal)
+        local texture = button:CreateTexture(nil, "ARTWORK")
+        texture:SetTexture(addon.Alerts.TEXTURES[icon])
+        texture:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
+        texture:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+        button:SetScript("OnClick", function() self:SetIcon(icon) end)
+        self.iconButtons[icon] = button
+    end
+
+    local background
+    CreateLabel(rows, addon.L("ARTICLE_ALERT_TEXT"), 0, -4)
+    self.alertTextInput, background = window:CreateInput(rows, width - 72)
+    background:SetPoint("TOPLEFT", rows, "TOPLEFT", 72, 0)
+    self.alertTextInput:SetMaxLetters(addon.ArticleDatabase.MAX_ALERT_LENGTH)
+
+    CreateLabel(rows, addon.L("ARTICLE_ALERT_TIME"), 0, -32)
+    self.alertDateInput, background = window:CreateInput(rows, 90)
+    background:SetPoint("TOPLEFT", rows, "TOPLEFT", 72, -28)
+    self.alertDateInput:SetMaxLetters(10)
+    self.alertTimeInput, background = window:CreateInput(rows, 52)
+    background:SetPoint("TOPLEFT", rows, "TOPLEFT", 168, -28)
+    self.alertTimeInput:SetMaxLetters(5)
+    CreateLabel(rows, addon.L("ARTICLE_ALERT_NOW"), 226, -32)
+end
+
+function ArticleForm:SetIcon(icon)
+    self.alertIcon = addon.Alerts:IsIcon(icon) and icon or DEFAULT_ICON
+    for name, button in pairs(self.iconButtons) do
+        if name == self.alertIcon then
+            button:SetBackdropColor(0.3, 0.25, 0.02, 1)
+            button:SetBackdropBorderColor(1, 0.82, 0, 1)
+        else
+            button:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
+            button:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
+        end
+    end
+end
+
+-- Shows the alert fields only for an article with an alert and gives the body the rest
+function ArticleForm:Layout()
+    local alert = self.alert.checkbox:IsChecked()
+    for _, button in pairs(self.iconButtons) do
+        button:SetShown(alert)
+    end
+    self.alertRows:SetShown(alert)
+
+    local top = BODY_TOP + (alert and ALERT_ROWS_HEIGHT or 0)
+    local height = self.height - top - BODY_BOTTOM
+    self.bodyLabel:ClearAllPoints()
+    self.bodyLabel:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, -top + 18)
+    self.previewButton:ClearAllPoints()
+    self.previewButton:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", 0, -top + 26)
+    self.bodyBox:ClearAllPoints()
+    self.bodyBox:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, -top)
+    self.bodyBox:SetHeight(height)
+    self.bodyScroll:SetHeight(height - 8)
+    self.bodyInput:SetHeight(height - 8)
+    self.preview:SetHeight(height - 8)
+    if self.previewing then
+        self.preview:Render(ReadText(self.bodyInput))
+    end
+end
+
+function ArticleForm:CreateBody(width)
+    local height = self.height - BODY_TOP - BODY_BOTTOM
     local box = CreateFrame("Frame", nil, self.frame, "BackdropTemplate")
     box:SetSize(width, height)
-    box:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 0, -122)
     box:SetBackdrop(addon.Styles.Backdrops.Minimal)
     box:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
     box:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
     box:EnableMouse(true)
+    self.bodyBox = box
 
     local scroll = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", box, "TOPLEFT", 6, -4)
@@ -112,7 +201,7 @@ function ArticleForm:CreateBody(width, height)
     input:SetScript("OnEscapePressed", function(edit) edit:ClearFocus() end)
     -- Keeps the cursor visible while typing
     input:SetScript("OnCursorChanged", function(_, _, y, _, lineHeight)
-        local offset, visible = scroll:GetVerticalScroll(), height - 8
+        local offset, visible = scroll:GetVerticalScroll(), scroll:GetHeight()
         if -y < offset then
             scroll:SetVerticalScroll(-y)
         elseif -y + lineHeight > offset + visible then
@@ -223,19 +312,28 @@ local function Snapshot(values)
     table.sort(tags)
     return table.concat({
         values.title, values.body, values.expires, table.concat(tags, "+"),
-        tostring(values.teaser), tostring(values.markUnread),
+        tostring(values.teaser), tostring(values.markUnread), tostring(values.alert), values.alertIcon,
+        values.alertText, values.alertDate, values.alertTime,
     }, "\31")
 end
 
--- values = { id, title, body, expires, tags, teaser, markUnread, base }; base marks changes of a
--- published article.
+-- values = { id, title, body, expires, tags, teaser, markUnread, base, alert, alertIcon, alertText,
+-- alertDate, alertTime }; base marks changes of a published article.
 function ArticleForm:Load(values)
     self.id, self.base = values.id, values.base
     self.titleInput:ClearFocus()
     self.expiresInput:ClearFocus()
+    self.alertTextInput:ClearFocus()
+    self.alertDateInput:ClearFocus()
+    self.alertTimeInput:ClearFocus()
     WriteText(self.titleInput, values.title)
     WriteText(self.bodyInput, values.body)
     WriteText(self.expiresInput, values.expires)
+    WriteText(self.alertTextInput, values.alertText)
+    WriteText(self.alertDateInput, values.alertDate)
+    WriteText(self.alertTimeInput, values.alertTime)
+    self.alert.checkbox:SetChecked(values.alert == true)
+    self:SetIcon(values.alertIcon)
     self.bodyScroll:SetVerticalScroll(0)
     self.teaser.checkbox:SetChecked(values.teaser == true)
     self.markUnread.checkbox:SetChecked(values.markUnread == true)
@@ -255,6 +353,7 @@ function ArticleForm:Load(values)
         self.tagPopup:Hide()
     end
     self:SetPreview(false)
+    self:Layout()
     self.status:SetText("")
     self.discardButton:SetText(addon.L("ARTICLE_DISCARD"))
     self:MarkClean()
@@ -274,6 +373,11 @@ function ArticleForm:Read()
         tags = tags,
         teaser = self.teaser.checkbox:IsChecked(),
         markUnread = self.base ~= nil and self.markUnread.checkbox:IsChecked(),
+        alert = self.alert.checkbox:IsChecked(),
+        alertIcon = self.alertIcon,
+        alertText = ReadText(self.alertTextInput),
+        alertDate = ReadText(self.alertDateInput),
+        alertTime = ReadText(self.alertTimeInput),
     }
 end
 
@@ -288,6 +392,7 @@ end
 function ArticleForm:IsEmpty()
     local values = self:Read()
     return values.title:match("%S") == nil and values.body:match("%S") == nil
+        and values.alertText:match("%S") == nil
 end
 
 function ArticleForm:SetStatus(message, style)

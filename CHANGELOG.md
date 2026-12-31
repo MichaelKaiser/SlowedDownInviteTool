@@ -6,14 +6,21 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ---
 
-## [Unveröffentlicht]
+## [2.2.0] - 2026-12-31 ✨ FEATURE RELEASE
 
 ### Added
+- Modul „Alerting“ (für alle, ohne Recht): Hinweise als kleines Popup mit Symbol (Achtung,
+  Stopp, Frage, Info), Text, „OK“ und einem Zähler der weiteren Alerts. Unbestätigte Alerts
+  bleiben je Charakter gespeichert; im Kampf wartet das Popup. `/sdtools alert` zeigt
+  Beispiele.
 - Modul „Gildenartikel“ mit Reiter „Artikel“: Überschriften (neueste zuerst), Darstellung mit
   Markdown (inklusive Tabellen), Gelesen-Markierung, lokale Entwürfe und Vorschau.
 - Rechte „Artikel schreiben“ und „Artikel löschen“, vergeben über Tags.
 - Optional je Artikel: Verfallsdatum (wird auf allen Clients automatisch gelöscht),
   Lese-Tags und Teaser.
+- Optional je Artikel ein Alert mit Symbol, kurzem Text (bis 100 Zeichen) und Zeitpunkt.
+  Ohne Zeitpunkt erscheint er bei Erhalt des Artikels (nicht beim Autor), sonst zum Zeitpunkt
+  bzw. beim nächsten Login, je Account einmal und nur für Leser des Artikels.
 - „Slowed Down Daily“: Zeitungsseite mit den ungelesenen Teaser-Artikeln nach dem Login
   (`/sdtools daily`).
 - Artikel werden komprimiert gespeichert und über den Gildenkanal synchronisiert.
